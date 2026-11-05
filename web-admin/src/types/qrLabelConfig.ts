@@ -34,6 +34,10 @@ export interface QrLabelStationCode {
   useArduino: boolean;
   /** Số hiệu thiết bị; null/rỗng = chưa cấu hình. */
   code: string | null;
+  /** US-31/AC6: chỉnh lệch in tem thiết kế của trạm (mm, có thể âm). */
+  offsetXMm: number;
+  offsetYMm: number;
+  rotate180: boolean;
 }
 
 /** Khớp `QrLabelConfigDto`. */
@@ -64,6 +68,14 @@ export interface TesterLabelTemplate {
   isActive: boolean;
   updatedAtUtc: string;
   updatedByUserName: string | null;
+  /** US-31/AC1. */
+  templateType: TesterLabelTemplateType;
+  labelWidthMm: number;
+  labelHeightMm: number;
+  /** Bố cục (chỉ loại Designed). */
+  layout: TesterLabelLayout | null;
+  /** Số trạm thông điện đang chạy kế hoạch dùng template này (AC3). */
+  inUseStationCount: number;
 }
 
 /** Khớp `UpdateTesterLabelTemplateRequest`. */
@@ -76,4 +88,57 @@ export interface UpdateTesterLabelTemplateRequest {
 export interface UploadTesterLabelTemplateResult {
   template: TesterLabelTemplate;
   warnings: string[];
+}
+
+/** Khớp enum `TesterLabelTemplateType` (US-31/AC1), serialize dạng chuỗi. */
+export type TesterLabelTemplateType = 'Excel' | 'Designed';
+
+/** Khớp enum `TesterLabelElementKind` (US-31/AC2). */
+export type TesterLabelElementKind = 'StaticText' | 'Model' | 'QrCode';
+
+/** Khớp `TesterLabelElementDto` — (xMm, yMm) là góc trên-trái hình chữ nhật bao phần tử SAU khi xoay. */
+export interface TesterLabelElement {
+  kind: TesterLabelElementKind;
+  xMm: number;
+  yMm: number;
+  /** 0 / 90 / 180 / 270. */
+  rotation: number;
+  fontFamily?: string | null;
+  fontSizePt?: number | null;
+  bold: boolean;
+  text?: string | null;
+  /** Cạnh QR (mm, không tính viền trắng). */
+  sizeMm?: number | null;
+}
+
+/** Khớp `TesterLabelLayoutDto`. */
+export interface TesterLabelLayout {
+  elements: TesterLabelElement[];
+}
+
+/** Khớp `SaveDesignedTesterLabelTemplateRequest`. */
+export interface SaveDesignedTesterLabelTemplateRequest {
+  name: string;
+  isActive: boolean;
+  labelWidthMm: number;
+  labelHeightMm: number;
+  layout: TesterLabelLayout;
+}
+
+/** Khớp `TesterLabelTemplateRevisionDto` (AC3). */
+export interface TesterLabelTemplateRevision {
+  id: number;
+  templateId: number;
+  changedAtUtc: string;
+  changedByUserName: string | null;
+  action: string;
+  beforeJson: string | null;
+  afterJson: string;
+}
+
+/** Khớp `UpdateTesterLabelCalibrationRequest` (AC6). */
+export interface UpdateTesterLabelCalibrationRequest {
+  offsetXMm: number;
+  offsetYMm: number;
+  rotate180: boolean;
 }

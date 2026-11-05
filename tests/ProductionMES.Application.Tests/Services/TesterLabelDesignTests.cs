@@ -359,5 +359,15 @@ public class TesterLabelDesignTests
         Assert.True(packing > tester);
     }
 
+    // Station.Wpf (DesignedLabelPrinter) cắt viền 4 ô của QRCoder: ma trận phải là 33 ô dữ liệu + 8 ô viền.
+    [Fact]
+    public void ModuleMatrix_ChuoiMau_Co33OVa4OVienMoiPhia()
+    {
+        using var generator = new QRCoder.QRCodeGenerator();
+        using var data = generator.CreateQrCode(TesterLabelSamples.QrCode, QRCoder.QRCodeGenerator.ECCLevel.L, forceUtf8: false);
+
+        Assert.Equal(33 + 8, data.ModuleMatrix.Count);
+    }
+
     private static int PngWidth(byte[] png) => BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4));
 }

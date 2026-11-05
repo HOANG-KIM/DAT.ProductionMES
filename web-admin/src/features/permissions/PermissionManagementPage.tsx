@@ -36,6 +36,8 @@ const ACTION_LABELS: Record<PermissionAction, string> = {
   Reprint: 'In lại tem',
   Cancel: 'Hủy tem',
   ManualPrint: 'Duyệt in tay',
+  Design: 'Thiết kế bố cục tem',
+  Calibrate: 'Chỉnh lệch tem theo trạm',
 };
 
 interface RoleRow {

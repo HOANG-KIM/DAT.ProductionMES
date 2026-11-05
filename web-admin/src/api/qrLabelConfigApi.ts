@@ -1,7 +1,10 @@
 import { httpClient } from './httpClient';
 import type {
   QrLabelConfig,
+  SaveDesignedTesterLabelTemplateRequest,
   TesterLabelTemplate,
+  TesterLabelTemplateRevision,
+  UpdateTesterLabelCalibrationRequest,
   UpdateQrLabelConfigRequest,
   UpdateTesterLabelTemplateRequest,
   UploadTesterLabelTemplateResult,
@@ -54,4 +57,33 @@ export async function replaceTemplateFile(id: number, file: File): Promise<Uploa
 export async function downloadTemplate(id: number): Promise<Blob> {
   const response = await httpClient.get<Blob>(`${BASE_PATH}/templates/${id}/file`, { responseType: 'blob' });
   return response.data;
+}
+
+/** `POST /api/v1/qr-label-config/templates/designed` (US-31 AC2, permission `QrLabelConfig.Design`). */
+export async function createDesignedTemplate(request: SaveDesignedTesterLabelTemplateRequest): Promise<TesterLabelTemplate> {
+  const response = await httpClient.post<TesterLabelTemplate>(`${BASE_PATH}/templates/designed`, request);
+  return response.data;
+}
+
+/** `PUT /api/v1/qr-label-config/templates/{id}/designed` — sửa / ngừng dùng template Thiết kế, ghi lịch sử. */
+export async function updateDesignedTemplate(id: number, request: SaveDesignedTesterLabelTemplateRequest): Promise<TesterLabelTemplate> {
+  const response = await httpClient.put<TesterLabelTemplate>(`${BASE_PATH}/templates/${id}/designed`, request);
+  return response.data;
+}
+
+/** `POST /api/v1/qr-label-config/templates/{id}/duplicate` — nhân bản template Thiết kế. */
+export async function duplicateDesignedTemplate(id: number, name: string): Promise<TesterLabelTemplate> {
+  const response = await httpClient.post<TesterLabelTemplate>(`${BASE_PATH}/templates/${id}/duplicate`, { name });
+  return response.data;
+}
+
+/** `GET /api/v1/qr-label-config/templates/{id}/revisions` (AC3). */
+export async function getTemplateRevisions(id: number): Promise<TesterLabelTemplateRevision[]> {
+  const response = await httpClient.get<TesterLabelTemplateRevision[]>(`${BASE_PATH}/templates/${id}/revisions`);
+  return response.data;
+}
+
+/** `PUT /api/v1/qr-label-config/stations/{workStationId}/calibration` (AC6, permission `TesterLabel.Calibrate`). */
+export async function updateStationCalibration(workStationId: number, request: UpdateTesterLabelCalibrationRequest): Promise<void> {
+  await httpClient.put(`${BASE_PATH}/stations/${workStationId}/calibration`, request);
 }
