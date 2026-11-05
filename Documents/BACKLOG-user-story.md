@@ -9,6 +9,7 @@
 **Cập nhật 25/08/2026** — (9) bổ sung story mới **US-27** (Xác nhận Tổ trưởng trước khi lưu lịch sử scan bị từ chối) — đảo ngược 1 phần quy tắc nghiệp vụ nền tảng "mọi lượt scan kể cả bị từ chối đều tự động lưu lịch sử" (SRS FR-10/mục 6 quy tắc 6), theo yêu cầu người giao việc, do agent `ba` phân tích qua 2 vòng làm rõ (xác nhận rõ US-18 Chế độ Scan NG KHÔNG thuộc phạm vi, giữ nguyên 100%; đối tượng thực sự là banner lỗi scan bình thường DuplicateTag/PreviousStageNotPassed/WaitingReworkUnlock và mọi lỗi tương lai). **Supersede US-25/AC8** (tem trùng tại "Đóng thùng" nay dùng chung cơ chế Lưu/Thoát của US-27 thay vì cơ chế audit riêng cũ). Đồng bộ SRS: FR-07 (mục 3.3), FR-27 mới, mục 6 quy tắc 6/16 sửa lại, mục 7 AC-31 sửa lại + AC-37 mới, mục 8.1/8.2.
 **Cập nhật 20/08/2026** — (5) bổ sung 3 story mới **US-24/US-25/US-26** (mục 3.8 "Đóng thùng") — tính năng port lại từ 1 app WinForms cũ độc lập (`PrintLabel`, DB `line_andon_history1`) vào đúng kiến trúc MES hiện tại, do agent `ba` viết theo yêu cầu người dùng (đã đảo ngược quyết định "Đóng thùng ngoài phạm vi SRS" — xem SRS mục 1.2/8.1); đồng bộ SRS FR-24/FR-25/FR-26, mục 6 quy tắc 16, mục 7 AC-29→AC-32, mục 8.2 (5 điểm mở mới). **Cùng ngày, vòng 2** — (6) người giao việc chốt trực tiếp cả 5 điểm mở phát sinh ở (5): Model khớp `ProductionPlan.Model` không phân biệt hoa/thường + tự trim + autocomplete (US-24/AC9), Supervisor xác nhận tem trùng KHÔNG cộng thêm số lượng chỉ audit (US-25/AC8, đảo ngược giả định ban đầu của `ba`), sửa Quy cách đóng gói không hồi tố cho thùng đang dở — snapshot lúc mở thùng (US-25/AC12), lỗi in KHÔNG chặn đóng thùng kế tiếp — luôn có In lại thủ công (US-25/AC13), tiến độ theo Lot không cần trạng thái riêng — dùng lại %/nhãn Đủ-Chưa đủ của US-21/US-21a (US-26/AC2) — đồng bộ SRS mục 6 quy tắc 17-20, mục 7 AC-33→AC-35, mục 8.2 (không còn điểm mở nào cho US-24/25/26). **Vòng 3** — (7) làm rõ US-25/AC14 + SRS AC-36: các chức năng đóng thùng (bộ đếm, tự in tem, Supervisor xác nhận-đã-biết khi trùng tem) CHỈ áp dụng cho trạm cấu hình đúng công đoạn "Đóng thùng" — trạm khác vẫn chạy nguyên luồng scan tiêu chuẩn US-07/US-08, không thay đổi gì.
 **Cập nhật 12/10/2026** — (11) viết lại nhóm **3.4 Giao tiếp máy thông điện** (US-11 → US-14) theo 2 spec mới `Documents/spec-firmware-app-link.md` (giao thức, firmware ESP32 đã code xong) và `Documents/spec-app-wpf-station.md`, theo yêu cầu người giao việc: đảo ngược luồng cũ "scan tem trước → chờ Arduino gửi OK → timeout 45s suy luận NG → Tổ trưởng xác nhận NG" thành **"thông điện TRƯỚC, quét QR SAU"** (BIND → lưu → SAVED), 2 cờ (`UseArduino` + công tắc runtime lưu server, Bypass lưu `Result = Ok` + `TesterMode = Bypass`), heartbeat PING 1s / timeout 5s. **US-13 chuyển ⛔ Hủy** (thay bằng heartbeat ở US-14); US-11/US-12/US-14 viết lại, giữ ⬜ Chưa làm. Bỏ `ArduinoTimeoutSeconds`, bảng `LichSuLenhArduino`; trạm có máy thông điện không dùng hàng đợi offline (ngoại lệ của US-16); không có vai trò "Kỹ thuật". Đồng bộ SRS: FR-11 → FR-14 (FR-13 hủy), mục 5.1, mục 6 quy tắc 10, mục 7 AC-17 → AC-20e, mục 8.1/8.2. Để sau: kiểm tra `PINS` theo Model.
+**Cập nhật 05/11/2026** — (12) bổ sung 2 story mới theo yêu cầu người giao việc (chốt qua 5 vòng trao đổi 04–05/11/2026): **US-29** (in tem QR SELIM tại trạm Thông điện sau khi thông điện OK, quét xác nhận đúng mã vừa in — thêm trạng thái `Printing`, tem chờ dán dùng lại không bỏ số, in tay ở Bypass cần Tổ trưởng duyệt từng tem, `TagCode` nâng lên 150 ký tự; không sửa firmware) và **US-30** (ghi nhớ takt time theo Model, tự điền khi nhập Model). Đồng bộ SRS: FR-29/FR-30 mới (FR-28 dành cho US-28), ghi chú FR-12, mục 6 quy tắc 22, mục 7 AC-38 → AC-44, mục 8.1/8.2.
 
 ---
 
@@ -54,6 +55,8 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [BUG-01](./backlog/BUG-01-lech-gio-utc-vn/README.md) | Lệch giờ 7 tiếng (UTC/VN) khi hiển thị trên web-admin | ✅ Xong | — | 2026-08-19 |
 | [US-27](./backlog/US-27-xac-nhan-to-truong-truoc-khi-luu-scan-bi-tu-choi/README.md) | Xác nhận Tổ trưởng trước khi lưu lịch sử scan bị từ chối | ✅ Xong | Supersede US-25/AC8 | 2026-08-26 |
 | [US-28](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md) | Barcode/QR trên tem đóng thùng | 🟡 Một phần | Đã code QR + token mới + in Excel/LibreOffice; chưa in thử trên máy in tem thật | 2026-10-09 |
+| [US-29](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md) | In tem QR tại trạm thông điện sau khi thông điện OK | ⬜ Chưa làm | Đổi luồng US-12; phụ thuộc US-28 (in), US-05b (chọn template) | 2026-11-05 |
+| [US-30](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md) | Ghi nhớ takt time theo Model | ⬜ Chưa làm | — | 2026-11-05 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
@@ -74,6 +77,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 - **US-05a** — Vòng đời trạng thái kế hoạch theo công đoạn (✅ Xong) → [chi tiết](./backlog/US-05a-vong-doi-trang-thai-ke-hoach/README.md)
 - **US-05b** — Chọn & áp dụng kế hoạch tại trạm (✅ Xong) → [chi tiết](./backlog/US-05b-chon-ap-dung-ke-hoach/README.md)
 - **US-06** — Tính sản lượng chuẩn theo giờ (✅ Xong) → [chi tiết](./backlog/US-06-san-luong-chuan-theo-gio/README.md)
+- **US-30** — Ghi nhớ takt time theo Model (⬜ Chưa làm) → [chi tiết](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md)
 
 ## 3.3 Nhóm chức năng: Scan tem & theo dõi sản xuất
 
@@ -91,6 +95,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-12** — Luồng thông điện trước → quét QR sau (BIND/SAVED) (🟡 Một phần) → [chi tiết](./backlog/US-12-luong-scan-cho-ket-qua-arduino/README.md)
 - **US-13** — ~~Timeout xác định kết quả Arduino~~ (⛔ Hủy — thay bằng heartbeat ở US-14) → [chi tiết](./backlog/US-13-timeout-kiem-tra-arduino/README.md)
 - **US-14** — Kết nối COM, heartbeat & đồng bộ lại máy thông điện (🟡 Một phần) → [chi tiết](./backlog/US-14-ket-noi-phuc-hoi-com-arduino/README.md)
+- **US-29** — In tem QR tại trạm thông điện sau khi thông điện OK (⬜ Chưa làm) → [chi tiết](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md)
 
 ## 3.5 Nhóm chức năng: Khôi phục trạng thái & chống mất dữ liệu
 
@@ -181,6 +186,12 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 30. US-26 (Theo dõi tiến độ đóng thùng ở mức quản lý) — cần US-25 xong trước (cần dữ liệu đóng thùng thực tế để tổng hợp), tái dùng `Lot.TotalQuantity` từ US-21a (Giai đoạn 6)
 
 *Lý do*: "Đóng thùng" tái sử dụng gần như toàn bộ nền tảng đã có (danh mục Line/Công đoạn Giai đoạn 1, engine chống trùng + kiểm tra trình tự FR-08 của Giai đoạn 2, cơ chế re-auth Supervisor của US-18 Giai đoạn 4, `Lot.TotalQuantity` của US-21a Giai đoạn 6) nên đặt sau cùng, không chặn các luồng lõi khác. US-24 (danh mục) phải xong trước US-25 (vận hành) vì AC11 chặn cứng khi Model chưa có cấu hình; US-26 (báo cáo) đặt cuối vì cần dữ liệu đóng thùng thực tế mới có gì để tổng hợp.
+
+**Giai đoạn 8 — In tem QR tại trạm Thông điện** *(bổ sung 05/11/2026)*
+31. US-30 (Ghi nhớ takt time theo Model) — độc lập, làm trước hoặc song song
+32. US-29 (In tem QR tại trạm thông điện sau khi OK) — cần US-11/US-12/US-14 (state machine máy), US-05b (chọn kế hoạch để thêm chọn template), US-28 (cơ chế in Excel/LibreOffice + QRCoder)
+
+*Lý do*: US-29 sửa trực tiếp state machine của US-12 và dùng lại cơ chế in tem đã có của đóng thùng (US-28), nên đặt sau cả 2 nhóm. US-30 nhỏ, không phụ thuộc gì ngoài US-05.
 
 ---
 

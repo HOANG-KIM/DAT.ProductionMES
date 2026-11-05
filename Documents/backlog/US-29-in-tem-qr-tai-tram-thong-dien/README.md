@@ -1,0 +1,150 @@
+# US-29: In tem QR tại trạm thông điện sau khi thông điện OK
+
+**Là** Operator tại trạm Thông điện (công đoạn đầu tiên của Line)
+**Tôi muốn** khi máy thông điện báo OK, phần mềm tự sinh mã và in tem QR theo đúng format SELIM, tôi dán tem lên dây rồi quét xác nhận
+**Để** mỗi dây OK có đúng 1 tem QR gắn với kết quả thông điện thật, không cần in tem trước từ nơi khác, và không dán nhầm tem
+
+**Bối cảnh:** chốt với người giao việc qua 5 vòng trao đổi 04/11/2026 → 05/11/2026. Thay đổi luồng US-12 từ "thông điện → OK → quét QR **có sẵn** trên dây" thành "thông điện → OK → **phần mềm in tem** → dán → quét xác nhận". Thông điện là **công đoạn đầu tiên** nên tem QR sinh ra tại đây. Giao thức serial với ESP32 **giữ nguyên, không sửa firmware** (máy vẫn khóa dây từ `RESULT OK` tới `SAVED`).
+
+Format mã QR: `Documents/QR_template_SELIM_tieng_Viet.md`. Ví dụ: `LQDA9601506CSK86L330131QRINLPF113001/20260303013345/20260303013423/A165-00001-00005-00001/0000000000/`
+
+**Phạm vi trạm:** trạm `UseArduino = true` (trạm Thông điện). Trạm khác không đổi.
+
+---
+
+## Acceptance Criteria
+
+### Nội dung mã QR
+
+- **AC1 — Cấu trúc mã**
+  - Given trạm cần sinh mã tem cho 1 dây OK
+  - When server sinh mã
+  - Then mã ghép đúng thứ tự: `Ngành hàng` + `Mã sản phẩm` + `Mã NCC` + `Mã ngày` + `Số thứ tự` + `Phân loại` + `Nơi sản xuất` + `Mã Line` + `Số hiệu thiết bị` + `Số hạng mục` + `/` + `Bắt đầu` + `/` + `Kết thúc` + `/` + `Mã hạng mục`-`Giá trị đo`-`Giới hạn trên`-`Giới hạn dưới` + `/` + `Rework` + `/`
+- **AC2 — Nguồn từng trường**
+  - `Mã sản phẩm` = `ProductionPlan.Model` bỏ dấu `-` (và khoảng trắng đầu/cuối). Vd `DA96-01506C` → `DA9601506C`.
+  - `Mã Line` lấy từ bảng Line → Mã Line, `Số hiệu thiết bị` lấy từ bảng Trạm → Số hiệu thiết bị, đều trong màn hình "Cấu hình tem QR" (AC4).
+  - Các trường còn lại là **hằng số chung cho mọi Model** lấy từ "Cấu hình tem QR": `LQ`, `SK86`, `QR`, `IN`, `01`, `A165`, `00001`, `00005`, `00001`, `0000000000`. Giá trị đo **cố định**, không phải số đo thật. Rework **luôn là hằng số**, không tăng khi dây rework.
+- **AC3 — Mã ngày** (theo **ngày dương lịch** của thời điểm kết thúc kiểm tra, không theo ngày ca)
+  - Năm: `A` = 2016, … `L` = 2026, `M` = 2027, `N` = 2028, `O` = 2029 (= ký tự `'A' + (năm − 2016)`; người giao việc có thể đổi bảng sau).
+  - Tháng: `1`–`9`, `A` = 10, `B` = 11, `C` = 12.
+  - Ngày: `1`–`9`, `A` = 10, … `V` = 31.
+  - Vd 03/03/2026 → `L33`.
+- **AC4 — Số thứ tự trong Lot**
+  - Đếm theo **Lot trên toàn hệ thống** (1 Lot chạy nhiều Line vẫn dùng chung 1 dãy số, không bao giờ trùng), **tăng liên tục xuyên ngày**, chỉ cấp cho dây OK.
+  - Cấp nguyên tử phía server (nhiều trạm in cùng lúc không trùng số).
+  - Định dạng tối thiểu 4 chữ số (`0001`); vượt 9999 thì in đúng số thật (`10000`, `10001`…).
+- **AC5 — Thời gian kiểm tra** (định dạng `yyyyMMddHHmmss`, giờ local)
+  - Kết thúc = thời điểm App nhận `RESULT OK`.
+  - Bắt đầu = thời điểm App thấy máy chuyển sang `TESTING` qua PONG (không sửa firmware).
+  - Không bắt được `TESTING` (vd App vừa kết nối lại giữa lúc máy đang thông điện) → Bắt đầu = Kết thúc − takt time của kế hoạch đang chạy, ghi log.
+- **AC6 — Mã tem = toàn bộ chuỗi QR**
+  - `TagCode` lưu nguyên chuỗi QR, các trạm sau quét tem này dùng nguyên chuỗi làm mã tem.
+  - Nâng giới hạn `TagCode` từ 100 → **150 ký tự** cho bảng `Scans`, `ReworkUnlocks`, `TesterEventLogs` và 7 validator liên quan (1 migration, dữ liệu cũ không ảnh hưởng). Kiểm tra lại hiển thị mã dài trên Andon và báo cáo/Excel.
+
+### Cấu hình
+
+- **AC7 — Màn hình "Cấu hình tem QR" (web-admin, gom 1 chỗ, chỉ Admin sửa)**
+  - Gồm: bộ hằng số chung (AC2), bảng Line → Mã Line (vd SELIM1 → `LPF`), bảng Trạm → Số hiệu thiết bị (vd SELIM1-ASSEMBLY → `1130`).
+  - Thiếu Mã Line hoặc Số hiệu thiết bị của trạm đang in → không sinh được mã, App hiện lỗi rõ ràng "Chưa cấu hình Mã Line / Số hiệu thiết bị cho trạm …", máy vẫn khóa dây.
+- **AC8 — Template tem (thư viện chung, không gắn Model)**
+  - Admin upload nhiều template `.xlsx` lên web-admin, không phân biệt Model.
+  - Template có 3 dòng: `SELIM ELEC.` (chữ cố định nằm sẵn trong file), tên Model (token `{{Model}}`, **bỏ dấu `-`**), ảnh QR (token `{{QrCode}}`).
+  - In bằng cơ chế sẵn có của đóng thùng (US-28: Excel/LibreOffice, máy in mặc định của Windows, máy in USB).
+- **AC9 — Chọn template khi chọn kế hoạch**
+  - Given Tổ trưởng chọn kế hoạch để chạy tại trạm Thông điện (US-05b)
+  - When xác nhận áp dụng kế hoạch
+  - Then **bắt buộc chọn template**, chưa chọn thì không cho áp dụng. Lựa chọn lưu trên server, khởi động lại App vẫn giữ.
+  - (Lot và takt time đã bắt buộc khi tạo kế hoạch — không cần kiểm tra thêm lúc in.)
+
+### Luồng in tem khi công tắc máy BẬT
+
+State machine thêm trạng thái `Printing` giữa `Ready` và `WaitScan`:
+
+```
+Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã─▶ Binding ─BIND_OK─▶ Saving ─commit─▶ SAVED ─UNLOCKED─▶ Ready
+```
+
+- **AC10 — In tem khi nhận RESULT OK**
+  - Given trạm đang `Ready`, không có tem chờ dán (AC14)
+  - When máy gửi `RESULT OK`
+  - Then App gọi server xin mã mới, gửi kèm `(TesterBootId, TesterSeq)`, thời gian bắt đầu/kết thúc → server cấp số thứ tự, sinh mã, lưu tem trạng thái **Chờ dán** → App in tem (Andon hiện "ĐANG IN TEM…") → sang `WaitScan`, Andon hiện "DÁN TEM SỐ 0131 VÀ QUÉT MÃ QR".
+  - Gọi lại với cùng `(TesterBootId, TesterSeq)` → server trả **đúng mã cũ**, không cấp số mới (retry an toàn).
+- **AC11 — Lỗi lệnh in**
+  - Lệnh in lỗi (thiếu Excel/LibreOffice, quá thời gian, lỗi template) → Andon hiện "IN LỖI — bấm In lại", máy vẫn khóa, mã đã cấp giữ nguyên. Nút "In lại" ở trường hợp này **không tính lượt in lại** (AC13).
+  - Lỗi server khi xin mã → báo lỗi, có nút "Thử lại", máy vẫn khóa, không có hàng đợi offline (giữ nguyên nguyên tắc US-12/AC14).
+- **AC12 — Quét xác nhận**
+  - Quét **đúng mã vừa in** → `BIND` → `BIND_OK` → lưu `Scan` (`Result = Ok`, `TesterMode = Tester`) → server commit → `SAVED` → `UNLOCKED` → tem chuyển **Đã xác nhận**, Andon "ĐÃ LƯU", về `Ready`. Bỏ bước `POST api/v1/scans/check` (FR-08) ở trạm này vì mã mới sinh không thể trùng và đây là công đoạn đầu; server vẫn kiểm tra FR-08 khi lưu như lớp bảo vệ.
+  - Quét **mã khác** → "SAI TEM — quét tem số 0131 vừa in", không `BIND`, không lưu `Scan`, máy vẫn khóa; ghi event log `LABEL_MISMATCH`.
+- **AC13 — In lại tem chủ động** (tem hỏng, kẹt giấy)
+  - Luôn in lại **đúng mã cũ**, không sinh mã/số mới.
+  - Lần in lại thứ 1: Operator tự bấm. Từ lần thứ 2: cần Tổ trưởng đăng nhập (permission động, vd `TesterLabel.Reprint`).
+  - Mọi lần in lại ghi log (ai in, lần thứ mấy, người duyệt nếu có) và tăng `PrintCount` của tem.
+
+### Tem đã in nhưng chưa quét xác nhận
+
+- **AC14 — Tem chờ dán được dùng lại, không bỏ số**
+  - Given tem đã in nhưng kết quả trên máy bị hủy trước khi quét xong, do 1 trong các trường hợp: rút dây (`VOID REMOVED`), Tổ trưởng "Hủy kết quả" (`VOID DISCARD`), máy khởi động lại, mất kết nối quá 5 giây, `BIND_FAIL REMOVED`
+  - When máy gửi `RESULT OK` lần tiếp theo tại trạm đó
+  - Then App **không in tem mới**, gắn tem chờ dán sang `(TesterBootId, TesterSeq)` mới, Andon hiện "DÙNG TEM ĐÃ IN SỐ 0131 — DÁN VÀ QUÉT" (tem hỏng thì dùng In lại, AC13). Thời gian kiểm tra trong mã giữ nguyên của lần in (tem đã in ra giấy, không đổi được nội dung).
+  - Mỗi trạm có **tối đa 1 tem chờ dán** tại 1 thời điểm.
+- **AC15 — Khởi động lại App không mất tem chờ dán**
+  - Tem chờ dán lưu trên server theo trạm. App khởi động lại → đọc lại tem chờ dán; nếu máy vẫn giữ kết quả OK thì về đúng `WaitScan` với tem đó.
+- **AC16 — Đổi kế hoạch/Lot khi còn tem chờ dán**
+  - Given trạm còn tem chờ dán (thuộc Lot đang chạy)
+  - When Tổ trưởng đổi sang kế hoạch/Lot khác
+  - Then **chặn đổi**, báo "Còn tem chờ dán số 0131 — thông điện thêm 1 dây OK để dùng tem này, hoặc Hủy tem".
+  - "Hủy tem" cần Tổ trưởng (permission động, vd `TesterLabel.Cancel`): tem chuyển **Đã hủy**, số thứ tự đó **bị bỏ trống** (ngoại lệ duy nhất), ghi log người hủy + lý do. Sau đó mới đổi được kế hoạch.
+
+### In tay khi công tắc máy TẮT (Bypass)
+
+- **AC17 — In tem bằng tay cần Tổ trưởng duyệt từng tem**
+  - Given trạm có máy, công tắc TẮT (Bypass), không có tem chờ dán
+  - When Operator bấm "In tem"
+  - Then yêu cầu Tổ trưởng đăng nhập (permission động, vd `TesterLabel.ManualPrint`) **cho từng tem**; sai tài khoản/thiếu quyền/Hủy → không in, không cấp số.
+  - Thời gian tự tính: Kết thúc = lúc in, Bắt đầu = Kết thúc − takt time. Các trường khác lấy theo cấu hình (Số hiệu thiết bị vẫn lấy của trạm).
+  - Trên tem **không có ký hiệu phân biệt** in tay, nhưng server lưu cờ **In tay** + người duyệt trên bản ghi tem.
+- **AC18 — Quét xác nhận ở Bypass**
+  - Quét đúng mã vừa in → lưu `Scan` `Result = Ok`, `TesterMode = Bypass` → tem **Đã xác nhận**. Quét mã khác → "SAI TEM", không lưu.
+  - Có tem chờ dán → bấm "In tem" không cấp mã mới mà yêu cầu dán/quét tem đó (In lại theo AC13). AC16 áp dụng y hệt.
+
+### Lưu trữ
+
+- **AC19 — Bản ghi tem đã cấp** (entity mới, vd `GeneratedTag`; không FK theo quy ước DB)
+  - Lưu: `TagCode`, `Lot`, `Model`, `SequenceNumber`, `ProductionPlanId`, `LineId`, `WorkStationId`, `TemplateId`, `Status` (`Pending`/`Confirmed`/`Cancelled`), `IsManualPrint`, `ManualPrintApprovedBy`, `TesterBootId`/`TesterSeq` gần nhất, `TestStartedAt`, `TestEndedAt`, `TestStartEstimated` (true khi bắt đầu tính theo takt), `PrintCount`, thời điểm tạo/xác nhận/hủy, người hủy + lý do.
+  - Bộ đếm số thứ tự theo Lot lưu bảng riêng, cấp nguyên tử.
+  - Event log máy bổ sung loại: `LABEL_PRINTED`, `LABEL_REPRINTED`, `LABEL_MISMATCH`, `LABEL_CANCELLED`, `LABEL_MANUAL_PRINT`.
+
+---
+
+**Quyết định đã chốt (04–05/11/2026, người giao việc):**
+1. Thông điện là công đoạn đầu tiên; tem QR sinh ra tại trạm này.
+2. Lưu `Scan` OK **sau khi quét xác nhận**, không lưu lúc in. Giữ bước quét xác nhận.
+3. Mã ngày theo ngày dương lịch; bảng năm A = 2016 … L = 2026 (tạm thời, có thể đổi).
+4. Số thứ tự theo Lot toàn hệ thống, chỉ đếm OK, xuyên ngày, vượt 9999 in số thật.
+5. Thời gian bắt đầu: không sửa firmware (phương án B) — theo `TESTING` qua PONG, không bắt được thì Kết thúc − takt time. Giá trị đo cố định như mẫu.
+6. Hằng số cấu hình chung mọi Model; gom toàn bộ cấu hình tem QR (hằng số + Mã Line + Số hiệu thiết bị) về **1 màn hình**.
+7. In tay ở Bypass: Tổ trưởng duyệt **từng tem**; thời gian tính theo takt time; không đánh dấu trên tem nhưng lưu cờ In tay.
+8. Rework trên mã luôn là hằng số `0000000000`.
+9. Template thư viện chung, chọn khi chọn kế hoạch; 3 dòng `SELIM ELEC.` / Model bỏ dấu `-` / QR. Máy in USB như đóng thùng.
+10. Tem đã in bắt buộc dùng: tem chờ dán dùng lại cho dây OK kế tiếp; đổi kế hoạch thì chặn tới khi dùng hết hoặc Tổ trưởng hủy tem.
+11. In lại: lần 1 tự do, từ lần 2 cần Tổ trưởng, luôn cùng mã.
+12. `TagCode` = toàn bộ chuỗi QR, nâng lên 150 ký tự.
+
+**Rủi ro cần đo khi triển khai:** in qua Excel/LibreOffice mất vài giây mỗi tem (đủ cho đóng thùng, chưa chắc đủ cho từng dây). Đo trên máy in thật; nếu chậm hơn nhịp sản xuất thì chuyển sang gửi lệnh in trực tiếp (TSPL/ZPL) — cần story/ADR riêng.
+
+**Nguồn FR:** SRS FR-29 (bổ sung 05/11/2026), sửa FR-12; mục 6 quy tắc 22; mục 7 AC-38 → AC-43
+**Phụ thuộc:** US-12, US-14 (state machine máy thông điện), US-11 (công tắc/Bypass), US-05b (chọn kế hoạch), US-28 (cơ chế template + in Excel/LibreOffice + QRCoder), US-30 (takt time luôn có giá trị — đã bắt buộc > 0 sẵn)
+
+---
+
+## Trạng thái triển khai
+
+- **Trạng thái:** ⬜ Chưa làm
+- **Cập nhật:** 2026-11-05
+
+## Lịch sử triển khai (ghi chú backlog)
+
+#### 2026-11-05 (ba, tạo story mới)
+- Phát sinh từ yêu cầu người giao việc 04/11/2026: in tem QR tại trạm thông điện sau khi OK, quét xác nhận.
+- Chốt toàn bộ điểm mở qua 5 vòng trao đổi (xem mục "Quyết định đã chốt").
+- Đồng bộ SRS: FR-29 mới, ghi chú tại FR-12, mục 6 quy tắc 22, mục 7 AC-38 → AC-43, mục 8.1, mục 8.2 (rủi ro tốc độ in).
