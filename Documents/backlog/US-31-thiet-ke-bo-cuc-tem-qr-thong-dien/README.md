@@ -55,6 +55,7 @@ Story này **bổ sung** một loại template mới ("Thiết kế") bên cạn
 - **AC6 — Chỉnh lệch theo từng trạm (Tổ trưởng, tại Station.Wpf)**
   - Mỗi trạm Thông điện có: **Lệch X, Lệch Y** (mm, có thể âm, bước 0,1) và **Xoay cả tem 180°** (bật/tắt) — áp dụng khi in template `Thiết kế` tại trạm đó, không ảnh hưởng trạm khác và không sửa template.
   - Tổ trưởng chỉnh tại Station.Wpf (đăng nhập Tổ trưởng, permission mới **`TesterLabel.Calibrate`**, mặc định Admin + Tổ trưởng). Giá trị **lưu trên server theo trạm** (không mất khi cài lại máy), web-admin xem/sửa được ở "Cấu hình tem QR" (cùng chỗ Số hiệu thiết bị). Mỗi lần đổi có log (người, thời điểm, giá trị cũ → mới).
+  - **Vị trí giao diện (sửa 05/11/2026):** chỉnh lệch là trang **"Canh tem QR" trong `MainWindow`** (khu vực trang Tổ trưởng, ADR-006, giao diện sáng ADR-007), dùng phiên đăng nhập Tổ trưởng như các trang khác — **KHÔNG** đặt nút/hộp thoại trên `AndonBoardWindow` (Andon chỉ giữ thao tác vận hành tem thật: In lại, Hủy tem, In tem Bypass). Trang chỉ hiện ở trạm có máy thông điện; hiển thị template đang dùng, Lệch X/Y, Xoay 180°, In thử, Lưu, lịch sử chỉnh gần nhất. In thử bị chặn khi trạm giữ kết quả OK/chờ quét thì báo rõ lý do trên trang.
   - Có nút **"In thử"**: in 1 tem với dữ liệu mẫu theo template đang chọn + lệch hiện tại; **không** cấp số, **không** sinh bản ghi tem, **không** đụng máy thông điện. Không cho In thử khi trạm đang giữ kết quả OK / đang chờ quét (tránh nhầm với tem thật).
 
 - **AC7 — Không hồi tố, không đổi dữ liệu**
@@ -70,6 +71,7 @@ Story này **bổ sung** một loại template mới ("Thiết kế") bên cạn
 4. Chỉnh bằng **form nhập mm + xem trước cập nhật ngay** (nhanh hơn kéo-thả); bố cục lưu theo cấu trúc dữ liệu đủ để sau này thêm kéo-thả mà không phải làm lại.
 5. QR chế độ chữ-số + ECC L (bản thử v2 đã quét được trên BIXOLON SLP-TX403).
 6. Lệch X/Y + xoay 180° theo trạm do Tổ trưởng chỉnh tại trạm, lưu trên server.
+7. (05/11/2026, sau bàn giao lần 1) Canh tem QR chuyển từ màn Andon sang **trang riêng trong MainWindow** của Tổ trưởng — Andon chỉ giữ thao tác vận hành tem thật.
 
 **Gợi ý kỹ thuật (không bắt buộc):**
 - `TesterLabelTemplate` thêm `TemplateType` (`Excel`/`Designed`), `LabelWidthMm`, `LabelHeightMm`, `LayoutJson` (danh sách phần tử: `Kind` = `StaticText`/`Model`/`QrCode`, `XMm`, `YMm`, `Rotation`, `FontFamily`, `FontSizePt`, `Bold`, `Text`, `SizeMm`); bảng lịch sử sửa riêng (before/after JSON). Bảng hoặc cột riêng cho lệch theo trạm (`OffsetXMm`, `OffsetYMm`, `Rotate180`) — có thể gộp cùng `QrLabelEquipmentCode`.
