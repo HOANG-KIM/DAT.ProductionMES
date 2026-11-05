@@ -618,6 +618,7 @@
                         </Ellipse.Style>
                     </Ellipse>
                     <TextBlock Text="{Binding TesterMachineInfo}" FontSize="20" FontWeight="SemiBold" Foreground="#B0B6C2" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding PendingLabelReadyHint}" FontSize="20" FontWeight="SemiBold" Foreground="#FFC107" VerticalAlignment="Center" Margin="24,0,0,0"/>
                 </StackPanel>
 
                 <!-- Chữ trạng thái lớn + nút thao tác. -->
@@ -629,6 +630,19 @@
                     <TextBlock Grid.Column="0" Text="{Binding TesterStatusText}" Foreground="{Binding TesterStatusBrush}"
                                FontSize="52" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- US-29 AC11: xin mã tem lỗi -> "THỬ LẠI"; in lỗi / chờ dán -> "IN LẠI" (từ lần in lại thứ 2 cần Tổ trưởng). -->
+                        <Button Content="THỬ LẠI XIN MÃ" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
+                                Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
+                                Command="{Binding RetryTesterLabelCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanRetryTesterLabel, Converter={StaticResource BoolToVisibility}}"/>
+                        <Button Content="IN LẠI" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
+                                Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
+                                Command="{Binding ReprintTesterLabelCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanReprintTesterLabel, Converter={StaticResource BoolToVisibility}}"/>
+                        <Button Content="HỦY TEM" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
+                                Background="#2A3040" Foreground="White" BorderBrush="#E53935" BorderThickness="1.5"
+                                Command="{Binding CancelPendingLabelCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanCancelPendingLabel, Converter={StaticResource BoolToVisibility}}"/>
                         <Button Content="THỬ LẠI" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
                                 Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
                                 Command="{Binding RetryTesterSaveCommand}" Click="AcknowledgeButton_Click"
@@ -656,6 +670,96 @@
                 </Grid>
             </Grid>
         </Border>
+
+        <!--
+          US-29 AC17/AC18: panel Bypass (công tắc TẮT) — "IN TEM" cần Tổ trưởng duyệt từng tem, "IN LẠI", "HỦY TEM"; quét phải đúng
+          tem vừa in (SAI TEM -> không lưu). Giữ nền tối của AndonBoardWindow (ADR-007).
+        -->
+        <Border Grid.Row="3" Background="#10141B" BorderBrush="#2A3040" BorderThickness="0,1,0,0" Padding="24,12,24,16"
+                Visibility="{Binding IsTesterBypass, Converter={StaticResource BoolToVisibility}}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- US-29 AC17/AC18: công tắc TẮT (Bypass) — tem in bằng tay, Tổ trưởng duyệt từng tem; quét phải đúng tem vừa in. -->
+                <TextBlock Grid.Row="0" Text="MÁY THÔNG ĐIỆN TẮT (BYPASS) — IN TEM BẰNG TAY, TỔ TRƯỞNG DUYỆT TỪNG TEM"
+                           FontSize="18" FontWeight="SemiBold" Foreground="#FFC107"/>
+
+                <Grid Grid.Row="1" Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding PendingLabelText}" Foreground="#4CAF50"
+                               FontSize="44" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="IN TEM" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
+                                Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
+                                Command="{Binding ManualPrintLabelCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanManualPrintLabel, Converter={StaticResource BoolToVisibility}}"/>
+                        <Button Content="IN LẠI" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
+                                Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
+                                Command="{Binding ReprintBypassLabelCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanReprintBypassLabel, Converter={StaticResource BoolToVisibility}}"/>
+                        <Button Content="HỦY TEM" Padding="22,12" FontSize="20" FontWeight="Bold"
+                                Background="#2A3040" Foreground="White" BorderBrush="#E53935" BorderThickness="1.5"
+                                Command="{Binding CancelPendingLabelCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanCancelPendingLabel, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+
+                <Grid Grid.Row="2" Margin="0,4,0,0"
+                      Visibility="{Binding HasTesterNotice, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding TesterNoticeText}" Foreground="{Binding TesterNoticeBrush}"
+                               FontSize="30" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Content="OK" Padding="26,8" Margin="16,0,0,0" FontSize="20" FontWeight="Bold"
+                            Background="White" Foreground="#1B1B1B" BorderBrush="White"
+                            Command="{Binding DismissTesterNoticeCommand}" Click="AcknowledgeButton_Click"
+                            Visibility="{Binding TesterNoticeNeedsAck, Converter={StaticResource BoolToVisibility}}"/>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- US-29 AC16: overlay nhập lý do hủy tem (sau khi Tổ trưởng đăng nhập, permission TesterLabel.Cancel). -->
+        <Grid Grid.RowSpan="4" Background="#B3000000"
+              Visibility="{Binding IsLabelCancelOverlayVisible, Converter={StaticResource BoolToVisibility}}">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560"
+                    Background="#FFF8F1" BorderBrush="#E53935" BorderThickness="3" CornerRadius="14" ClipToBounds="True">
+                <StackPanel>
+                    <Border Background="#E53935" Padding="28,20">
+                        <TextBlock Text="HỦY TEM CHỜ DÁN" FontSize="26" FontWeight="Bold" Foreground="White"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                    </Border>
+                    <StackPanel Margin="36,26,36,30">
+                        <TextBlock Text="{Binding LabelCancelOverlayHint}" FontSize="15" Foreground="#3A3F47"
+                                   TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,18"/>
+                        <TextBlock Text="LÝ DO (bắt buộc)" FontSize="13" Foreground="#8A8F98" Margin="0,0,0,4"/>
+                        <ComboBox IsEditable="True" IsTextSearchEnabled="True"
+                                  ItemsSource="{Binding LabelCancelReasonSuggestions}"
+                                  Text="{Binding LabelCancelReasonText, UpdateSourceTrigger=PropertyChanged}"
+                                  FontSize="20" Padding="8"/>
+                        <TextBlock Text="{Binding LabelCancelOverlayError}" FontSize="15" Foreground="#D32F2A"
+                                   Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasLabelCancelOverlayError, Converter={StaticResource BoolToVisibility}}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                            <Button Content="ĐÓNG" Padding="18,10" Margin="0,0,12,0"
+                                    Background="Transparent" Foreground="#3A3F47" BorderBrush="#C7CBD1" BorderThickness="1.5"
+                                    Command="{Binding CancelLabelCancelOverlayCommand}"/>
+                            <Button Content="HỦY TEM" Padding="18,10" FontWeight="Bold"
+                                    Background="#E53935" Foreground="White" BorderBrush="#E53935"
+                                    Command="{Binding ConfirmLabelCancelCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
 
         <!--
           US-11 AC4/AC5: overlay đổi công tắc máy thông điện — hiện SAU KHI đăng nhập Tổ trưởng thành công (TesterMode.Change),

@@ -1,0 +1,127 @@
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using ProductionMES.Station.Wpf.Configuration;
+using ProductionMES.Station.Wpf.Models;
+using ProductionMES.Station.Wpf.Services.Http;
+
+namespace ProductionMES.Station.Wpf.Services.Tester;
+
+/// <inheritdoc cref="ITesterLabelApiClient"/>
+public class TesterLabelApiClient : ApiClientBase, ITesterLabelApiClient
+{
+    private const string BasePath = "api/v1/tester/labels";
+
+    private readonly StationOptions _options;
+
+    public TesterLabelApiClient(HttpClient httpClient, StationOptions options) : base(httpClient)
+    {
+        _options = options;
+    }
+
+    /// <summary>Cùng lý do <c>TesterApiClient</c>: 401 ở các endpoint StationApiKey luôn là lỗi cấu hình API Key của trạm.</summary>
+    protected override string UnauthorizedMessage =>
+        "Trạm chưa được cấp API Key hợp lệ (kiểm tra StationApiKeyValue trong appsettings.json của trạm) hoặc API Key đã bị thu hồi — không liên quan tới đăng nhập Tổ trưởng.";
+
+    public async Task<TesterLabelDto> IssueAsync(string bootId, int seq, DateTime? startedAt, DateTime endedAt, CancellationToken cancellationToken = default)
+    {
+        var body = new IssueTesterLabelRequest
+        {
+            WorkStationId = _options.WorkStationId,
+            TesterBootId = bootId,
+            TesterSeq = seq,
+            TestStartedAt = startedAt,
+            TestEndedAt = endedAt,
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, BasePath) { Content = JsonContent.Create(body, options: JsonDefaults.Options) };
+        return await SendAsync<TesterLabelDto>(request, cancellationToken);
+    }
+
+    public async Task<TesterLabelDto?> GetPendingAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{BasePath}/pending");
+        using var response = await HttpClient.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await ToApiExceptionAsync(response, cancellationToken);
+        }
+
+        return await response.Content.ReadFromJsonAsync<TesterLabelDto>(JsonDefaults.Options, cancellationToken);
+    }
+
+    public async Task DownloadFileAsync(int labelId, string destinationFilePath, CancellationToken cancellationToken = default)
+    {
+        using var response = await HttpClient.GetAsync($"{BasePath}/{labelId}/file", HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await ToApiExceptionAsync(response, cancellationToken);
+        }
+
+        await using var httpStream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using var fileStream = new FileStream(destinationFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
+        await httpStream.CopyToAsync(fileStream, cancellationToken);
+    }
+
+    public async Task<TesterLabelDto> RegisterPrintedAsync(int labelId, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/{labelId}/printed");
+        return await SendAsync<TesterLabelDto>(request, cancellationToken);
+    }
+
+    public async Task<TesterLabelDto> CountReprintAsync(int labelId, string? supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        if (supervisorAccessToken is null)
+        {
+            using var stationRequest = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/{labelId}/reprint");
+            return await SendAsync<TesterLabelDto>(stationRequest, cancellationToken);
+        }
+
+        var body = new TesterLabelApprovalRequest { WorkStationId = _options.WorkStationId };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/{labelId}/reprint-approved")
+        {
+            Content = JsonContent.Create(body, options: JsonDefaults.Options),
+        };
+        return await SendWithSupervisorAsync(request, supervisorAccessToken, cancellationToken);
+    }
+
+    public async Task<TesterLabelDto> CancelAsync(int labelId, string reason, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var body = new CancelTesterLabelRequest { WorkStationId = _options.WorkStationId, Reason = reason };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/{labelId}/cancel")
+        {
+            Content = JsonContent.Create(body, options: JsonDefaults.Options),
+        };
+        return await SendWithSupervisorAsync(request, supervisorAccessToken, cancellationToken);
+    }
+
+    public async Task<TesterLabelDto> IssueManualAsync(string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var body = new TesterLabelApprovalRequest { WorkStationId = _options.WorkStationId };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/manual")
+        {
+            Content = JsonContent.Create(body, options: JsonDefaults.Options),
+        };
+        return await SendWithSupervisorAsync(request, supervisorAccessToken, cancellationToken);
+    }
+
+    private async Task<TesterLabelDto> SendWithSupervisorAsync(HttpRequestMessage request, string supervisorAccessToken, CancellationToken cancellationToken)
+    {
+        // Ghi đè header Authorization của StationApiKeyHandler bằng Bearer Tổ trưởng cho riêng request này (cùng TesterApiClient.SetEnabledAsync).
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+        try
+        {
+            return await SendAsync<TesterLabelDto>(request, cancellationToken);
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new ApiException(ex.StatusCode, "Phiên đăng nhập Tổ trưởng cho thao tác này đã hết hạn — vui lòng thao tác lại để đăng nhập.");
+        }
+    }
+}

@@ -66,7 +66,7 @@ public class TesterServerApiAdapter : ITesterServerApi
         return _testerApiClient.RecordEventAsync(request, cancellationToken);
     }
 
-    private static async Task<T> WrapAsync<T>(Func<Task<T>> call)
+    internal static async Task<T> WrapAsync<T>(Func<Task<T>> call)
     {
         try
         {

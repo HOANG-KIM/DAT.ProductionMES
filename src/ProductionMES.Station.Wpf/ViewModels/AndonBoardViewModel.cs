@@ -402,10 +402,13 @@ public partial class AndonBoardViewModel : ObservableObject
         IScanApiClient scanApiClient, IScanHubClient scanHubClient, IAndonBoardApiClient andonBoardApiClient,
         IPackingBoxApiClient packingBoxApiClient, IPackingLabelPrintService packingLabelPrintService,
         IServiceProvider serviceProvider, StationOptions options,
-        ITesterApiClient testerApiClient, TesterStationController tester)
+        ITesterApiClient testerApiClient, TesterStationController tester,
+        ITesterLabelApiClient testerLabelApiClient, ITesterLabelGateway testerLabelGateway)
     {
         _testerApiClient = testerApiClient;
         _tester = tester;
+        _testerLabelApiClient = testerLabelApiClient;
+        _testerLabelGateway = testerLabelGateway;
         _scanApiClient = scanApiClient;
         _scanHubClient = scanHubClient;
         _andonBoardApiClient = andonBoardApiClient;
@@ -857,7 +860,7 @@ public partial class AndonBoardViewModel : ObservableObject
 
         // US-25 AC5: overlay nhập số thùng bắt đầu/sửa số thùng đang mở -> chặn MỌI lượt scan (kể cả mã "NG") cho
         // tới khi hoàn tất, tránh Operator vô tình quét tem trong lúc chưa đủ điều kiện đóng thùng.
-        if (IsPackingBoxNoOverlayVisible || IsTesterModeOverlayVisible)
+        if (IsPackingBoxNoOverlayVisible || IsTesterModeOverlayVisible || IsLabelCancelOverlayVisible)
         {
             return;
         }
@@ -919,6 +922,12 @@ public partial class AndonBoardViewModel : ObservableObject
             return;
         }
 
+        // US-29 AC18: Bypass (có máy, công tắc TẮT) — chỉ nhận ĐÚNG mã tem vừa in tay; sai tem -> không lưu.
+        if (TesterModeKind == TesterModeKind.Bypass && !await AcceptBypassLabelScanAsync(tagCode))
+        {
+            return;
+        }
+
         await _scanLock.WaitAsync();
         try
         {
@@ -957,6 +966,12 @@ public partial class AndonBoardViewModel : ObservableObject
                 if (result.IsPackingStage)
                 {
                     ApplyPackingScanResult(result);
+                }
+
+                // US-29 AC18: tem Chờ dán (in tay ở Bypass) đã được server chuyển Đã xác nhận.
+                if (TesterModeKind == TesterModeKind.Bypass)
+                {
+                    PendingLabel = null;
                 }
             }
             else

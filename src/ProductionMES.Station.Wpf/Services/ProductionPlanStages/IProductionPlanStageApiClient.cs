@@ -13,7 +13,8 @@ public interface IProductionPlanStageApiClient
     Task<IReadOnlyList<ProductionPlanStageSelectionDto>> GetByLineAndStageAsync(
         int lineId, int stageId, bool includeClosed = false, CancellationToken cancellationToken = default);
 
-    Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, CancellationToken cancellationToken = default);
+    /// <param name="testerLabelTemplateId">US-29 AC9: template tem QR cho công đoạn có trạm thông điện (bắt buộc ở lần áp dụng đầu — server kiểm tra).</param>
+    Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, int? testerLabelTemplateId = null, CancellationToken cancellationToken = default);
 
     Task<ProductionPlanStageDto> PauseAsync(int productionPlanId, int stageId, CancellationToken cancellationToken = default);
 

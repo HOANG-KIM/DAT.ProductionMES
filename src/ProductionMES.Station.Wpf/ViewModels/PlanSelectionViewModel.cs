@@ -10,6 +10,7 @@ using ProductionMES.Station.Wpf.Services.Http;
 using ProductionMES.Station.Wpf.Services.LineStageSequences;
 using ProductionMES.Station.Wpf.Services.Lines;
 using ProductionMES.Station.Wpf.Services.ProductionPlanStages;
+using ProductionMES.Station.Wpf.Services.QrLabels;
 using ProductionMES.Station.Wpf.Services.Stages;
 
 namespace ProductionMES.Station.Wpf.ViewModels;
@@ -37,6 +38,7 @@ public partial class PlanSelectionViewModel : ObservableObject
     private readonly ILineApiClient _lineApiClient;
     private readonly ILineStageSequenceApiClient _lineStageSequenceApiClient;
     private readonly IStageApiClient _stageApiClient;
+    private readonly IQrLabelTemplateApiClient _templateApiClient;
     private readonly int _lineId;
     private readonly int _defaultStageId;
 
@@ -74,14 +76,50 @@ public partial class PlanSelectionViewModel : ObservableObject
         ILineApiClient lineApiClient,
         ILineStageSequenceApiClient lineStageSequenceApiClient,
         IStageApiClient stageApiClient,
+        IQrLabelTemplateApiClient templateApiClient,
         StationOptions options)
     {
         _apiClient = apiClient;
         _lineApiClient = lineApiClient;
         _lineStageSequenceApiClient = lineStageSequenceApiClient;
         _stageApiClient = stageApiClient;
+        _templateApiClient = templateApiClient;
         _lineId = options.LineId;
         _defaultStageId = options.StageId;
+    }
+
+    /// <summary>US-29 AC8/AC9: thư viện template tem QR trạm thông điện (chỉ template đang dùng).</summary>
+    [ObservableProperty]
+    private ObservableCollection<TesterLabelTemplateDto> templates = new();
+
+    /// <summary>
+    /// Template chọn khi "Áp dụng" — BẮT BUỘC với công đoạn có trạm thông điện (server từ chối kèm thông báo nếu thiếu); công đoạn
+    /// khác bỏ trống. Lựa chọn lưu trên server nên lần "Áp dụng" lại sau Tạm dừng không cần chọn lại.
+    /// </summary>
+    [ObservableProperty]
+    private TesterLabelTemplateDto? selectedTemplate;
+
+    /// <summary>Nạp danh sách template tem QR (US-29 AC9) — gọi 1 lần lúc vào trang; lỗi không chặn các chức năng khác.</summary>
+    [RelayCommand]
+    private async Task LoadTemplatesAsync()
+    {
+        try
+        {
+            var items = await _templateApiClient.GetActiveTemplatesAsync();
+            Templates = new ObservableCollection<TesterLabelTemplateDto>(items);
+        }
+        catch (ApiException)
+        {
+            // Tổ trưởng chưa có quyền xem cấu hình tem QR -> danh sách trống; server vẫn kiểm tra khi Áp dụng.
+        }
+        catch (HttpRequestException ex)
+        {
+            StatusMessage = NetworkErrorMessage.ForConnectionFailure(ex);
+        }
+        catch (TaskCanceledException)
+        {
+            StatusMessage = NetworkErrorMessage.ForTimeout();
+        }
     }
 
     /// <summary>Nạp tên Line thật của trạm (bug hardcode "Line 1") — gọi 1 lần lúc vào trang.</summary>
@@ -187,7 +225,7 @@ public partial class PlanSelectionViewModel : ObservableObject
         StatusMessage = string.Empty;
         try
         {
-            await _apiClient.ApplyAsync(SelectedPlan.ProductionPlanId, SelectedStage.Id);
+            await _apiClient.ApplyAsync(SelectedPlan.ProductionPlanId, SelectedStage.Id, SelectedTemplate?.Id);
             StatusMessage = $"✓ Đã áp dụng {SelectedPlan.Lot} cho {SelectedStage.Name}.";
             await LoadAsync();
         }
