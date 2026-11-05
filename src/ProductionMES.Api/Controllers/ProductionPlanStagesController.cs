@@ -38,9 +38,10 @@ public class ProductionPlanStagesController : ControllerBase
     /// </summary>
     [HttpPost("{stageId:int}/apply")]
     [Authorize(Policy = PermissionPolicies.ProductionPlanStageApply)]
-    public async Task<ActionResult<ProductionPlanStageDto>> Apply(int productionPlanId, int stageId, CancellationToken cancellationToken)
+    public async Task<ActionResult<ProductionPlanStageDto>> Apply(
+        int productionPlanId, int stageId, [FromBody] ApplyProductionPlanStageRequest? request, CancellationToken cancellationToken)
     {
-        var result = await _productionPlanStageService.ApplyAsync(productionPlanId, stageId, cancellationToken);
+        var result = await _productionPlanStageService.ApplyAsync(productionPlanId, stageId, request?.TesterLabelTemplateId, cancellationToken);
         return Ok(result);
     }
 

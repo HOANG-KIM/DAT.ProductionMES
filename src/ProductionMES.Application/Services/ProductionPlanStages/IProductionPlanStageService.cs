@@ -23,7 +23,7 @@ public interface IProductionPlanStageService
     /// đoạn khác nhau của cùng 1 Line được phép chạy kế hoạch khác nhau song song. Nếu cặp này đang Completed/
     /// Cancelled, từ chối (AC7) — không tự "Áp dụng" lại được như Paused.
     /// </summary>
-    Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, CancellationToken cancellationToken = default);
+    Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, int? testerLabelTemplateId = null, CancellationToken cancellationToken = default);
 
     /// <summary>Tạm dừng — Running → Paused, giữ nguyên tiến độ vì tính động từ lịch sử scan (US-05a AC3).</summary>
     Task<ProductionPlanStageDto> PauseAsync(int productionPlanId, int stageId, CancellationToken cancellationToken = default);

@@ -126,4 +126,26 @@ public class PackingLabelGeneratorTests
     {
         Assert.Throws<BusinessRuleException>(() => _sut.Generate(new byte[] { 1, 2, 3 }, SampleData()));
     }
+
+    // US-29 — GenerateFromTokens: tem thông điện chỉ có {{Model}} (đã bỏ dấu '-') + ảnh {{QrCode}}.
+    [Fact]
+    public void GenerateFromTokens_ModelVaQr_ThayModelVaChenAnhQr()
+    {
+        var template = BuildTemplate(s =>
+        {
+            s.Cell("A1").Value = "SELIM ELEC.";
+            s.Cell("A2").Value = "{{Model}}";
+            s.Cell("A3").Value = "{{QrCode}}";
+        });
+
+        var result = _sut.GenerateFromTokens(
+            template, new[] { ("{{Model}}", "DA9601506C") }, "LQDA9601506CSK86L330131QRINLPF113001/20260303013345/20260303013423/A165-00001-00005-00001/0000000000/");
+
+        using var workbook = Open(result);
+        var sheet = workbook.Worksheet(1);
+        Assert.Equal("SELIM ELEC.", sheet.Cell("A1").GetString());
+        Assert.Equal("DA9601506C", sheet.Cell("A2").GetString());
+        Assert.Equal(string.Empty, sheet.Cell("A3").GetString());
+        Assert.Single(sheet.Pictures);
+    }
 }

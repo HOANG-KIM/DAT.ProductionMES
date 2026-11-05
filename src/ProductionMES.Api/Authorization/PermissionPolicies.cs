@@ -86,4 +86,12 @@ public static class PermissionPolicies
     // nào (quyền được Station.Wpf kiểm tra qua danh sách Permissions của phiên đăng nhập nâng quyền), khai báo để
     // đồng bộ catalog seed.
     public const string TesterResultDiscard = "TesterResult.Discard";
+
+    // US-29: tem QR trạm thông điện — in lại từ lần 2 (AC13), hủy tem chờ dán (AC16), duyệt in tay ở Bypass (AC17):
+    // Supervisor/Admin/Manager. Cấu hình tem QR + template (AC7/AC8): xem Admin/Supervisor, sửa chỉ Admin.
+    public const string TesterLabelReprint = "TesterLabel.Reprint";
+    public const string TesterLabelCancel = "TesterLabel.Cancel";
+    public const string TesterLabelManualPrint = "TesterLabel.ManualPrint";
+    public const string QrLabelConfigView = "QrLabelConfig.View";
+    public const string QrLabelConfigUpdate = "QrLabelConfig.Update";
 }

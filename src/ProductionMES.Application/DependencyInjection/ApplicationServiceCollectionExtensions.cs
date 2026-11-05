@@ -16,6 +16,7 @@ using ProductionMES.Application.Services.Lots;
 using ProductionMES.Application.Services.PackingBoxes;
 using ProductionMES.Application.Services.PackingModelConfigs;
 using ProductionMES.Application.Services.Reports;
+using ProductionMES.Application.Services.QrLabels;
 using ProductionMES.Application.Services.ReworkUnlocks;
 using ProductionMES.Application.Services.Scans;
 using ProductionMES.Application.Services.StationApiKeys;
@@ -47,6 +48,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ILineStageSequenceService, LineStageSequenceService>();
         services.AddScoped<IScanService, ScanService>();
         services.AddScoped<ITesterStationService, TesterStationService>();
+        services.AddScoped<ITesterLabelService, TesterLabelService>();
+        services.AddScoped<IQrLabelConfigService, QrLabelConfigService>();
         services.AddScoped<IReworkUnlockService, ReworkUnlockService>();
         services.AddScoped<IAndonBoardService, AndonBoardService>();
         services.AddScoped<IProductionReportService, ProductionReportService>();

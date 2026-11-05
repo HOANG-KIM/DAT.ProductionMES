@@ -8,6 +8,7 @@ using ProductionMES.Application.Abstractions.Security;
 using ProductionMES.Application.Abstractions.Storage;
 using ProductionMES.Infrastructure.Persistence;
 using ProductionMES.Infrastructure.Security;
+using ProductionMES.Infrastructure.Repositories;
 using ProductionMES.Infrastructure.Storage;
 
 namespace ProductionMES.Infrastructure.DependencyInjection;
@@ -44,6 +45,10 @@ public static class InfrastructureServiceCollectionExtensions
         // cụ thể ở Infrastructure (cùng pattern IApiKeyGenerator/IJwtTokenGenerator). PackingTemplateStorageOptions.BasePath
         // được Api resolve thành đường dẫn tuyệt đối lúc khởi động (xem Program.cs) trước khi bind vào Options pattern.
         services.AddScoped<IPackingTemplateStorage, PackingTemplateFileStorage>();
+
+        // US-29: template tem QR trạm thông điện + cấp số thứ tự tem nguyên tử theo Lot.
+        services.AddScoped<ITesterLabelTemplateStorage, TesterLabelTemplateFileStorage>();
+        services.AddScoped<ILotTagSequenceGenerator, LotTagSequenceGenerator>();
 
         return services;
     }

@@ -22,6 +22,9 @@ public class ProductionPlanStageServiceTests
     private readonly Mock<IRepository<ProductionPlan>> _productionPlanRepositoryMock = new();
     private readonly Mock<IRepository<LineStageSequence>> _lineStageSequenceRepositoryMock = new();
     private readonly Mock<IRepository<Scan>> _scanRepositoryMock = new();
+    private readonly Mock<IRepository<WorkStation>> _workStationRepositoryMock = new();
+    private readonly Mock<IRepository<GeneratedTag>> _generatedTagRepositoryMock = new();
+    private readonly Mock<IRepository<TesterLabelTemplate>> _templateRepositoryMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly Mock<ILotService> _lotServiceMock = new();
     private readonly ProductionPlanStageService _sut;
@@ -32,6 +35,16 @@ public class ProductionPlanStageServiceTests
         _unitOfWorkMock.Setup(u => u.Repository<ProductionPlan>()).Returns(_productionPlanRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<LineStageSequence>()).Returns(_lineStageSequenceRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<Scan>()).Returns(_scanRepositoryMock.Object);
+        _unitOfWorkMock.Setup(u => u.Repository<WorkStation>()).Returns(_workStationRepositoryMock.Object);
+        _unitOfWorkMock.Setup(u => u.Repository<GeneratedTag>()).Returns(_generatedTagRepositoryMock.Object);
+        _unitOfWorkMock.Setup(u => u.Repository<TesterLabelTemplate>()).Returns(_templateRepositoryMock.Object);
+        // US-29: mặc định công đoạn KHÔNG có trạm thông điện.
+        _workStationRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<WorkStation, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<WorkStation>());
+        _generatedTagRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<GeneratedTag, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GeneratedTag>());
         _lotServiceMock
             .Setup(s => s.GetByCodesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, LotDto>());
@@ -416,5 +429,90 @@ public class ProductionPlanStageServiceTests
 
         var plan = Assert.Single(result);
         Assert.Null(plan.LotTotalQuantity);
+    }
+
+    // ---- US-29 AC9/AC16: template tem QR + chặn đổi kế hoạch khi còn tem chờ dán ----
+
+    private void SetupTesterStation()
+    {
+        _workStationRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<WorkStation, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<WorkStation> { new() { Id = 7, LineId = 1, StageId = 10, UseArduino = true } });
+        SetupLineSequence(new List<LineStageSequence> { new() { Id = 1, LineId = 1, StageId = 10, SequenceNumber = 1 } });
+    }
+
+    // AC9: công đoạn có trạm thông điện -> bắt buộc chọn template, chưa chọn thì không cho áp dụng.
+    [Fact]
+    public async Task ApplyAsync_CongDoanCoTramThongDien_ChuaChonTemplate_NemBusinessRuleException()
+    {
+        SetupTesterStation();
+        var item = new ProductionPlanStage { Id = 1, ProductionPlanId = 1, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Draft };
+        SetupPlanStages(new List<ProductionPlanStage> { item });
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ApplyAsync(1, 10));
+        Assert.Equal(PlanStatus.Draft, item.PlanStatus);
+    }
+
+    // AC9: chọn template hợp lệ -> áp dụng thành công và lưu lựa chọn trên ProductionPlanStage.
+    [Fact]
+    public async Task ApplyAsync_CongDoanCoTramThongDien_DaChonTemplate_LuuLuaChon()
+    {
+        SetupTesterStation();
+        _templateRepositoryMock.Setup(r => r.GetByIdAsync(5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TesterLabelTemplate { Id = 5, Name = "Tem A", IsActive = true });
+        var item = new ProductionPlanStage { Id = 1, ProductionPlanId = 1, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Draft };
+        SetupPlanStages(new List<ProductionPlanStage> { item });
+
+        await _sut.ApplyAsync(1, 10, testerLabelTemplateId: 5);
+
+        Assert.Equal(PlanStatus.Running, item.PlanStatus);
+        Assert.Equal(5, item.TesterLabelTemplateId);
+    }
+
+    // AC9: áp dụng lại sau Tạm dừng không cần chọn lại — dùng lựa chọn đã lưu.
+    [Fact]
+    public async Task ApplyAsync_DaLuuTemplateTuTruoc_KhongCanChonLai()
+    {
+        SetupTesterStation();
+        _templateRepositoryMock.Setup(r => r.GetByIdAsync(5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TesterLabelTemplate { Id = 5, Name = "Tem A", IsActive = true });
+        var item = new ProductionPlanStage { Id = 1, ProductionPlanId = 1, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Paused, TesterLabelTemplateId = 5 };
+        SetupPlanStages(new List<ProductionPlanStage> { item });
+
+        await _sut.ApplyAsync(1, 10);
+
+        Assert.Equal(PlanStatus.Running, item.PlanStatus);
+    }
+
+    // AC9: template đã ngừng dùng -> từ chối.
+    [Fact]
+    public async Task ApplyAsync_TemplateNgungDung_NemBusinessRuleException()
+    {
+        SetupTesterStation();
+        _templateRepositoryMock.Setup(r => r.GetByIdAsync(5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TesterLabelTemplate { Id = 5, Name = "Tem A", IsActive = false });
+        var item = new ProductionPlanStage { Id = 1, ProductionPlanId = 1, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Draft };
+        SetupPlanStages(new List<ProductionPlanStage> { item });
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ApplyAsync(1, 10, testerLabelTemplateId: 5));
+    }
+
+    // AC16: còn tem chờ dán thuộc kế hoạch khác -> chặn đổi, báo số tem.
+    [Fact]
+    public async Task ApplyAsync_ConTemChoDanCuaKeHoachKhac_NemBusinessRuleExceptionKemSoTem()
+    {
+        SetupTesterStation();
+        _templateRepositoryMock.Setup(r => r.GetByIdAsync(5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TesterLabelTemplate { Id = 5, Name = "Tem A", IsActive = true });
+        _generatedTagRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<GeneratedTag, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GeneratedTag> { new() { Id = 1, WorkStationId = 7, ProductionPlanId = 99, SequenceNumber = 131, Status = GeneratedTagStatus.Pending } });
+        var item = new ProductionPlanStage { Id = 1, ProductionPlanId = 1, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Draft };
+        SetupPlanStages(new List<ProductionPlanStage> { item });
+
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ApplyAsync(1, 10, testerLabelTemplateId: 5));
+
+        Assert.Contains("0131", ex.Message);
+        Assert.Equal(PlanStatus.Draft, item.PlanStatus);
     }
 }

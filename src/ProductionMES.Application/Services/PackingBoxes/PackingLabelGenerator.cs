@@ -15,6 +15,14 @@ public class PackingLabelGenerator : IPackingLabelGenerator
     private const int QrMinSizePixels = 60;
 
     public byte[] Generate(byte[] templateContent, PackingLabelData data)
+        => GenerateFromTokens(templateContent, BuildReplacements(data), BuildQrContent(data));
+
+    /// <summary>
+    /// Lõi merge dùng chung (US-28 tem đóng thùng, US-29 tem QR trạm thông điện): thay các token chữ trong
+    /// <paramref name="replacements"/> và chèn ảnh QR của <paramref name="qrContent"/> vào ô chứa
+    /// <see cref="PackingLabelTokens.QrCodeToken"/>.
+    /// </summary>
+    public byte[] GenerateFromTokens(byte[] templateContent, IReadOnlyList<(string Token, string Value)> replacements, string qrContent)
     {
         using var templateStream = new MemoryStream(templateContent);
         XLWorkbook workbook;
@@ -31,7 +39,6 @@ public class PackingLabelGenerator : IPackingLabelGenerator
 
         using (workbook)
         {
-            var replacements = BuildReplacements(data);
             byte[]? qrPng = null;
 
             foreach (var sheet in workbook.Worksheets)
@@ -55,7 +62,7 @@ public class PackingLabelGenerator : IPackingLabelGenerator
                     if (replaced.Contains(PackingLabelTokens.QrCodeToken, StringComparison.Ordinal))
                     {
                         replaced = replaced.Replace(PackingLabelTokens.QrCodeToken, string.Empty, StringComparison.Ordinal);
-                        qrPng ??= BuildQrPng(BuildQrContent(data));
+                        qrPng ??= BuildQrPng(qrContent);
                         InsertQrImage(sheet, cell, qrPng);
                     }
 

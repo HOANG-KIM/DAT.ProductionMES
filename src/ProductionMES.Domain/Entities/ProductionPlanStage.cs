@@ -42,4 +42,10 @@ public class ProductionPlanStage
     /// được tạo, chưa từng "Áp dụng") → <c>Running</c> ⇄ <c>Paused</c> → <c>Completed</c>/<c>Cancelled</c>.
     /// </summary>
     public PlanStatus PlanStatus { get; set; } = PlanStatus.Draft;
+
+    /// <summary>
+    /// US-29 AC9: template tem QR (thư viện chung) Tổ trưởng chọn khi áp dụng kế hoạch tại trạm thông điện — lưu
+    /// trên server, khởi động lại App vẫn giữ. null = chưa chọn / công đoạn không có trạm thông điện.
+    /// </summary>
+    public int? TesterLabelTemplateId { get; set; }
 }

@@ -5,6 +5,7 @@ using ProductionMES.Application.DTOs.Scans;
 using ProductionMES.Application.Services.PackingBoxes;
 using ProductionMES.Application.Services.ProductionPlanStages;
 using ProductionMES.Application.Services.ReworkUnlocks;
+using ProductionMES.Application.Services.Testers;
 using ProductionMES.Domain.Entities;
 using ProductionMES.Domain.Enums;
 using ProductionMES.Domain.Exceptions;
@@ -76,16 +77,21 @@ public class ScanService : IScanService
     private readonly IScanNotifier _scanNotifier;
     private readonly IPackingBoxService _packingBoxService;
 
+    /// <summary>US-29: xác nhận tem QR đã cấp (Chờ dán -> Đã xác nhận) khi lưu Scan OK tại trạm thông điện. Tuỳ chọn để không phá các nơi tạo ScanService thủ công.</summary>
+    private readonly ITesterLabelService? _testerLabelService;
+
     public ScanService(
         IUnitOfWork unitOfWork,
         IProductionPlanStageService productionPlanStageService,
         IScanNotifier scanNotifier,
-        IPackingBoxService packingBoxService)
+        IPackingBoxService packingBoxService,
+        ITesterLabelService? testerLabelService = null)
     {
         _unitOfWork = unitOfWork;
         _productionPlanStageService = productionPlanStageService;
         _scanNotifier = scanNotifier;
         _packingBoxService = packingBoxService;
+        _testerLabelService = testerLabelService;
     }
 
     public async Task<ScanResultDto> CreateAsync(int workStationId, string tagCode, CancellationToken cancellationToken = default)
@@ -311,6 +317,12 @@ public class ScanService : IScanService
         }
 
         var result = await SaveAndReturnAsync(okScan, cancellationToken);
+
+        // US-29 AC12/AC18: quét đúng mã tem vừa in và đã lưu Scan OK -> tem Chờ dán chuyển Đã xác nhận.
+        if (_testerLabelService is not null && workStation.UseArduino)
+        {
+            await _testerLabelService.ConfirmByTagCodeAsync(workStation.Id, tagCode, cancellationToken);
+        }
         result.IsPackingStage = isPackingStage;
 
         // US-25 AC2/AC4/AC12: tại "Đóng thùng", tăng đếm thùng hiện tại ngay sau khi lưu Ok — tự động hoàn tất +

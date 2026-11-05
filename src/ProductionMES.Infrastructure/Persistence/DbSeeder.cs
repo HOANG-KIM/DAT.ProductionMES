@@ -117,6 +117,13 @@ public static class DbSeeder
             // Cấp cho Supervisor/Admin/Manager (xem EnsureTesterPermissionGrantsAsync).
             (PermissionResource.TesterMode, PermissionAction.Change),
             (PermissionResource.TesterResult, PermissionAction.Discard),
+
+            // US-29: tem QR trạm thông điện + cấu hình tem QR/template (xem EnsureTesterLabelPermissionGrantsAsync).
+            (PermissionResource.TesterLabel, PermissionAction.Reprint),
+            (PermissionResource.TesterLabel, PermissionAction.Cancel),
+            (PermissionResource.TesterLabel, PermissionAction.ManualPrint),
+            (PermissionResource.QrLabelConfig, PermissionAction.View),
+            (PermissionResource.QrLabelConfig, PermissionAction.Update),
         };
 
         var existingPairs = (await dbContext.Permissions
@@ -178,6 +185,7 @@ public static class DbSeeder
         await EnsurePackingModelConfigPermissionGrantsAsync(dbContext, cancellationToken);
         await EnsurePackingBoxPermissionGrantsAsync(dbContext, cancellationToken);
         await EnsureTesterPermissionGrantsAsync(dbContext, cancellationToken);
+        await EnsureTesterLabelPermissionGrantsAsync(dbContext, cancellationToken);
     }
 
     /// <summary>
@@ -522,6 +530,59 @@ public static class DbSeeder
         }
 
         dbContext.RolePermissions.AddRange(missing.Select(pair => new RolePermission { Role = pair.Role, PermissionId = pair.PermissionId }));
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Bổ sung 05/11/2026 (US-29): <c>TesterLabel.Reprint/Cancel/ManualPrint</c> cấp cho Supervisor/Admin/Manager (Tổ
+    /// trưởng duyệt tại trạm); <c>QrLabelConfig.View</c> cấp cho Admin/Supervisor (Supervisor chọn template khi áp dụng
+    /// kế hoạch); <c>QrLabelConfig.Update</c> chỉ Admin. Idempotent theo từng cặp (Role, PermissionId), chạy MỖI lần khởi động.
+    /// </summary>
+    private static async Task EnsureTesterLabelPermissionGrantsAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
+    {
+        var permissions = await dbContext.Permissions
+            .Where(p => p.Resource == PermissionResource.TesterLabel || p.Resource == PermissionResource.QrLabelConfig)
+            .ToListAsync(cancellationToken);
+
+        if (permissions.Count == 0)
+        {
+            return;
+        }
+
+        var wanted = new List<(UserRole Role, int PermissionId)>();
+        foreach (var permission in permissions)
+        {
+            if (permission.Resource == PermissionResource.TesterLabel)
+            {
+                wanted.Add((UserRole.Admin, permission.Id));
+                wanted.Add((UserRole.Supervisor, permission.Id));
+                wanted.Add((UserRole.Manager, permission.Id));
+            }
+            else
+            {
+                wanted.Add((UserRole.Admin, permission.Id));
+                if (permission.Action == PermissionAction.View)
+                {
+                    wanted.Add((UserRole.Supervisor, permission.Id));
+                }
+            }
+        }
+
+        var permissionIds = permissions.Select(p => p.Id).ToList();
+        var alreadyGranted = (await dbContext.RolePermissions
+                .Where(rp => permissionIds.Contains(rp.PermissionId))
+                .Select(rp => new { rp.Role, rp.PermissionId })
+                .ToListAsync(cancellationToken))
+            .Select(rp => (rp.Role, rp.PermissionId))
+            .ToHashSet();
+
+        var missing = wanted.Where(w => !alreadyGranted.Contains(w)).ToList();
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        dbContext.RolePermissions.AddRange(missing.Select(m => new RolePermission { Role = m.Role, PermissionId = m.PermissionId }));
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 }

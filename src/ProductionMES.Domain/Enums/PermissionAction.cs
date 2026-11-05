@@ -57,4 +57,13 @@ public enum PermissionAction
 
     /// <summary>US-12 AC11: hủy kết quả thông điện đang chờ — chỉ có ở <see cref="PermissionResource.TesterResult"/>.</summary>
     Discard = 14,
+
+    /// <summary>US-29 AC13: in lại tem QR từ lần thứ 2 — chỉ có ở <see cref="PermissionResource.TesterLabel"/>.</summary>
+    Reprint = 15,
+
+    /// <summary>US-29 AC16: hủy tem chờ dán — chỉ có ở <see cref="PermissionResource.TesterLabel"/>.</summary>
+    Cancel = 16,
+
+    /// <summary>US-29 AC17: duyệt in tem bằng tay ở Bypass — chỉ có ở <see cref="PermissionResource.TesterLabel"/>.</summary>
+    ManualPrint = 17,
 }
