@@ -34,6 +34,15 @@ public class ProductionPlansController : ControllerBase
         return Ok(productionPlans);
     }
 
+    /// <summary>US-30/AC2-AC3: tra takt time đã ghi nhớ theo Model (trim + không phân biệt hoa/thường). 404 nếu Model chưa có.</summary>
+    [HttpGet("model-takt-time")]
+    [Authorize(Policy = PermissionPolicies.ProductionPlanView)]
+    public async Task<ActionResult<ModelTaktTimeDto>> GetModelTaktTime([FromQuery] string model, CancellationToken cancellationToken)
+    {
+        var result = await _productionPlanService.GetModelTaktTimeAsync(model, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     /// <summary>Lấy chi tiết 1 kế hoạch theo Id.</summary>
     [HttpGet("{id:int}")]
     [Authorize(Policy = PermissionPolicies.ProductionPlanView)]

@@ -168,6 +168,41 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                     b.ToTable("LotHistory", (string)null);
                 });
 
+            modelBuilder.Entity("ProductionMES.Domain.Entities.ModelTaktTime", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("ModelNormalized")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<decimal>("TaktTimeSeconds")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("UpdatedByUserName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModelNormalized");
+
+                    b.ToTable("ModelTaktTime", (string)null);
+                });
+
             modelBuilder.Entity("ProductionMES.Domain.Entities.PackingBox", b =>
                 {
                     b.Property<int>("Id")

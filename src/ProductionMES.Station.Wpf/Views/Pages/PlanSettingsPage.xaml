@@ -79,7 +79,11 @@
                 <TextBox Text="{Binding Customer, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10"/>
 
                 <TextBlock Text="Model" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
-                <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10"/>
+                <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,2"
+                         LostFocus="ModelTextBox_LostFocus"/>
+                <TextBlock Foreground="{StaticResource StatusWarningBrush}" FontSize="11" Margin="0,0,0,8" FontWeight="Bold"
+                           Visibility="{Binding IsModelTaktNew, Converter={StaticResource BoolToVisibility}}"
+                           Text="Model mới — nhập takt time"/>
 
                 <TextBlock Text="Lot" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
                 <TextBox Text="{Binding Lot, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,2"

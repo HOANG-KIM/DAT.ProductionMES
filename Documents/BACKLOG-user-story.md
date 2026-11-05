@@ -56,7 +56,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-27](./backlog/US-27-xac-nhan-to-truong-truoc-khi-luu-scan-bi-tu-choi/README.md) | Xác nhận Tổ trưởng trước khi lưu lịch sử scan bị từ chối | ✅ Xong | Supersede US-25/AC8 | 2026-08-26 |
 | [US-28](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md) | Barcode/QR trên tem đóng thùng | 🟡 Một phần | Đã code QR + token mới + in Excel/LibreOffice; chưa in thử trên máy in tem thật | 2026-10-09 |
 | [US-29](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md) | In tem QR tại trạm thông điện sau khi thông điện OK | ⬜ Chưa làm | Đổi luồng US-12; phụ thuộc US-28 (in), US-05b (chọn template) | 2026-11-05 |
-| [US-30](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md) | Ghi nhớ takt time theo Model | ⬜ Chưa làm | — | 2026-11-05 |
+| [US-30](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md) | Ghi nhớ takt time theo Model | 🟡 Một phần | Backend + Station.Wpf code xong, test Application pass; chưa chạy migration lên DB thật, chưa test tay UI WPF | 2026-11-05 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
@@ -77,7 +77,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 - **US-05a** — Vòng đời trạng thái kế hoạch theo công đoạn (✅ Xong) → [chi tiết](./backlog/US-05a-vong-doi-trang-thai-ke-hoach/README.md)
 - **US-05b** — Chọn & áp dụng kế hoạch tại trạm (✅ Xong) → [chi tiết](./backlog/US-05b-chon-ap-dung-ke-hoach/README.md)
 - **US-06** — Tính sản lượng chuẩn theo giờ (✅ Xong) → [chi tiết](./backlog/US-06-san-luong-chuan-theo-gio/README.md)
-- **US-30** — Ghi nhớ takt time theo Model (⬜ Chưa làm) → [chi tiết](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md)
+- **US-30** — Ghi nhớ takt time theo Model (🟡 Một phần) → [chi tiết](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md)
 
 ## 3.3 Nhóm chức năng: Scan tem & theo dõi sản xuất
 

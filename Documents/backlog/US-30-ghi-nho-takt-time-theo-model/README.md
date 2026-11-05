@@ -43,7 +43,7 @@
 
 ## Trạng thái triển khai
 
-- **Trạng thái:** ⬜ Chưa làm
+- **Trạng thái:** 🟡 Một phần
 - **Cập nhật:** 2026-11-05
 
 ## Lịch sử triển khai (ghi chú backlog)
@@ -51,3 +51,13 @@
 #### 2026-11-05 (ba, tạo story mới)
 - Phát sinh từ yêu cầu người giao việc khi làm rõ US-29: takt time bắt buộc và ghi nhớ theo Model.
 - Đồng bộ SRS: FR-30 mới, mục 7 AC-44.
+
+#### 2026-11-05 (dev, implement backend + Station.Wpf)
+- **Domain:** entity `ModelTaktTime` (Model, ModelNormalized, TaktTimeSeconds, UpdatedAtUtc, UpdatedByUserName).
+- **Application:** `ProductionPlanService` ghi nhớ/ghi đè takt theo Model (trim + upper invariant) trong cùng `SaveChanges` với Create/Update kế hoạch (AC1); `GetModelTaktTimeAsync` tra cứu (AC2/AC3); không đụng kế hoạch/scan cũ (AC4).
+- **Infrastructure:** `ModelTaktTimeConfiguration`, `DbSet<ModelTaktTime>`, migration `AddModelTaktTime` (chưa `database update` lên DB thật).
+- **Api:** `GET api/v1/production-plans/model-takt-time?model=` (policy `ProductionPlan.View`), 404 nếu Model chưa có.
+- **Station.Wpf:** `PlanSettingsViewModel.LoadModelTaktTimeCommand` gọi khi rời ô Model: tự điền Takt time (sửa được) hoặc để 0:00 + cảnh báo "Model mới — nhập takt time"; chỉ tra lại khi Model thực sự đổi (mở kế hoạch cũ không bị ghi đè takt).
+- **Test:** 5 test mới trong `ProductionPlanServiceTests` (tạo mới, ghi đè khác hoa/thường, sửa kế hoạch, tra cứu, Model chưa có); 21/21 pass.
+- **Build:** `dotnet build ProductionMES.sln` 0 lỗi.
+- **Còn thiếu / lý do giữ 🟡:** chưa chạy migration lên DB thật; chưa test tay UI WPF trên máy trạm.

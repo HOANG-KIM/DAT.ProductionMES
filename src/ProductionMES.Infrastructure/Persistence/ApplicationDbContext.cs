@@ -36,6 +36,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<PackingModelConfig> PackingModelConfigs => Set<PackingModelConfig>();
 
+    public DbSet<ModelTaktTime> ModelTaktTimes => Set<ModelTaktTime>();
+
     public DbSet<PackingBox> PackingBoxes => Set<PackingBox>();
 
     // US-27 (25/08/2026): DbSet<PackingDuplicateScanConfirmation> đã bị XÓA (bảng superseded bởi
