@@ -84,7 +84,7 @@ Story này **bổ sung** một loại template mới ("Thiết kế") bên cạn
 
 ## Trạng thái triển khai
 
-- **Trạng thái:** ⬜ Chưa làm
+- **Trạng thái:** 🟡 Một phần (code + build + test xong, chưa in thử trên máy in thật)
 - **Cập nhật:** 2026-11-05
 
 ## Lịch sử triển khai (ghi chú backlog)
@@ -92,3 +92,14 @@ Story này **bổ sung** một loại template mới ("Thiết kế") bên cạn
 #### 2026-11-05 (ba, tạo story mới)
 - Phát sinh sau khi in thử template SELIM: cần chỉnh vị trí thông số trong phần mềm, QR cũ không quét được.
 - Đồng bộ SRS: FR-31 mới, quy tắc 23, AC-45 → AC-48, mục 8.1, cập nhật mục 8.2.
+
+#### 2026-11-05 (dev, triển khai toàn bộ code US-31)
+- **Domain:** `TesterLabelTemplate` thêm `TemplateType` (`Excel`/`Designed`), `LabelWidthMm`, `LabelHeightMm`, `LayoutJson`; entity mới `TesterLabelTemplateRevision` (lịch sử sửa trước/sau), `TesterLabelStationCalibration` + `TesterLabelCalibrationLog` (lệch theo trạm + log); enum `TesterLabelTemplateType`, `TesterLabelElementKind`; `PermissionAction.Design`, `Calibrate`.
+- **Application:** `TesterLabelLayoutHelper` (validate đúng 3 thông số, xoay 0/90/180/270, khoảng giá trị; serialize JSON camelCase); `QrLabelConfigService` thêm tạo/sửa/ngừng dùng/nhân bản template Thiết kế, lịch sử sửa, đếm số trạm đang chạy template (`InUseStationCount`), lấy/đổi lệch trạm (làm tròn 0,1; ghi log khi có đổi); `TesterLabelService.GetPrintSpecAsync` / `GetTestPrintSpecAsync` (In thử: không cấp số, không tạo tem); `RenderAsync` từ chối template Thiết kế; `QrImageOptions.Tester` (chữ-số, ECC L, không viền) dùng cho tem Excel thông điện, `QrImageOptions.Packing` (US-28) giữ nguyên mặc định.
+- **Infrastructure:** migration `20261105065828_AddTesterLabelDesign` (chỉ generate, KHÔNG chạy `database update`): 4 cột mới ở `TesterLabelTemplate` (dòng cũ mặc định `Excel`, 70x15), bảng `TesterLabelTemplateRevision`, `TesterLabelStationCalibration`, `TesterLabelCalibrationLog` (không FK); seed permission `QrLabelConfig.Design`, `TesterLabel.Calibrate` (Admin + Supervisor, chỉ cấp khi permission mới tạo để Admin thu hồi được).
+- **Api:** `POST templates/designed`, `PUT templates/{id}/designed`, `POST templates/{id}/duplicate` (policy `QrLabelConfig.Design`), `GET templates/{id}/revisions`, `PUT stations/{id}/calibration` (policy `TesterLabel.Calibrate`); `GET api/v1/tester/labels/{id}/print-spec`, `test-print-spec`, `calibration` (StationApiKey) và `PUT calibration` (Bearer + `TesterLabel.Calibrate`).
+- **web-admin:** màn hình thiết kế tem (form nhập số, SVG xem trước theo tỉ lệ thật dùng `qrcode-generator` chữ-số/ECC L, cảnh báo tràn/chồng/QR nhỏ/QR sát mép, tab lịch sử sửa, xác nhận khi template đang chạy ở N trạm, nhân bản, ngừng dùng); bảng chỉnh lệch theo trạm; nhãn quyền mới ở màn phân quyền.
+- **Station.Wpf:** `DesignedLabelPrinter` (GDI+ `PrintDocument`, khổ giấy tuỳ chỉnh theo mm, vẽ theo DPI máy in, QR từ ma trận ô thành hình chữ nhật đặc với số nguyên chấm/ô làm tròn xuống, chữ xoay quanh tâm hộp bao, xoay cả tem 180°, in tuần tự qua semaphore); `TesterLabelGateway.PrintAsync` rẽ nhánh theo loại template (áp dụng cho in sau OK, tem chờ dán, In lại, In tay Bypass); nút "CANH TEM QR" (Tổ trưởng đăng nhập `TesterLabel.Calibrate`) với lệch X/Y, xoay 180°, In thử, Lưu; combobox chọn template hiện nhãn loại. Hình học thuần ở `ProductionMES.Station.Tester.Labels.DesignedLabelGeometry`.
+- **Test:** Application.Tests 503 pass (28 test mới `TesterLabelDesignTests`: validate bố cục, lịch sử sửa, nhân bản, đếm trạm đang dùng, log lệch trạm, print-spec/In thử không cấp số, tuỳ chọn QR tester vs packing, QR mẫu = 33 ô); Station.Tester.Tests 195 pass (17 test mới `DesignedLabelGeometryTests`).
+- **Build:** `dotnet build ProductionMES.sln` OK; `npm run build` (web-admin) OK.
+- **Còn thiếu / lý do giữ 🟡:** chưa in thử trên máy BIXOLON SLP-TX403 thật (khổ giấy tuỳ chỉnh 70x15, DPI, vị trí gốc, độ nét QR quét được, canh Rotate180) và chưa chạy migration trên DB thật; xem trước web-admin chỉ gần đúng (đo chữ bằng canvas trình duyệt).
