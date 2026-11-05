@@ -49,7 +49,6 @@ public partial class AndonBoardViewModel
     [NotifyPropertyChangedFor(nameof(CanManualPrintLabel))]
     [NotifyPropertyChangedFor(nameof(CanCancelPendingLabel))]
     [NotifyPropertyChangedFor(nameof(CanReprintBypassLabel))]
-    [NotifyPropertyChangedFor(nameof(CanCalibrateLabel))]
     private TesterLabelDto? pendingLabel;
 
     public bool HasPendingLabel => PendingLabel is not null;
@@ -80,7 +79,6 @@ public partial class AndonBoardViewModel
     [NotifyCanExecuteChangedFor(nameof(ManualPrintLabelCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelPendingLabelCommand))]
     [NotifyCanExecuteChangedFor(nameof(ReprintBypassLabelCommand))]
-    [NotifyPropertyChangedFor(nameof(CanCalibrateLabel))]
     private bool isLabelBusy;
 
     /// <summary>AC17: Bypass + chưa có tem chờ dán -> nút "IN TEM" (Tổ trưởng duyệt từng tem).</summary>
@@ -128,7 +126,6 @@ public partial class AndonBoardViewModel
         OnPropertyChanged(nameof(CanManualPrintLabel));
         OnPropertyChanged(nameof(CanCancelPendingLabel));
         OnPropertyChanged(nameof(CanReprintBypassLabel));
-        OnPropertyChanged(nameof(CanCalibrateLabel));
     }
 
     /// <summary>

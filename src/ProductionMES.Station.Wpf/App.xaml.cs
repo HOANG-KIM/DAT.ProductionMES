@@ -263,6 +263,8 @@ public partial class App : Application
         services.AddTransient<ReworkUnlockViewModel>();
         services.AddTransient<PackingModelConfigPage>();
         services.AddTransient<PackingModelConfigViewModel>();
+        services.AddTransient<TesterLabelCalibrationPage>();
+        services.AddTransient<TesterLabelCalibrationViewModel>();
         services.AddTransient<StationConfigPage>();
         services.AddTransient<StationConfigViewModel>();
         services.AddTransient<LoginDialog>();

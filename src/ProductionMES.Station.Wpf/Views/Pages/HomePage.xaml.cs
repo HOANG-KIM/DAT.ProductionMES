@@ -29,6 +29,19 @@ public partial class HomePage : Page
         _coordinator = coordinator;
     }
 
+    private async void Page_Loaded(object sender, RoutedEventArgs e)
+    {
+        await ((HomeViewModel)DataContext).RefreshTesterMachineAsync();
+    }
+
+    private void TesterLabelCalibrationTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (RequireAuth())
+        {
+            ((MainWindow)Window.GetWindow(this)!).NavigateToTesterLabelCalibration();
+        }
+    }
+
     private void PlanSettingsTile_Click(object sender, RoutedEventArgs e)
     {
         if (RequireAuth())

@@ -105,3 +105,11 @@ Story này **bổ sung** một loại template mới ("Thiết kế") bên cạn
 - **Test:** Application.Tests 503 pass (28 test mới `TesterLabelDesignTests`: validate bố cục, lịch sử sửa, nhân bản, đếm trạm đang dùng, log lệch trạm, print-spec/In thử không cấp số, tuỳ chọn QR tester vs packing, QR mẫu = 33 ô); Station.Tester.Tests 195 pass (17 test mới `DesignedLabelGeometryTests`).
 - **Build:** `dotnet build ProductionMES.sln` OK; `npm run build` (web-admin) OK.
 - **Còn thiếu / lý do giữ 🟡:** chưa in thử trên máy BIXOLON SLP-TX403 thật (khổ giấy tuỳ chỉnh 70x15, DPI, vị trí gốc, độ nét QR quét được, canh Rotate180) và chưa chạy migration trên DB thật; xem trước web-admin chỉ gần đúng (đo chữ bằng canvas trình duyệt).
+
+#### 2026-11-05 (dev, chuyển canh tem QR từ Andon sang trang Tổ trưởng trong MainWindow)
+- **Station.Wpf:** gỡ nút "CANH TEM QR" + command/`CanCalibrateLabel` khỏi `AndonBoardWindow`/`AndonBoardViewModel` và xóa `TesterLabelCalibrationDialog.cs` (các nút In lại/Hủy tem/In tem Bypass giữ nguyên). Thêm `Views/Pages/TesterLabelCalibrationPage.xaml` + `TesterLabelCalibrationViewModel` (Light theme, ADR-007), điều hướng qua `MainWindow.NavigateToTesterLabelCalibration()`; tile "Canh tem QR" ở Trang chủ chỉ hiện khi trạm có máy thông điện (`HomeViewModel.HasTesterMachine` đọc `station-state.UseArduino`), vào bằng phiên Tổ trưởng dùng chung (`RequireAuth`).
+- **Quyền:** nút Lưu dùng token phiên chung; nếu server trả 401/403 thì mở `LoginDialog` với `RequiredPermission = TesterLabel.Calibrate` rồi lưu lại 1 lần; vẫn thiếu quyền thì báo rõ trên trang.
+- **In thử:** chặn khi trạm giữ OK/chờ quét/đang in/lưu (máy BẬT chỉ cho khi Ready), khi còn tem chờ dán, hoặc template là Excel; lý do hiện ngay trên trang (cập nhật theo `TesterStationController.Changed`).
+- **Build:** `dotnet build src/ProductionMES.Station.Wpf` OK; solution build chỉ lỗi khóa file `ProductionMES.Api/bin` (Visual Studio đang chạy API).
+- **Test:** Application.Tests 504 pass; Station.Tester.Tests 195 pass (không thêm test mới — logic ở ViewModel WPF).
+- **Còn thiếu / lý do giữ 🟡:** chưa in thử trên máy BIXOLON thật; trang chưa hiện tên template (chỉ loại Excel/Thiết kế, vì chưa có API trả tên template theo trạm) và chưa hiện "sửa lần cuối bởi/lúc" (DTO lệch chưa có trường này; lịch sử sửa xem tại web-admin).
