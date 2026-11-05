@@ -25,7 +25,7 @@ public class QrLabelSettingsDto
 
     public string ReworkHistory { get; set; } = string.Empty;
 
-    /// <summary>Năm ứng với ký tự <c>A</c> của mã năm (mặc định 2016).</summary>
+    /// <summary>Năm ứng với ký tự <c>A</c> của mã năm (mặc định 2015, đếm liền đủ 26 chữ cái).</summary>
     public int YearCodeBaseYear { get; set; }
 }
 

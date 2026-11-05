@@ -13,11 +13,11 @@ public static class TesterTagCodeBuilder
     private const string TimeFormat = "yyyyMMddHHmmss";
 
     /// <summary>
-    /// Bảng mã năm: A = năm gốc (2016), BỎ chữ <c>I</c> (dễ nhầm với số 1) -> H = 2023, J = 2024, K = 2025, L = 2026, M = 2027,
-    /// N = 2028, O = 2029. Khớp các giá trị tường minh trong US-29/AC3 và ví dụ mẫu SELIM (03/03/2026 -> <c>L33</c>); công thức
-    /// <c>'A' + (năm - 2016)</c> ghi trong AC3 mâu thuẫn với bảng này (cho K = 2026) nên không dùng — xem báo cáo bàn giao.
+    /// Bảng mã năm: A = năm gốc (mặc định 2015), đếm liền đủ 26 chữ cái -> J = 2024, K = 2025, L = 2026, M = 2027, N = 2028,
+    /// O = 2029. Khớp US-29/AC3 và ví dụ mẫu SELIM (03/03/2026 -> <c>L33</c>). Đổi 05/11/2026 từ "A = 2016, bỏ chữ I" cho dễ
+    /// hiểu — kết quả giống hệt cho mọi năm từ 2024 (US-29 quyết định 17).
     /// </summary>
-    private const string YearAlphabet = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
+    private const string YearAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
     /// <summary>
     /// Ghép: Ngành hàng + Mã sản phẩm + Mã NCC + Mã ngày + Số thứ tự + Phân loại + Nơi sản xuất + Mã Line + Số hiệu thiết
@@ -57,7 +57,7 @@ public static class TesterTagCodeBuilder
     public static string FormatSequence(int sequenceNumber) => sequenceNumber.ToString("D4", CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// AC3: mã ngày theo NGÀY DƯƠNG LỊCH của thời điểm kết thúc. Năm: chữ thứ (năm − baseYear) của <see cref="YearAlphabet"/> (A = 2016 ... L = 2026);
+    /// AC3: mã ngày theo NGÀY DƯƠNG LỊCH của thời điểm kết thúc. Năm: chữ thứ (năm − baseYear) của <see cref="YearAlphabet"/> (A = 2015 ... L = 2026);
     /// tháng 1-9, A = 10, B = 11, C = 12; ngày 1-9, A = 10 ... V = 31. Vd 03/03/2026 -> <c>L33</c>.
     /// </summary>
     public static string ToDateCode(DateTime endedAt, int baseYear)

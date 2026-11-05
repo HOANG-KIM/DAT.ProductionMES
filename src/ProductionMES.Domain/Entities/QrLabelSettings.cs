@@ -36,8 +36,8 @@ public class QrLabelSettings
     /// <summary>Lịch sử rework — luôn là hằng số (AC2).</summary>
     public string ReworkHistory { get; set; } = "0000000000";
 
-    /// <summary>Năm ứng với ký tự <c>A</c> của mã năm (AC3: A = 2016).</summary>
-    public int YearCodeBaseYear { get; set; } = 2016;
+    /// <summary>Năm ứng với ký tự <c>A</c> của mã năm, đếm liền đủ 26 chữ cái (AC3: A = 2015 -> L = 2026).</summary>
+    public int YearCodeBaseYear { get; set; } = 2015;
 
     public DateTime UpdatedAtUtc { get; set; }
 

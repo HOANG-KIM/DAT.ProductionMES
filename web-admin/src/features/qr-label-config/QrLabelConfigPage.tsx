@@ -106,7 +106,7 @@ function ConfigTab({ canEdit }: { canEdit: boolean }) {
           </Form.Item>
         ))}
         <Form.Item
-          label="Năm ứng với ký tự A của mã năm (A = 2016, bỏ chữ I)"
+          label="Năm ứng với ký tự A của mã năm (A = 2015 → L = 2026, đếm liền)"
           validateStatus={errors.yearCodeBaseYear ? 'error' : undefined}
           help={errors.yearCodeBaseYear?.message}
         >

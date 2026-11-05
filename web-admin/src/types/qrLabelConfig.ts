@@ -14,7 +14,7 @@ export interface QrLabelSettings {
   upperLimit: string;
   lowerLimit: string;
   reworkHistory: string;
-  /** Năm ứng với ký tự `A` của mã năm (mặc định 2016). */
+  /** Năm ứng với ký tự `A` của mã năm (mặc định 2015, đếm liền đủ 26 chữ cái). */
   yearCodeBaseYear: number;
 }
 

@@ -27,31 +27,32 @@ public class TesterTagCodeBuilderTests
     public void ToProductCode_BoDauGachNgang(string model, string expected)
         => Assert.Equal(expected, TesterTagCodeBuilder.ToProductCode(model));
 
-    // AC3: năm A=2016..L=2026..O=2029; tháng 1-9, A-C; ngày 1-9, A..V.
+    // AC3: năm A=2015 (đếm liền đủ 26 chữ)..L=2026..O=2029; tháng 1-9, A-C; ngày 1-9, A..V.
     [Theory]
     [InlineData(2026, 3, 3, "L33")]
-    [InlineData(2016, 1, 1, "A11")]
-    [InlineData(2023, 5, 9, "H59")]
+    [InlineData(2015, 1, 1, "A11")]
+    [InlineData(2023, 5, 8, "I58")]
+    [InlineData(2022, 5, 9, "H59")]
     [InlineData(2024, 5, 9, "J59")]
     [InlineData(2025, 5, 9, "K59")]
     [InlineData(2027, 10, 10, "MAA")]
     [InlineData(2028, 11, 20, "NBK")]
     [InlineData(2029, 12, 31, "OCV")]
     public void ToDateCode_TheoNgayDuongLich(int year, int month, int day, string expected)
-        => Assert.Equal(expected, TesterTagCodeBuilder.ToDateCode(new DateTime(year, month, day, 23, 59, 59), 2016));
+        => Assert.Equal(expected, TesterTagCodeBuilder.ToDateCode(new DateTime(year, month, day, 23, 59, 59), 2015));
 
     // AC3: tính theo ngày dương lịch của thời điểm KẾT THÚC, không theo ngày ca.
     [Fact]
     public void ToDateCode_SauNuaDem_TinhTheoNgayKetThuc()
     {
-        Assert.Equal("L34", TesterTagCodeBuilder.ToDateCode(new DateTime(2026, 3, 4, 0, 0, 5), 2016));
+        Assert.Equal("L34", TesterTagCodeBuilder.ToDateCode(new DateTime(2026, 3, 4, 0, 0, 5), 2015));
     }
 
     [Fact]
     public void ToDateCode_NamNgoaiBang_NemBusinessRuleException()
     {
-        Assert.Throws<BusinessRuleException>(() => TesterTagCodeBuilder.ToDateCode(new DateTime(2015, 1, 1), 2016));
-        Assert.Throws<BusinessRuleException>(() => TesterTagCodeBuilder.ToDateCode(new DateTime(2042, 1, 1), 2016));
+        Assert.Throws<BusinessRuleException>(() => TesterTagCodeBuilder.ToDateCode(new DateTime(2014, 12, 31), 2015));
+        Assert.Throws<BusinessRuleException>(() => TesterTagCodeBuilder.ToDateCode(new DateTime(2041, 1, 1), 2015));
     }
 
     // AC4: tối thiểu 4 chữ số; vượt 9999 in số thật.
