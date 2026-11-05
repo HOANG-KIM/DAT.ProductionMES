@@ -25,7 +25,7 @@ Format mã QR: `Documents/QR_template_SELIM_tieng_Viet.md`. Ví dụ: `LQDA96015
   - `Mã Line` lấy từ bảng Line → Mã Line, `Số hiệu thiết bị` lấy từ bảng Trạm → Số hiệu thiết bị, đều trong màn hình "Cấu hình tem QR" (AC4).
   - Các trường còn lại là **hằng số chung cho mọi Model** lấy từ "Cấu hình tem QR": `LQ`, `SK86`, `QR`, `IN`, `01`, `A165`, `00001`, `00005`, `00001`, `0000000000`. Giá trị đo **cố định**, không phải số đo thật. Rework **luôn là hằng số**, không tăng khi dây rework.
 - **AC3 — Mã ngày** (theo **ngày dương lịch** của thời điểm kết thúc kiểm tra, không theo ngày ca)
-  - Năm: `A` = 2016, … `L` = 2026, `M` = 2027, `N` = 2028, `O` = 2029 (= ký tự `'A' + (năm − 2016)`; người giao việc có thể đổi bảng sau).
+  - Năm: `A` = 2016, … `L` = 2026, `M` = 2027, `N` = 2028, `O` = 2029 (bỏ chữ `I`: … H = 2023, J = 2024, K = 2025, L = 2026 — sửa 05/11/2026, xem quyết định 13; người giao việc có thể đổi bảng sau).
   - Tháng: `1`–`9`, `A` = 10, `B` = 11, `C` = 12.
   - Ngày: `1`–`9`, `A` = 10, … `V` = 31.
   - Vd 03/03/2026 → `L33`.
@@ -129,6 +129,12 @@ Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã�
 10. Tem đã in bắt buộc dùng: tem chờ dán dùng lại cho dây OK kế tiếp; đổi kế hoạch thì chặn tới khi dùng hết hoặc Tổ trưởng hủy tem.
 11. In lại: lần 1 tự do, từ lần 2 cần Tổ trưởng, luôn cùng mã.
 12. `TagCode` = toàn bộ chuỗi QR, nâng lên 150 ký tự.
+
+**Quyết định bổ sung sau khi dev bàn giao (05/11/2026, người giao việc):**
+13. **Bảng mã năm** giữ đúng như người giao việc đưa ra: L = 2026, M = 2027, N = 2028, O = 2029. Code hiện tại (bỏ chữ `I`: … H = 2023, J = 2024, K = 2025, L = 2026) khớp bảng này. Công thức `'A' + (năm − 2016)` ghi ở AC3 là sai (cho K = 2026), không áp dụng. Khi SELIM gửi bảng mã năm chính thức thì cập nhật lại.
+14. **Bypass vẫn phải quét xác nhận** tem vừa in tay, và bản ghi phải phân biệt được với thông điện: `Scan.TesterMode = Bypass` (khác `Tester`) + `GeneratedTag.IsManualPrint` + người duyệt — code hiện tại đã đáp ứng. Không cho quét tem in sẵn từ nơi khác ở Bypass (mọi tem đều sinh tại trạm này).
+15. **Quy trình xưởng: tem in ra là dán ngay lên dây và quét**, nên trong vận hành bình thường không có tem chờ dán. Giữ nguyên cơ chế "tem chờ dán" (AC14/AC15) và "Hủy tem" (AC16) chỉ như lưới an toàn cho sự cố kỹ thuật (rút dây/mất điện/mất kết nối đúng lúc giữa dán và quét) — dây mang tem được cắm lại thông điện và dùng lại đúng tem đó. Không sửa code.
+16. **Phân quyền mặc định** đồng ý như dev seed: `TesterLabel.Reprint`/`Cancel`/`ManualPrint` cho Supervisor, Admin, Manager; `QrLabelConfig.View` cho Admin, Supervisor; `QrLabelConfig.Update` chỉ Admin.
 
 **Rủi ro cần đo khi triển khai:** in qua Excel/LibreOffice mất vài giây mỗi tem (đủ cho đóng thùng, chưa chắc đủ cho từng dây). Đo trên máy in thật; nếu chậm hơn nhịp sản xuất thì chuyển sang gửi lệnh in trực tiếp (TSPL/ZPL) — cần story/ADR riêng.
 
