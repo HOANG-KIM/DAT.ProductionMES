@@ -22,6 +22,8 @@ const RESOURCE_LABELS: Record<PermissionResource, string> = {
   WorkStation: 'Trạm làm việc',
   ProductionPlan: 'Kế hoạch sản xuất',
   ProductionPlanStage: 'Công đoạn kế hoạch',
+  TesterLabel: 'Tem QR thông điện',
+  QrLabelConfig: 'Cấu hình tem QR',
 };
 
 const ACTION_LABELS: Record<PermissionAction, string> = {
@@ -31,6 +33,9 @@ const ACTION_LABELS: Record<PermissionAction, string> = {
   Activate: 'Kích hoạt',
   Deactivate: 'Vô hiệu hóa',
   Delete: 'Xóa',
+  Reprint: 'In lại tem',
+  Cancel: 'Hủy tem',
+  ManualPrint: 'Duyệt in tay',
 };
 
 interface RoleRow {

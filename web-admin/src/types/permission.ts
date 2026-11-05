@@ -5,10 +5,10 @@
 import type { UserRole } from './auth';
 
 /** Khớp enum `PermissionResource` backend, serialize dạng chuỗi (mục 10 API-Conventions.md). */
-export type PermissionResource = 'Line' | 'Stage' | 'WorkStation' | 'ProductionPlan' | 'ProductionPlanStage';
+export type PermissionResource = 'Line' | 'Stage' | 'WorkStation' | 'ProductionPlan' | 'ProductionPlanStage' | 'TesterLabel' | 'QrLabelConfig';
 
 /** Khớp enum `PermissionAction` backend, serialize dạng chuỗi (mục 10 API-Conventions.md). */
-export type PermissionAction = 'View' | 'Create' | 'Update' | 'Activate' | 'Deactivate' | 'Delete';
+export type PermissionAction = 'View' | 'Create' | 'Update' | 'Activate' | 'Deactivate' | 'Delete' | 'Reprint' | 'Cancel' | 'ManualPrint';
 
 /** Khớp `PermissionDto` (`ProductionMES.Application/DTOs/Permissions/PermissionDto.cs`). */
 export interface Permission {

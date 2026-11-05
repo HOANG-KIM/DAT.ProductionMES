@@ -55,7 +55,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [BUG-01](./backlog/BUG-01-lech-gio-utc-vn/README.md) | Lệch giờ 7 tiếng (UTC/VN) khi hiển thị trên web-admin | ✅ Xong | — | 2026-08-19 |
 | [US-27](./backlog/US-27-xac-nhan-to-truong-truoc-khi-luu-scan-bi-tu-choi/README.md) | Xác nhận Tổ trưởng trước khi lưu lịch sử scan bị từ chối | ✅ Xong | Supersede US-25/AC8 | 2026-08-26 |
 | [US-28](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md) | Barcode/QR trên tem đóng thùng | 🟡 Một phần | Đã code QR + token mới + in Excel/LibreOffice; chưa in thử trên máy in tem thật | 2026-10-09 |
-| [US-29](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md) | In tem QR tại trạm thông điện sau khi thông điện OK | ⬜ Chưa làm | Đổi luồng US-12; phụ thuộc US-28 (in), US-05b (chọn template) | 2026-11-05 |
+| [US-29](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md) | In tem QR tại trạm thông điện sau khi thông điện OK | 🟡 Một phần | Code xong BE/Tester/WPF/web-admin, test pass; chưa test máy in USB + máy thông điện thật, chưa apply migration | 2026-11-05 |
 | [US-30](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md) | Ghi nhớ takt time theo Model | 🟡 Một phần | Backend + Station.Wpf code xong, test Application pass; chưa chạy migration lên DB thật, chưa test tay UI WPF | 2026-11-05 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
@@ -95,7 +95,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-12** — Luồng thông điện trước → quét QR sau (BIND/SAVED) (🟡 Một phần) → [chi tiết](./backlog/US-12-luong-scan-cho-ket-qua-arduino/README.md)
 - **US-13** — ~~Timeout xác định kết quả Arduino~~ (⛔ Hủy — thay bằng heartbeat ở US-14) → [chi tiết](./backlog/US-13-timeout-kiem-tra-arduino/README.md)
 - **US-14** — Kết nối COM, heartbeat & đồng bộ lại máy thông điện (🟡 Một phần) → [chi tiết](./backlog/US-14-ket-noi-phuc-hoi-com-arduino/README.md)
-- **US-29** — In tem QR tại trạm thông điện sau khi thông điện OK (⬜ Chưa làm) → [chi tiết](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md)
+- **US-29** — In tem QR tại trạm thông điện sau khi thông điện OK (🟡 Một phần) → [chi tiết](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md)
 
 ## 3.5 Nhóm chức năng: Khôi phục trạng thái & chống mất dữ liệu
 

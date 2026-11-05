@@ -139,7 +139,7 @@ Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã�
 
 ## Trạng thái triển khai
 
-- **Trạng thái:** ⬜ Chưa làm
+- **Trạng thái:** 🟡 Một phần
 - **Cập nhật:** 2026-11-05
 
 ## Lịch sử triển khai (ghi chú backlog)
@@ -148,3 +148,15 @@ Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã�
 - Phát sinh từ yêu cầu người giao việc 04/11/2026: in tem QR tại trạm thông điện sau khi OK, quét xác nhận.
 - Chốt toàn bộ điểm mở qua 5 vòng trao đổi (xem mục "Quyết định đã chốt").
 - Đồng bộ SRS: FR-29 mới, ghi chú tại FR-12, mục 6 quy tắc 22, mục 7 AC-38 → AC-43, mục 8.1, mục 8.2 (rủi ro tốc độ in).
+
+#### 2026-11-05 (dev, implement backend + Station.Tester + Station.Wpf + web-admin)
+- **Domain:** entity `GeneratedTag`, `LotTagCounter`, `QrLabelSettings`, `QrLabelLineCode`, `QrLabelEquipmentCode`, `TesterLabelTemplate`; enum `GeneratedTagStatus`; `ProductionPlanStage.TesterLabelTemplateId`; `TesterEventType` +5 loại LABEL_*; permission `TesterLabel.{Reprint,Cancel,ManualPrint}`, `QrLabelConfig.{View,Update}`.
+- **Application:** `TesterTagCodeBuilder` (AC1-AC4), `TesterLabelService` (cấp tem idempotent theo (trạm, BootId, Seq), tem chờ dán dùng lại, in lại, hủy, in tay, xác nhận khi lưu Scan), `QrLabelConfigService` (cấu hình + thư viện template), `IUnitOfWork.ExecuteInTransactionAsync`, `ILotTagSequenceGenerator`; `ProductionPlanStageService.ApplyAsync` bắt buộc template (AC9) + chặn đổi kế hoạch khi còn tem chờ dán (AC16); `PackingLabelGenerator.GenerateFromTokens` dùng chung với tem đóng thùng; `TagCode` 100 -> 150 (7 validator).
+- **Infrastructure:** cấu hình EF các bảng mới, `LotTagSequenceGenerator` (`INSERT ... ON DUPLICATE KEY UPDATE`, unique `LotKey`), `TesterLabelTemplateFileStorage`, seed permission; 2 migration `TagCodeMaxLength150`, `AddTesterLabelTables` (CHƯA `database update`).
+- **Api:** `TesterLabelsController` (`api/v1/tester/labels`: cấp tem, pending, file, printed, reprint, reprint-approved, cancel, manual), `QrLabelConfigController` (`api/v1/qr-label-config` + templates), `Apply` nhận body `testerLabelTemplateId`.
+- **Station.Tester:** trạng thái `Printing`, `ITesterLabelGateway`, so mã quét == mã đã in (bỏ `CheckTagAsync` ở chế độ tem), `LabelMismatch`, thời gian bắt đầu theo PONG `TESTING`, đồng bộ lại sau reconnect/restart/VOID. Không sửa giao thức/firmware.
+- **Station.Wpf:** `TesterLabelGateway`/`TesterLabelApiClient`, `LabelFilePrinter` (tách từ `PackingLabelPrintService`, dùng chung Excel/LibreOffice), Andon: Printing, Thử lại xin mã, In lại (lần 2 cần LoginDialog `TesterLabel.Reprint`), Hủy tem (+lý do), Bypass: IN TEM (Tổ trưởng duyệt từng tem), đối chiếu mã quét; chọn template ở màn Chọn kế hoạch.
+- **web-admin:** màn "Cấu hình tem QR" (hằng số, Mã Line, Số hiệu thiết bị, thư viện template), nhãn permission mới.
+- **Test:** Application.Tests 475 pass (thêm TesterTagCodeBuilder, TesterLabelService, ProductionPlanStage template/AC16, GenerateFromTokens); Station.Tester.Tests 178 pass (18 test luồng tem). Chưa có test cho `LotTagSequenceGenerator` (cần MySQL thật).
+- **Build:** `dotnet build ProductionMES.sln` 0 lỗi/0 cảnh báo; `npm run build` OK.
+- **Còn thiếu / lý do giữ 🟡:** chưa test với máy in USB và máy thông điện thật; chưa chạy migration/đo tốc độ in Excel/LibreOffice (rủi ro đã nêu); chưa test tay UI WPF/web-admin. Điểm cần chốt: (1) AC3 mâu thuẫn công thức `'A'+(năm−2016)` và bảng L=2026 -> đã làm theo bảng (bỏ chữ I); (2) Bypass chưa có tem chờ dán mà quét -> hiện đang chặn "Chưa có tem — bấm IN TEM"; (3) Hủy tem chỉ cho khi không giữ kết quả OK (Ready/Bypass).
