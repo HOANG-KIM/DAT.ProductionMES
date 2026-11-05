@@ -17,6 +17,18 @@ public interface ITesterLabelApiClient
     /// <summary>Tải file .xlsx tem đã merge, ghi ra <paramref name="destinationFilePath"/>.</summary>
     Task DownloadFileAsync(int labelId, string destinationFilePath, CancellationToken cancellationToken = default);
 
+    /// <summary>US-31/AC4: loại template + bố cục/khổ tem/chỉnh lệch để trạm tự vẽ và in (loại Excel -> tải file như US-29).</summary>
+    Task<TesterLabelPrintSpecDto> GetPrintSpecAsync(int labelId, CancellationToken cancellationToken = default);
+
+    /// <summary>US-31/AC6: dữ liệu "In thử" (mẫu, không cấp số/không tạo tem).</summary>
+    Task<TesterLabelPrintSpecDto> GetTestPrintSpecAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>US-31/AC6: chỉnh lệch in tem hiện lưu trên server cho trạm này.</summary>
+    Task<TesterLabelCalibrationDto> GetCalibrationAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>US-31/AC6: lưu chỉnh lệch (Bearer Tổ trưởng + <c>TesterLabel.Calibrate</c>).</summary>
+    Task<TesterLabelCalibrationDto> UpdateCalibrationAsync(decimal offsetXMm, decimal offsetYMm, bool rotate180, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
     Task<TesterLabelDto> RegisterPrintedAsync(int labelId, CancellationToken cancellationToken = default);
 
     /// <summary>AC13: tính 1 lượt in lại. <paramref name="supervisorAccessToken"/> = null -> lần in lại thứ 1 (StationApiKey).</summary>

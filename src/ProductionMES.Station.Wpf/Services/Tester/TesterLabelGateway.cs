@@ -14,11 +14,13 @@ public class TesterLabelGateway : ITesterLabelGateway
 {
     private readonly ITesterLabelApiClient _apiClient;
     private readonly ILabelFilePrinter _filePrinter;
+    private readonly IDesignedLabelPrinter _designedPrinter;
 
-    public TesterLabelGateway(ITesterLabelApiClient apiClient, ILabelFilePrinter filePrinter)
+    public TesterLabelGateway(ITesterLabelApiClient apiClient, ILabelFilePrinter filePrinter, IDesignedLabelPrinter designedPrinter)
     {
         _apiClient = apiClient;
         _filePrinter = filePrinter;
+        _designedPrinter = designedPrinter;
     }
 
     public async Task<TesterLabel> IssueAsync(TesterLabelIssue issue, CancellationToken cancellationToken)
@@ -30,6 +32,14 @@ public class TesterLabelGateway : ITesterLabelGateway
 
     public async Task PrintAsync(TesterLabel label, CancellationToken cancellationToken)
     {
+        // US-31/AC4: template Thiết kế -> trạm tự vẽ + in thẳng ra máy in mặc định (không Excel/LibreOffice, không tải .xlsx).
+        var spec = await TesterServerApiAdapter.WrapAsync(() => _apiClient.GetPrintSpecAsync(label.Id, cancellationToken));
+        if (spec.TemplateType == TesterLabelTemplateType.Designed)
+        {
+            await _designedPrinter.PrintAsync(spec, cancellationToken);
+            return;
+        }
+
         var tempFilePath = Path.Combine(Path.GetTempPath(), $"tem-thong-dien-{label.Id}-{Guid.NewGuid():N}.xlsx");
         try
         {

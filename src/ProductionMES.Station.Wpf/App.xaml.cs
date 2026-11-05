@@ -209,6 +209,9 @@ public partial class App : Application
         services.AddSingleton<ExcelComLabelPrinter>();
         services.AddSingleton<LibreOfficeLabelPrinter>();
         services.AddSingleton<ILabelFilePrinter, LabelFilePrinter>();
+        // US-31: tem thiết kế trạm tự vẽ + in (GDI+), canh tem tại trạm.
+        services.AddSingleton<IDesignedLabelPrinter, DesignedLabelPrinter>();
+        services.AddSingleton<ITesterLabelCalibrationService, TesterLabelCalibrationService>();
         services.AddSingleton<IPackingLabelPrintService, PackingLabelPrintService>();
 
         // US-11/US-12/US-14: máy thông điện ESP32. Cấu hình COM cục bộ ở section "Tester" của appsettings.json (Options

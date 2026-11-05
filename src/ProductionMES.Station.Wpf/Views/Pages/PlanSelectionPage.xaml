@@ -32,13 +32,13 @@
                 <Run Text="{Binding LineName, Mode=OneWay}"/><Run Text=" (theo trạm đang đăng nhập) — Công đoạn:"/>
             </TextBlock>
             <ComboBox Width="220" IsEnabled="True"
-                      ItemsSource="{Binding AvailableStages}" DisplayMemberPath="Name"
+                      ItemsSource="{Binding AvailableStages}" DisplayMemberPath="DisplayName"
                       SelectedItem="{Binding SelectedStage, Mode=TwoWay}"/>
             <CheckBox Content="Hiện cả kế hoạch đã Completed/Cancelled" IsChecked="{Binding IncludeClosed}"
                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="20,0,0,0"/>
             <!-- US-29 AC9: template tem QR — bắt buộc khi Áp dụng cho công đoạn có trạm thông điện (server kiểm tra). -->
             <TextBlock Text="Template tem QR:" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="20,0,8,0"/>
-            <ComboBox Width="220" ItemsSource="{Binding Templates}" DisplayMemberPath="Name"
+            <ComboBox Width="220" ItemsSource="{Binding Templates}" DisplayMemberPath="DisplayName"
                       SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}"/>
         </StackPanel>
 

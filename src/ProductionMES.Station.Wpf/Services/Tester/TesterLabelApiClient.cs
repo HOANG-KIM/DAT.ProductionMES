@@ -69,6 +69,36 @@ public class TesterLabelApiClient : ApiClientBase, ITesterLabelApiClient
         await httpStream.CopyToAsync(fileStream, cancellationToken);
     }
 
+    public async Task<TesterLabelPrintSpecDto> GetPrintSpecAsync(int labelId, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{BasePath}/{labelId}/print-spec");
+        return await SendAsync<TesterLabelPrintSpecDto>(request, cancellationToken);
+    }
+
+    public async Task<TesterLabelPrintSpecDto> GetTestPrintSpecAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{BasePath}/test-print-spec");
+        return await SendAsync<TesterLabelPrintSpecDto>(request, cancellationToken);
+    }
+
+    public async Task<TesterLabelCalibrationDto> GetCalibrationAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{BasePath}/calibration");
+        return await SendAsync<TesterLabelCalibrationDto>(request, cancellationToken);
+    }
+
+    public async Task<TesterLabelCalibrationDto> UpdateCalibrationAsync(
+        decimal offsetXMm, decimal offsetYMm, bool rotate180, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var body = new StationCalibrationRequest { WorkStationId = _options.WorkStationId, OffsetXMm = offsetXMm, OffsetYMm = offsetYMm, Rotate180 = rotate180 };
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"{BasePath}/calibration")
+        {
+            Content = JsonContent.Create(body, options: JsonDefaults.Options),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+        return await SendAsync<TesterLabelCalibrationDto>(request, cancellationToken);
+    }
+
     public async Task<TesterLabelDto> RegisterPrintedAsync(int labelId, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/{labelId}/printed");

@@ -223,6 +223,13 @@
                             </Style>
                         </Button.Style>
                     </Button>
+
+                    <!-- US-31 AC6: canh tem QR tại trạm (lệch X/Y, xoay 180°, In thử) — Tổ trưởng đăng nhập (TesterLabel.Calibrate). -->
+                    <Button Content="CANH TEM QR" Command="{Binding CalibrateTesterLabelCommand}"
+                            Margin="0,8,0,0" Padding="16,6" FontSize="14" FontWeight="SemiBold"
+                            Background="#2A3040" Foreground="White" BorderBrush="#5C6B8A" BorderThickness="1"
+                            HorizontalAlignment="Right"
+                            Visibility="{Binding CanCalibrateLabel, Converter={StaticResource BoolToVisibility}}"/>
                 </StackPanel>
             </Grid>
 

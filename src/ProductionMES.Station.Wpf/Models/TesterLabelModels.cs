@@ -80,4 +80,100 @@ public class TesterLabelTemplateDto
     public string FileName { get; set; } = string.Empty;
 
     public bool IsActive { get; set; }
+
+    /// <summary>US-31/AC1: JSON dạng chuỗi (Excel/Designed).</summary>
+    public TesterLabelTemplateType TemplateType { get; set; }
+
+    /// <summary>Tên hiển thị kèm nhãn loại (AC1).</summary>
+    public string DisplayName => TemplateType == TesterLabelTemplateType.Designed ? $"{Name} [Thiết kế]" : $"{Name} [Excel]";
+}
+
+/// <summary>Mirror <c>TesterLabelTemplateType</c> (US-31/AC1) — JSON dạng chuỗi.</summary>
+public enum TesterLabelTemplateType
+{
+    Excel,
+    Designed,
+}
+
+/// <summary>Mirror <c>TesterLabelElementKind</c> (US-31/AC2).</summary>
+public enum TesterLabelElementKind
+{
+    StaticText,
+    Model,
+    QrCode,
+}
+
+/// <summary>Mirror <c>TesterLabelElementDto</c> (US-31).</summary>
+public class TesterLabelElementDto
+{
+    public TesterLabelElementKind Kind { get; set; }
+
+    public decimal XMm { get; set; }
+
+    public decimal YMm { get; set; }
+
+    public int Rotation { get; set; }
+
+    public string? FontFamily { get; set; }
+
+    public decimal? FontSizePt { get; set; }
+
+    public bool Bold { get; set; }
+
+    public string? Text { get; set; }
+
+    public decimal? SizeMm { get; set; }
+}
+
+public class TesterLabelLayoutDto
+{
+    public List<TesterLabelElementDto> Elements { get; set; } = new();
+}
+
+/// <summary>Mirror <c>TesterLabelPrintSpecDto</c> (US-31/AC4/AC6).</summary>
+public class TesterLabelPrintSpecDto
+{
+    public TesterLabelTemplateType TemplateType { get; set; }
+
+    public bool IsTest { get; set; }
+
+    public string TagCode { get; set; } = string.Empty;
+
+    public string ModelText { get; set; } = string.Empty;
+
+    public decimal LabelWidthMm { get; set; }
+
+    public decimal LabelHeightMm { get; set; }
+
+    public TesterLabelLayoutDto? Layout { get; set; }
+
+    public decimal OffsetXMm { get; set; }
+
+    public decimal OffsetYMm { get; set; }
+
+    public bool Rotate180 { get; set; }
+}
+
+/// <summary>Mirror <c>TesterLabelCalibrationDto</c> (US-31/AC6).</summary>
+public class TesterLabelCalibrationDto
+{
+    public int WorkStationId { get; set; }
+
+    public decimal OffsetXMm { get; set; }
+
+    public decimal OffsetYMm { get; set; }
+
+    public bool Rotate180 { get; set; }
+}
+
+/// <summary>Mirror <c>StationCalibrationRequest</c> (US-31/AC6).</summary>
+public class StationCalibrationRequest
+{
+    public int WorkStationId { get; set; }
+
+    public decimal OffsetXMm { get; set; }
+
+    public decimal OffsetYMm { get; set; }
+
+    public bool Rotate180 { get; set; }
 }
