@@ -11,7 +11,7 @@ public class ConfirmRejectedScanRequestValidator : AbstractValidator<ConfirmReje
     {
         RuleFor(x => x.TagCode)
             .NotEmpty().WithMessage("Mã tem không được để trống.")
-            .MaximumLength(100).WithMessage("Mã tem tối đa 100 ký tự.");
+            .MaximumLength(150).WithMessage("Mã tem tối đa 150 ký tự.");
 
         RuleFor(x => x.StageId).GreaterThan(0).WithMessage("StageId không hợp lệ.");
         RuleFor(x => x.LineId).GreaterThan(0).WithMessage("LineId không hợp lệ.");

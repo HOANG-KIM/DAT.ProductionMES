@@ -9,7 +9,7 @@ public class CreateTesterScanRequestValidator : AbstractValidator<CreateTesterSc
     {
         RuleFor(x => x.TagCode)
             .NotEmpty().WithMessage("Mã tem không được để trống.")
-            .MaximumLength(100).WithMessage("Mã tem tối đa 100 ký tự.");
+            .MaximumLength(150).WithMessage("Mã tem tối đa 150 ký tự.");
 
         RuleFor(x => x.TesterBootId)
             .NotEmpty().WithMessage("Thiếu BOOT id của máy thông điện.")

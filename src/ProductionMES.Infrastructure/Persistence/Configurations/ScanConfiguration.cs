@@ -20,7 +20,7 @@ public class ScanConfiguration : IEntityTypeConfiguration<Scan>
 
         builder.Property(s => s.TagCode)
             .IsRequired()
-            .HasMaxLength(100);
+            .HasMaxLength(150);
 
         builder.Property(s => s.RejectionReason)
             .HasMaxLength(500);

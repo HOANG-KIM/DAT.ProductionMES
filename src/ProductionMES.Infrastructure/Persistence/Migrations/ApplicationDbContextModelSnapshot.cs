@@ -495,8 +495,8 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("TagCode")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
 
                     b.Property<DateTime>("UnlockedAtUtc")
                         .HasColumnType("datetime(6)");
@@ -618,8 +618,8 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("TagCode")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
 
                     b.Property<decimal>("TaktTimeSeconds")
                         .HasColumnType("decimal(10,2)");
@@ -749,8 +749,8 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("TagCode")
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
 
                     b.Property<int?>("TesterSeq")
                         .HasColumnType("int");

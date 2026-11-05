@@ -15,7 +15,7 @@ public class ReworkUnlockConfiguration : IEntityTypeConfiguration<ReworkUnlock>
 
         builder.Property(u => u.TagCode)
             .IsRequired()
-            .HasMaxLength(100);
+            .HasMaxLength(150);
 
         // Khớp User.Username (UserConfiguration) — UnlockedByUserName lưu snapshot Username, cùng quy ước
         // Scan.ConfirmedByUserName (US-18).
