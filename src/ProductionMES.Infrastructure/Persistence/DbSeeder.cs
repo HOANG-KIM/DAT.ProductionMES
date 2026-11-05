@@ -124,6 +124,10 @@ public static class DbSeeder
             (PermissionResource.TesterLabel, PermissionAction.ManualPrint),
             (PermissionResource.QrLabelConfig, PermissionAction.View),
             (PermissionResource.QrLabelConfig, PermissionAction.Update),
+
+            // US-31: thiết kế bố cục tem (Admin + Tổ trưởng) và chỉnh lệch in tem theo trạm (Admin + Tổ trưởng).
+            (PermissionResource.QrLabelConfig, PermissionAction.Design),
+            (PermissionResource.TesterLabel, PermissionAction.Calibrate),
         };
 
         var existingPairs = (await dbContext.Permissions
@@ -155,7 +159,9 @@ public static class DbSeeder
             var newSupervisorPermissions = newPermissions.Where(p =>
                 p.Resource == PermissionResource.ProductionPlan || p.Resource == PermissionResource.ProductionPlanStage
                 || p.Resource == PermissionResource.Scan || p.Resource == PermissionResource.Report
-                || p.Resource == PermissionResource.PackingModelConfig || p.Resource == PermissionResource.PackingBox);
+                || p.Resource == PermissionResource.PackingModelConfig || p.Resource == PermissionResource.PackingBox
+                || (p.Resource == PermissionResource.QrLabelConfig && p.Action == PermissionAction.Design)
+                || (p.Resource == PermissionResource.TesterLabel && p.Action == PermissionAction.Calibrate));
             rolePermissions.AddRange(newSupervisorPermissions.Select(p => new RolePermission { Role = UserRole.Supervisor, PermissionId = p.Id }));
 
             // Manager: Scan.View (US-10, tra cứu lịch sử scan) + Scan.ConfirmNg (US-18, thay đổi 18/08/2026, xác
@@ -552,6 +558,12 @@ public static class DbSeeder
         var wanted = new List<(UserRole Role, int PermissionId)>();
         foreach (var permission in permissions)
         {
+            // US-31: Design/Calibrate chỉ cấp khi permission mới được tạo (khối seed ở trên) để Admin thu hồi được qua UI mà không bị cấp lại mỗi lần khởi động.
+            if (permission.Action is PermissionAction.Design or PermissionAction.Calibrate)
+            {
+                continue;
+            }
+
             if (permission.Resource == PermissionResource.TesterLabel)
             {
                 wanted.Add((UserRole.Admin, permission.Id));

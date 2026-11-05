@@ -1,6 +1,7 @@
 using ProductionMES.Application.Abstractions.Persistence;
 using ProductionMES.Application.Abstractions.Storage;
 using ProductionMES.Application.DTOs.Testers;
+using ProductionMES.Application.DTOs.QrLabels;
 using ProductionMES.Application.Services.PackingBoxes;
 using ProductionMES.Application.Services.QrLabels;
 using ProductionMES.Domain.Entities;
@@ -209,6 +210,12 @@ public class TesterLabelService : ITesterLabelService
     {
         var tag = await GetOwnTagAsync(workStationId, labelId, cancellationToken);
 
+        var template = await _unitOfWork.Repository<TesterLabelTemplate>().GetByIdAsync(tag.TemplateId, cancellationToken);
+        if (template is { TemplateType: TesterLabelTemplateType.Designed })
+        {
+            throw new BusinessRuleException("Template tem loại Thiết kế do trạm tự vẽ và in — không có file .xlsx để tải.");
+        }
+
         await using var stream = await _templateStorage.OpenReadAsync(tag.TemplateId, cancellationToken)
             ?? throw new BusinessRuleException("Template tem đã chọn không còn file trên server — vào cấu hình tem QR để tải lại template.");
         using var buffer = new MemoryStream();
@@ -217,8 +224,62 @@ public class TesterLabelService : ITesterLabelService
         var content = _labelGenerator.GenerateFromTokens(
             buffer.ToArray(),
             new[] { ("{{Model}}", TesterTagCodeBuilder.ToProductCode(tag.Model)) },
-            tag.TagCode);
+            tag.TagCode,
+            QrImageOptions.Tester);
         return (content, $"tem-thong-dien-{tag.Id}.xlsx");
+    }
+
+    public async Task<TesterLabelPrintSpecDto> GetPrintSpecAsync(int workStationId, int labelId, CancellationToken cancellationToken = default)
+    {
+        var tag = await GetOwnTagAsync(workStationId, labelId, cancellationToken);
+        var template = await _unitOfWork.Repository<TesterLabelTemplate>().GetByIdAsync(tag.TemplateId, cancellationToken)
+            ?? throw new BusinessRuleException("Template tem đã chọn không còn tồn tại — vào cấu hình tem QR để kiểm tra.");
+        return await BuildPrintSpecAsync(workStationId, template, TesterTagCodeBuilder.ToProductCode(tag.Model), tag.TagCode, isTest: false, cancellationToken);
+    }
+
+    public async Task<TesterLabelPrintSpecDto> GetTestPrintSpecAsync(int workStationId, CancellationToken cancellationToken = default)
+    {
+        var station = await GetTesterStationAsync(workStationId, cancellationToken);
+        var planStage = (await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
+                x => x.LineId == station.LineId && x.StageId == station.StageId && x.PlanStatus == PlanStatus.Running, cancellationToken))
+            .FirstOrDefault();
+        if (planStage?.TesterLabelTemplateId is not { } templateId)
+        {
+            throw new BusinessRuleException("Trạm chưa có kế hoạch đang chạy kèm template tem QR — chọn kế hoạch và template trước khi In thử.");
+        }
+
+        var template = await _unitOfWork.Repository<TesterLabelTemplate>().GetByIdAsync(templateId, cancellationToken)
+            ?? throw new BusinessRuleException("Template tem QR đã chọn không còn tồn tại.");
+        if (template.TemplateType != TesterLabelTemplateType.Designed)
+        {
+            throw new BusinessRuleException("In thử chỉ dùng cho template loại Thiết kế (template Excel in bằng file .xlsx).");
+        }
+
+        return await BuildPrintSpecAsync(workStationId, template, TesterLabelSamples.Model, TesterLabelSamples.QrCode, isTest: true, cancellationToken);
+    }
+
+    private async Task<TesterLabelPrintSpecDto> BuildPrintSpecAsync(
+        int workStationId, TesterLabelTemplate template, string modelText, string tagCode, bool isTest, CancellationToken cancellationToken)
+    {
+        if (template.TemplateType != TesterLabelTemplateType.Designed)
+        {
+            return new TesterLabelPrintSpecDto { TemplateType = TesterLabelTemplateType.Excel, TagCode = tagCode, ModelText = modelText, IsTest = isTest };
+        }
+
+        var calibration = await _configService.GetStationCalibrationAsync(workStationId, cancellationToken);
+        return new TesterLabelPrintSpecDto
+        {
+            TemplateType = TesterLabelTemplateType.Designed,
+            IsTest = isTest,
+            TagCode = tagCode,
+            ModelText = modelText,
+            LabelWidthMm = template.LabelWidthMm,
+            LabelHeightMm = template.LabelHeightMm,
+            Layout = TesterLabelLayoutHelper.Deserialize(template.LayoutJson),
+            OffsetXMm = calibration?.OffsetXMm ?? 0m,
+            OffsetYMm = calibration?.OffsetYMm ?? 0m,
+            Rotate180 = calibration?.Rotate180 ?? false,
+        };
     }
 
     public async Task ConfirmByTagCodeAsync(int workStationId, string tagCode, CancellationToken cancellationToken = default)

@@ -66,4 +66,10 @@ public enum PermissionAction
 
     /// <summary>US-29 AC17: duyệt in tem bằng tay ở Bypass — chỉ có ở <see cref="PermissionResource.TesterLabel"/>.</summary>
     ManualPrint = 17,
+
+    /// <summary>US-31 AC3: tạo/sửa/nhân bản/ngừng dùng template tem loại Thiết kế — chỉ có ở <see cref="PermissionResource.QrLabelConfig"/>.</summary>
+    Design = 18,
+
+    /// <summary>US-31 AC6: chỉnh lệch in tem theo trạm — chỉ có ở <see cref="PermissionResource.TesterLabel"/>.</summary>
+    Calibrate = 19,
 }

@@ -22,4 +22,7 @@ public interface IPackingLabelGenerator
     /// <c>{{Model}}</c> và <c>{{QrCode}}</c>). Cùng cách xử lý ô/ảnh QR với <see cref="Generate"/>.
     /// </summary>
     byte[] GenerateFromTokens(byte[] templateContent, IReadOnlyList<(string Token, string Value)> replacements, string qrContent);
+
+    /// <summary>Như trên, chọn cách sinh ảnh QR (US-31/AC5). Overload 3 tham số = <see cref="QrImageOptions.Packing"/> (US-28, không đổi).</summary>
+    byte[] GenerateFromTokens(byte[] templateContent, IReadOnlyList<(string Token, string Value)> replacements, string qrContent, QrImageOptions qrOptions);
 }

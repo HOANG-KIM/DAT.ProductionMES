@@ -36,6 +36,12 @@ public interface ITesterLabelService
     /// <summary>File .xlsx tem đã merge (Model bỏ dấu <c>-</c> + QR) để Station in.</summary>
     Task<(byte[] Content, string FileName)> RenderAsync(int workStationId, int labelId, CancellationToken cancellationToken = default);
 
+    /// <summary>US-31/AC4: dữ liệu để trạm in tem này (loại template; với loại Thiết kế: khổ tem, bố cục, chữ/QR, chỉnh lệch của trạm).</summary>
+    Task<TesterLabelPrintSpecDto> GetPrintSpecAsync(int workStationId, int labelId, CancellationToken cancellationToken = default);
+
+    /// <summary>US-31/AC6: dữ liệu "In thử" — mẫu theo template của kế hoạch đang chạy + chỉnh lệch hiện tại; KHÔNG cấp số, KHÔNG tạo bản ghi tem.</summary>
+    Task<TesterLabelPrintSpecDto> GetTestPrintSpecAsync(int workStationId, CancellationToken cancellationToken = default);
+
     /// <summary>AC12/AC18: quét đúng mã và đã lưu Scan -> tem Chờ dán của trạm chuyển Đã xác nhận. Không có tem khớp thì bỏ qua.</summary>
     Task ConfirmByTagCodeAsync(int workStationId, string tagCode, CancellationToken cancellationToken = default);
 }

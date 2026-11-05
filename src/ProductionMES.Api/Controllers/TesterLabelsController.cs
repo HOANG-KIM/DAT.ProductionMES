@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ProductionMES.Api.Authentication;
 using ProductionMES.Api.Authorization;
+using ProductionMES.Application.DTOs.QrLabels;
 using ProductionMES.Application.DTOs.Testers;
 using ProductionMES.Application.Services.Testers;
 
@@ -64,6 +65,66 @@ public class TesterLabelsController : ControllerBase
 
         var (content, fileName) = await _service.RenderAsync(workStationId, id, cancellationToken);
         return File(content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
+
+    /// <summary>US-31/AC4: loại template + (loại Thiết kế) khổ tem, bố cục, chữ/QR, chỉnh lệch trạm để trạm tự vẽ và in. Loại Excel dùng <c>{id}/file</c>.</summary>
+    [HttpGet("{id:int}/print-spec")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<TesterLabelPrintSpecDto>> GetPrintSpec(int id, CancellationToken cancellationToken)
+    {
+        if (!TryGetStationId(out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await _service.GetPrintSpecAsync(workStationId, id, cancellationToken));
+    }
+
+    /// <summary>US-31/AC6: dữ liệu "In thử" (mẫu) — không cấp số, không tạo bản ghi tem.</summary>
+    [HttpGet("test-print-spec")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<TesterLabelPrintSpecDto>> GetTestPrintSpec(CancellationToken cancellationToken)
+    {
+        if (!TryGetStationId(out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await _service.GetTestPrintSpecAsync(workStationId, cancellationToken));
+    }
+
+    /// <summary>US-31/AC6: chỉnh lệch in tem hiện tại của trạm (StationApiKey).</summary>
+    [HttpGet("calibration")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<TesterLabelCalibrationDto>> GetCalibration([FromServices] ProductionMES.Application.Services.QrLabels.IQrLabelConfigService configService, CancellationToken cancellationToken)
+    {
+        if (!TryGetStationId(out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await configService.GetStationCalibrationAsync(workStationId, cancellationToken));
+    }
+
+    /// <summary>US-31/AC6: Tổ trưởng đổi chỉnh lệch của trạm tại Station.Wpf — Bearer + <c>TesterLabel.Calibrate</c>.</summary>
+    [HttpPut("calibration")]
+    [Authorize(Policy = PermissionPolicies.TesterLabelCalibrate)]
+    public async Task<ActionResult<TesterLabelCalibrationDto>> UpdateCalibration(
+        [FromBody] StationCalibrationRequest request,
+        [FromServices] ProductionMES.Application.Services.QrLabels.IQrLabelConfigService configService,
+        CancellationToken cancellationToken)
+    {
+        var changedBy = User.FindFirst(ClaimTypes.Name)?.Value;
+        if (string.IsNullOrWhiteSpace(changedBy))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await configService.UpdateStationCalibrationAsync(
+            request.WorkStationId,
+            new ProductionMES.Application.DTOs.QrLabels.UpdateTesterLabelCalibrationRequest { OffsetXMm = request.OffsetXMm, OffsetYMm = request.OffsetYMm, Rotate180 = request.Rotate180 },
+            changedBy,
+            cancellationToken));
     }
 
     /// <summary>Trạm báo đã in lần đầu thành công (PrintCount 0 -> 1). Idempotent.</summary>

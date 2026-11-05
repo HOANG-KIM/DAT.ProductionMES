@@ -94,4 +94,8 @@ public static class PermissionPolicies
     public const string TesterLabelManualPrint = "TesterLabel.ManualPrint";
     public const string QrLabelConfigView = "QrLabelConfig.View";
     public const string QrLabelConfigUpdate = "QrLabelConfig.Update";
+
+    // US-31: thiết kế bố cục tem (AC3) và chỉnh lệch in tem theo trạm (AC6) — mặc định Admin + Supervisor.
+    public const string QrLabelConfigDesign = "QrLabelConfig.Design";
+    public const string TesterLabelCalibrate = "TesterLabel.Calibrate";
 }

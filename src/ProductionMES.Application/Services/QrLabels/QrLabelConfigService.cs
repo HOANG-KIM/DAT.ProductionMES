@@ -4,6 +4,7 @@ using ProductionMES.Application.Abstractions.Storage;
 using ProductionMES.Application.DTOs.QrLabels;
 using ProductionMES.Application.Services.PackingBoxes;
 using ProductionMES.Domain.Entities;
+using ProductionMES.Domain.Enums;
 using ProductionMES.Domain.Exceptions;
 
 namespace ProductionMES.Application.Services.QrLabels;
@@ -38,6 +39,7 @@ public class QrLabelConfigService : IQrLabelConfigService
         var stations = await _unitOfWork.Repository<WorkStation>().GetAllAsync(cancellationToken);
         var lineCodes = await _unitOfWork.Repository<QrLabelLineCode>().GetAllAsync(cancellationToken);
         var stationCodes = await _unitOfWork.Repository<QrLabelEquipmentCode>().GetAllAsync(cancellationToken);
+        var calibrations = await _unitOfWork.Repository<TesterLabelStationCalibration>().GetAllAsync(cancellationToken);
 
         return new QrLabelConfigDto
         {
@@ -55,6 +57,9 @@ public class QrLabelConfigService : IQrLabelConfigService
                 LineId = s.LineId,
                 UseArduino = s.UseArduino,
                 Code = stationCodes.FirstOrDefault(c => c.WorkStationId == s.Id)?.Code,
+                OffsetXMm = calibrations.FirstOrDefault(c => c.WorkStationId == s.Id)?.OffsetXMm ?? 0m,
+                OffsetYMm = calibrations.FirstOrDefault(c => c.WorkStationId == s.Id)?.OffsetYMm ?? 0m,
+                Rotate180 = calibrations.FirstOrDefault(c => c.WorkStationId == s.Id)?.Rotate180 ?? false,
             }).ToList(),
         };
     }
@@ -150,11 +155,224 @@ public class QrLabelConfigService : IQrLabelConfigService
     public async Task<IReadOnlyList<TesterLabelTemplateDto>> GetTemplatesAsync(bool includeInactive, CancellationToken cancellationToken = default)
     {
         var templates = await _unitOfWork.Repository<TesterLabelTemplate>().GetAllAsync(cancellationToken);
+        var inUse = await CountInUseStationsAsync(cancellationToken);
         return templates
             .Where(t => includeInactive || t.IsActive)
             .OrderBy(t => t.Name)
-            .Select(ToDto)
+            .Select(t =>
+            {
+                var dto = ToDto(t);
+                dto.InUseStationCount = inUse.GetValueOrDefault(t.Id);
+                return dto;
+            })
             .ToList();
+    }
+
+    /// <summary>Số trạm thông điện đang chạy kế hoạch (Running) dùng từng template (US-31/AC3). Key = TemplateId.</summary>
+    private async Task<Dictionary<int, int>> CountInUseStationsAsync(CancellationToken cancellationToken)
+    {
+        var running = await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
+            x => x.PlanStatus == PlanStatus.Running && x.TesterLabelTemplateId != null, cancellationToken);
+        if (running.Count == 0)
+        {
+            return new Dictionary<int, int>();
+        }
+
+        var testerStations = await _unitOfWork.Repository<WorkStation>().FindAsync(w => w.UseArduino, cancellationToken);
+        return running
+            .GroupBy(x => x.TesterLabelTemplateId!.Value)
+            .ToDictionary(
+                g => g.Key,
+                g => testerStations.Count(w => g.Any(x => x.LineId == w.LineId && x.StageId == w.StageId)));
+    }
+
+    private static void RequireType(TesterLabelTemplate template, TesterLabelTemplateType expected, string message)
+    {
+        if (template.TemplateType != expected)
+        {
+            throw new BusinessRuleException(message);
+        }
+    }
+
+    public async Task<TesterLabelTemplateDto> CreateDesignedTemplateAsync(
+        SaveDesignedTesterLabelTemplateRequest request, string? updatedByUserName, CancellationToken cancellationToken = default)
+    {
+        TesterLabelLayoutHelper.Validate(request.Name, request.LabelWidthMm, request.LabelHeightMm, request.Layout);
+        var layout = TesterLabelLayoutHelper.Normalize(request.Layout);
+        var now = DateTime.UtcNow;
+        var template = new TesterLabelTemplate
+        {
+            Name = request.Name.Trim(),
+            FileName = string.Empty,
+            TemplateType = TesterLabelTemplateType.Designed,
+            LabelWidthMm = request.LabelWidthMm,
+            LabelHeightMm = request.LabelHeightMm,
+            LayoutJson = TesterLabelLayoutHelper.Serialize(layout),
+            IsActive = request.IsActive,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+            UpdatedByUserName = updatedByUserName,
+        };
+
+        await _unitOfWork.Repository<TesterLabelTemplate>().AddAsync(template, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await AddRevisionAsync(template, "Create", null, updatedByUserName, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return ToDto(template);
+    }
+
+    public async Task<TesterLabelTemplateDto> UpdateDesignedTemplateAsync(
+        int id, SaveDesignedTesterLabelTemplateRequest request, string? updatedByUserName, CancellationToken cancellationToken = default)
+    {
+        var template = await GetTemplateAsync(id, cancellationToken);
+        RequireType(template, TesterLabelTemplateType.Designed, "Chỉ sửa được template loại Thiết kế ở màn hình này.");
+        TesterLabelLayoutHelper.Validate(request.Name, request.LabelWidthMm, request.LabelHeightMm, request.Layout);
+
+        var before = SnapshotOf(template);
+        template.Name = request.Name.Trim();
+        template.IsActive = request.IsActive;
+        template.LabelWidthMm = request.LabelWidthMm;
+        template.LabelHeightMm = request.LabelHeightMm;
+        template.LayoutJson = TesterLabelLayoutHelper.Serialize(TesterLabelLayoutHelper.Normalize(request.Layout));
+        template.UpdatedAtUtc = DateTime.UtcNow;
+        template.UpdatedByUserName = updatedByUserName;
+
+        _unitOfWork.Repository<TesterLabelTemplate>().Update(template);
+        await AddRevisionAsync(template, "Update", before, updatedByUserName, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return ToDto(template);
+    }
+
+    public async Task<TesterLabelTemplateDto> DuplicateDesignedTemplateAsync(
+        int id, string newName, string? updatedByUserName, CancellationToken cancellationToken = default)
+    {
+        var source = await GetTemplateAsync(id, cancellationToken);
+        RequireType(source, TesterLabelTemplateType.Designed, "Chỉ nhân bản được template loại Thiết kế.");
+        var layout = TesterLabelLayoutHelper.Deserialize(source.LayoutJson) ?? TesterLabelLayoutHelper.CreateDefault();
+        return await CreateDesignedTemplateAsync(
+            new SaveDesignedTesterLabelTemplateRequest
+            {
+                Name = newName,
+                IsActive = true,
+                LabelWidthMm = source.LabelWidthMm,
+                LabelHeightMm = source.LabelHeightMm,
+                Layout = layout,
+            },
+            updatedByUserName,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<TesterLabelTemplateRevisionDto>> GetTemplateRevisionsAsync(int id, CancellationToken cancellationToken = default)
+    {
+        await GetTemplateAsync(id, cancellationToken);
+        var revisions = await _unitOfWork.Repository<TesterLabelTemplateRevision>().FindAsync(r => r.TemplateId == id, cancellationToken);
+        return revisions
+            .OrderByDescending(r => r.ChangedAtUtc).ThenByDescending(r => r.Id)
+            .Select(r => new TesterLabelTemplateRevisionDto
+            {
+                Id = r.Id,
+                TemplateId = r.TemplateId,
+                ChangedAtUtc = r.ChangedAtUtc,
+                ChangedByUserName = r.ChangedByUserName,
+                Action = r.Action,
+                BeforeJson = r.BeforeJson,
+                AfterJson = r.AfterJson,
+            })
+            .ToList();
+    }
+
+    private static string SnapshotOf(TesterLabelTemplate t)
+        => TesterLabelLayoutHelper.SerializeSnapshot(
+            t.Name, t.IsActive, t.LabelWidthMm, t.LabelHeightMm,
+            TesterLabelLayoutHelper.Deserialize(t.LayoutJson) ?? new TesterLabelLayoutDto());
+
+    private async Task AddRevisionAsync(TesterLabelTemplate template, string action, string? beforeJson, string? changedBy, CancellationToken cancellationToken)
+        => await _unitOfWork.Repository<TesterLabelTemplateRevision>().AddAsync(
+            new TesterLabelTemplateRevision
+            {
+                TemplateId = template.Id,
+                ChangedAtUtc = DateTime.UtcNow,
+                ChangedByUserName = changedBy,
+                Action = action,
+                BeforeJson = beforeJson,
+                AfterJson = SnapshotOf(template),
+            },
+            cancellationToken);
+
+    public async Task<TesterLabelCalibrationDto> GetStationCalibrationAsync(int workStationId, CancellationToken cancellationToken = default)
+    {
+        var current = (await _unitOfWork.Repository<TesterLabelStationCalibration>()
+            .FindAsync(c => c.WorkStationId == workStationId, cancellationToken)).FirstOrDefault();
+        return new TesterLabelCalibrationDto
+        {
+            WorkStationId = workStationId,
+            OffsetXMm = current?.OffsetXMm ?? 0m,
+            OffsetYMm = current?.OffsetYMm ?? 0m,
+            Rotate180 = current?.Rotate180 ?? false,
+        };
+    }
+
+    public async Task<TesterLabelCalibrationDto> UpdateStationCalibrationAsync(
+        int workStationId, UpdateTesterLabelCalibrationRequest request, string? updatedByUserName, CancellationToken cancellationToken = default)
+    {
+        const decimal maxOffsetMm = 20m;
+        if (request.OffsetXMm < -maxOffsetMm || request.OffsetXMm > maxOffsetMm || request.OffsetYMm < -maxOffsetMm || request.OffsetYMm > maxOffsetMm)
+        {
+            throw new BusinessRuleException($"Lệch X/Y phải trong khoảng -{maxOffsetMm:0} đến {maxOffsetMm:0} mm.");
+        }
+
+        var station = await _unitOfWork.Repository<WorkStation>().GetByIdAsync(workStationId, cancellationToken)
+            ?? throw new EntityNotFoundException($"Không tìm thấy trạm làm việc với Id = {workStationId}.");
+        if (!station.UseArduino)
+        {
+            throw new BusinessRuleException("Trạm này không có máy thông điện — không có tem QR để chỉnh lệch.");
+        }
+
+        var offsetX = Math.Round(request.OffsetXMm, 1, MidpointRounding.AwayFromZero);
+        var offsetY = Math.Round(request.OffsetYMm, 1, MidpointRounding.AwayFromZero);
+        var repository = _unitOfWork.Repository<TesterLabelStationCalibration>();
+        var current = (await repository.FindAsync(c => c.WorkStationId == workStationId, cancellationToken)).FirstOrDefault();
+        var oldX = current?.OffsetXMm ?? 0m;
+        var oldY = current?.OffsetYMm ?? 0m;
+        var oldRotate = current?.Rotate180 ?? false;
+
+        if (oldX != offsetX || oldY != offsetY || oldRotate != request.Rotate180)
+        {
+            var now = DateTime.UtcNow;
+            if (current is null)
+            {
+                current = new TesterLabelStationCalibration { WorkStationId = workStationId };
+                await repository.AddAsync(current, cancellationToken);
+            }
+            else
+            {
+                repository.Update(current);
+            }
+
+            current.OffsetXMm = offsetX;
+            current.OffsetYMm = offsetY;
+            current.Rotate180 = request.Rotate180;
+            current.UpdatedAtUtc = now;
+            current.UpdatedByUserName = updatedByUserName;
+
+            await _unitOfWork.Repository<TesterLabelCalibrationLog>().AddAsync(
+                new TesterLabelCalibrationLog
+                {
+                    WorkStationId = workStationId,
+                    ChangedAtUtc = now,
+                    ChangedByUserName = updatedByUserName,
+                    OldOffsetXMm = oldX,
+                    OldOffsetYMm = oldY,
+                    OldRotate180 = oldRotate,
+                    NewOffsetXMm = offsetX,
+                    NewOffsetYMm = offsetY,
+                    NewRotate180 = request.Rotate180,
+                },
+                cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return new TesterLabelCalibrationDto { WorkStationId = workStationId, OffsetXMm = offsetX, OffsetYMm = offsetY, Rotate180 = request.Rotate180 };
     }
 
     public async Task<UploadTesterLabelTemplateResultDto> CreateTemplateAsync(
@@ -192,6 +410,7 @@ public class QrLabelConfigService : IQrLabelConfigService
         int id, UpdateTesterLabelTemplateRequest request, string? updatedByUserName, CancellationToken cancellationToken = default)
     {
         var template = await GetTemplateAsync(id, cancellationToken);
+        RequireType(template, TesterLabelTemplateType.Excel, "Template loại Thiết kế sửa ở màn hình thiết kế tem.");
         if (string.IsNullOrWhiteSpace(request.Name))
         {
             throw new BusinessRuleException("Phải nhập tên template tem.");
@@ -211,6 +430,7 @@ public class QrLabelConfigService : IQrLabelConfigService
         int id, Stream content, string fileName, string? updatedByUserName, CancellationToken cancellationToken = default)
     {
         var template = await GetTemplateAsync(id, cancellationToken);
+        RequireType(template, TesterLabelTemplateType.Excel, "Template loại Thiết kế không có file .xlsx.");
         var bytes = await ReadXlsxAsync(content, fileName, cancellationToken);
 
         using (var saveStream = new MemoryStream(bytes))
@@ -230,6 +450,7 @@ public class QrLabelConfigService : IQrLabelConfigService
     public async Task<(Stream Content, string FileName)> DownloadTemplateAsync(int id, CancellationToken cancellationToken = default)
     {
         var template = await GetTemplateAsync(id, cancellationToken);
+        RequireType(template, TesterLabelTemplateType.Excel, "Template loại Thiết kế không có file .xlsx.");
         var stream = await _templateStorage.OpenReadAsync(id, cancellationToken)
             ?? throw new EntityNotFoundException($"Template \"{template.Name}\" chưa có file nào được tải lên.");
         return (stream, template.FileName);
@@ -326,5 +547,9 @@ public class QrLabelConfigService : IQrLabelConfigService
         IsActive = t.IsActive,
         UpdatedAtUtc = t.UpdatedAtUtc,
         UpdatedByUserName = t.UpdatedByUserName,
+        TemplateType = t.TemplateType,
+        LabelWidthMm = t.LabelWidthMm,
+        LabelHeightMm = t.LabelHeightMm,
+        Layout = t.TemplateType == TesterLabelTemplateType.Designed ? TesterLabelLayoutHelper.Deserialize(t.LayoutJson) : null,
     };
 }

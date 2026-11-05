@@ -23,6 +23,10 @@ public class PackingLabelGenerator : IPackingLabelGenerator
     /// <see cref="PackingLabelTokens.QrCodeToken"/>.
     /// </summary>
     public byte[] GenerateFromTokens(byte[] templateContent, IReadOnlyList<(string Token, string Value)> replacements, string qrContent)
+        => GenerateFromTokens(templateContent, replacements, qrContent, QrImageOptions.Packing);
+
+    /// <summary>Như trên nhưng cho chọn cách sinh ảnh QR (US-31/AC5: tem thông điện dùng <see cref="QrImageOptions.Tester"/>).</summary>
+    public byte[] GenerateFromTokens(byte[] templateContent, IReadOnlyList<(string Token, string Value)> replacements, string qrContent, QrImageOptions qrOptions)
     {
         using var templateStream = new MemoryStream(templateContent);
         XLWorkbook workbook;
@@ -62,7 +66,7 @@ public class PackingLabelGenerator : IPackingLabelGenerator
                     if (replaced.Contains(PackingLabelTokens.QrCodeToken, StringComparison.Ordinal))
                     {
                         replaced = replaced.Replace(PackingLabelTokens.QrCodeToken, string.Empty, StringComparison.Ordinal);
-                        qrPng ??= BuildQrPng(qrContent);
+                        qrPng ??= BuildQrPng(qrContent, qrOptions);
                         InsertQrImage(sheet, cell, qrPng);
                     }
 
@@ -92,13 +96,12 @@ public class PackingLabelGenerator : IPackingLabelGenerator
             data.PackingQuantity.ToString(),
             data.PackedAtLocal.ToString("yyyyMMdd"));
 
-    private static byte[] BuildQrPng(string content)
+    /// <summary>10 pixel/module: ảnh gốc đủ nét, Excel/LibreOffice co lại theo kích thước vùng ô khi in.</summary>
+    public static byte[] BuildQrPng(string content, QrImageOptions options)
     {
         using var generator = new QRCodeGenerator();
-        // ECC M + UTF-8 tường minh: OperatorNames có thể chứa tiếng Việt có dấu.
-        using var qrData = generator.CreateQrCode(content, QRCodeGenerator.ECCLevel.M, forceUtf8: true);
-        // 10 pixel/module: ảnh gốc đủ nét, Excel/LibreOffice co lại theo kích thước vùng ô khi in.
-        return new PngByteQRCode(qrData).GetGraphic(10);
+        using var qrData = generator.CreateQrCode(content, options.Ecc, forceUtf8: options.ForceUtf8);
+        return new PngByteQRCode(qrData).GetGraphic(10, options.DrawQuietZones);
     }
 
     /// <summary>

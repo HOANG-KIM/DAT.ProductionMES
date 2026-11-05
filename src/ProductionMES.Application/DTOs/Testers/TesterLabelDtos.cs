@@ -73,3 +73,44 @@ public class CancelTesterLabelRequest
 
     public string Reason { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// Dữ liệu để trạm in 1 tem (US-31/AC4): loại template, và với loại <c>Designed</c> thì khổ tem, bố cục, nội dung chữ/QR đã
+/// ghép sẵn + chỉnh lệch của trạm. Loại <c>Excel</c> chỉ cần <see cref="TemplateType"/> (trạm tải file .xlsx như US-29).
+/// </summary>
+public class TesterLabelPrintSpecDto
+{
+    public TesterLabelTemplateType TemplateType { get; set; }
+
+    /// <summary>true = "In thử" (dữ liệu mẫu, không phải tem thật).</summary>
+    public bool IsTest { get; set; }
+
+    public string TagCode { get; set; } = string.Empty;
+
+    /// <summary>Model đã bỏ dấu <c>-</c> (chuỗi in cho phần tử Model).</summary>
+    public string ModelText { get; set; } = string.Empty;
+
+    public decimal LabelWidthMm { get; set; }
+
+    public decimal LabelHeightMm { get; set; }
+
+    public ProductionMES.Application.DTOs.QrLabels.TesterLabelLayoutDto? Layout { get; set; }
+
+    public decimal OffsetXMm { get; set; }
+
+    public decimal OffsetYMm { get; set; }
+
+    public bool Rotate180 { get; set; }
+}
+
+/// <summary>Đổi chỉnh lệch in tem tại trạm (US-31/AC6) — Bearer Tổ trưởng + <c>TesterLabel.Calibrate</c>.</summary>
+public class StationCalibrationRequest
+{
+    public int WorkStationId { get; set; }
+
+    public decimal OffsetXMm { get; set; }
+
+    public decimal OffsetYMm { get; set; }
+
+    public bool Rotate180 { get; set; }
+}
