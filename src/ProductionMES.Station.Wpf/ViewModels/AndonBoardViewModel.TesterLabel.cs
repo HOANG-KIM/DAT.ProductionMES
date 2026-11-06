@@ -49,6 +49,9 @@ public partial class AndonBoardViewModel
     [NotifyPropertyChangedFor(nameof(CanManualPrintLabel))]
     [NotifyPropertyChangedFor(nameof(CanCancelPendingLabel))]
     [NotifyPropertyChangedFor(nameof(CanReprintBypassLabel))]
+    [NotifyCanExecuteChangedFor(nameof(ManualPrintLabelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelPendingLabelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReprintBypassLabelCommand))]
     private TesterLabelDto? pendingLabel;
 
     public bool HasPendingLabel => PendingLabel is not null;
@@ -126,6 +129,12 @@ public partial class AndonBoardViewModel
         OnPropertyChanged(nameof(CanManualPrintLabel));
         OnPropertyChanged(nameof(CanCancelPendingLabel));
         OnPropertyChanged(nameof(CanReprintBypassLabel));
+
+        // Các Can* trên phụ thuộc trạng thái máy/chế độ (không phải [ObservableProperty]) -> phải báo lại CanExecute cho nút,
+        // nếu không nút hiện ra (Visibility cập nhật) nhưng vẫn mờ theo CanExecute cũ (vd HỦY TEM khi máy vừa về Ready).
+        ManualPrintLabelCommand.NotifyCanExecuteChanged();
+        CancelPendingLabelCommand.NotifyCanExecuteChanged();
+        ReprintBypassLabelCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>

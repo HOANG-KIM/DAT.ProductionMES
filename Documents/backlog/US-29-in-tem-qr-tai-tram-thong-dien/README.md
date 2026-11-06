@@ -177,3 +177,9 @@ Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã�
 - **Test:** sửa `ReprintAsync_MoiLanCanTruongDuyet`, `InLai_MoiLanCanToTruongDuyet`, thêm `InLai_DaDuyetNhungInLoi_InLaiKhongCanDuyetLai`; Application.Tests 504 pass, Station.Tester.Tests 196 pass.
 - **Build:** `Station.Wpf` và `Api` build 0 lỗi.
 - **Còn thiếu:** chưa test tay trên trạm thật (bấm In lại phải hiện hộp đăng nhập Tổ trưởng ngay lần đầu).
+
+#### 2026-11-06 (claude, sửa nút HỦY TEM hiện nhưng mờ)
+- **Lỗi:** máy Ready, có dòng "Còn tem chờ dán số …", nút HỦY TEM hiện ra nhưng mờ không bấm được. `CanCancelPendingLabel` phụ thuộc trạng thái máy; `SyncTesterLabelState` và `PendingLabel` chỉ báo đổi thuộc tính (Visibility cập nhật) mà không báo lại `CanExecute` của command.
+- **Station.Wpf:** `PendingLabel` + `SyncTesterLabelState` gọi `NotifyCanExecuteChanged` cho `CancelPendingLabelCommand`, `ManualPrintLabelCommand`, `ReprintBypassLabelCommand` (IN TEM / IN LẠI ở Bypass cùng lỗi tiềm ẩn).
+- **Build:** `Station.Wpf` 0 lỗi (build ra thư mục tạm vì app đang chạy khóa bin).
+- **Còn thiếu:** chưa bấm thử lại trên trạm.
