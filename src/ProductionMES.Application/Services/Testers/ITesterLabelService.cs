@@ -25,8 +25,8 @@ public interface ITesterLabelService
     Task<TesterLabelDto> RegisterPrintedAsync(int workStationId, int labelId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// AC13: ghi nhận 1 lần in lại (tăng PrintCount, event LABEL_REPRINTED). Lần in lại thứ 1 tự do
-    /// (<paramref name="approvedByUserName"/> = null); từ lần thứ 2 bắt buộc có người duyệt, thiếu thì từ chối.
+    /// AC13: ghi nhận 1 lần in lại (tăng PrintCount, event LABEL_REPRINTED). Mọi lần in lại bắt buộc có người duyệt
+    /// (<paramref name="approvedByUserName"/>), thiếu thì từ chối; riêng tem in lần đầu bị lỗi (PrintCount = 0) vẫn là lần in đầu, không cần duyệt.
     /// </summary>
     Task<TesterLabelDto> ReprintAsync(int workStationId, int labelId, string? approvedByUserName, CancellationToken cancellationToken = default);
 

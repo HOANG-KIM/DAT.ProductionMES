@@ -224,7 +224,7 @@ try
         AddPermissionPolicy(PermissionPolicies.TesterModeChange, PermissionResource.TesterMode, PermissionAction.Change);
         AddPermissionPolicy(PermissionPolicies.TesterResultDiscard, PermissionResource.TesterResult, PermissionAction.Discard);
 
-        // US-29: tem QR trạm thông điện (in lại từ lần 2 / hủy tem chờ dán / duyệt in tay) và cấu hình tem QR + template.
+        // US-29: tem QR trạm thông điện (in lại / hủy tem chờ dán / duyệt in tay) và cấu hình tem QR + template.
         AddPermissionPolicy(PermissionPolicies.TesterLabelReprint, PermissionResource.TesterLabel, PermissionAction.Reprint);
         AddPermissionPolicy(PermissionPolicies.TesterLabelCancel, PermissionResource.TesterLabel, PermissionAction.Cancel);
         AddPermissionPolicy(PermissionPolicies.TesterLabelManualPrint, PermissionResource.TesterLabel, PermissionAction.ManualPrint);

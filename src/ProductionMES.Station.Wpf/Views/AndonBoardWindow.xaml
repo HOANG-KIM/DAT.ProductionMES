@@ -630,7 +630,7 @@
                     <TextBlock Grid.Column="0" Text="{Binding TesterStatusText}" Foreground="{Binding TesterStatusBrush}"
                                FontSize="52" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- US-29 AC11: xin mã tem lỗi -> "THỬ LẠI"; in lỗi / chờ dán -> "IN LẠI" (từ lần in lại thứ 2 cần Tổ trưởng). -->
+                        <!-- US-29 AC11: xin mã tem lỗi -> "THỬ LẠI"; in lỗi / chờ dán -> "IN LẠI" (mọi lần in lại cần Tổ trưởng, trừ in lại sau lỗi in lần đầu). -->
                         <Button Content="THỬ LẠI XIN MÃ" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
                                 Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
                                 Command="{Binding RetryTesterLabelCommand}" Click="AcknowledgeButton_Click"

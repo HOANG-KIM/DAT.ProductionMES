@@ -60,7 +60,7 @@ public class TesterLabelDto
     public bool IsReused { get; set; }
 }
 
-/// <summary>Yêu cầu có người duyệt (Bearer Tổ trưởng): in tay (AC17) / in lại từ lần 2 (AC13) — Station khai trạm trong body.</summary>
+/// <summary>Yêu cầu có người duyệt (Bearer Tổ trưởng): in tay (AC17) / in lại (AC13) — Station khai trạm trong body.</summary>
 public class TesterLabelApprovalRequest
 {
     public int WorkStationId { get; set; }

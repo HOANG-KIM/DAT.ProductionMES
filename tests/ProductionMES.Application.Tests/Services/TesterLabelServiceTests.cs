@@ -169,24 +169,27 @@ public class TesterLabelServiceTests
         await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.IssueAsync(7, Request()));
     }
 
-    // AC13: lần in lại thứ 1 tự do, thứ 2 cần người duyệt; mọi lần tăng PrintCount + ghi log.
+    // AC13 (đổi 06/11/2026): mọi lần in lại cần người duyệt, kể cả lần thứ 1; mọi lần tăng PrintCount + ghi log người duyệt.
     [Fact]
-    public async Task ReprintAsync_LanThu2CanTruongDuyet()
+    public async Task ReprintAsync_MoiLanCanTruongDuyet()
     {
         var label = await _sut.IssueAsync(7, Request());
         await _sut.RegisterPrintedAsync(7, label.Id);
         Assert.Equal(1, _tags[0].PrintCount);
 
-        var first = await _sut.ReprintAsync(7, label.Id, approvedByUserName: null);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ReprintAsync(7, label.Id, approvedByUserName: null));
+        Assert.Equal(1, _tags[0].PrintCount);
+
+        var first = await _sut.ReprintAsync(7, label.Id, approvedByUserName: "to.truong");
         Assert.Equal(2, first.PrintCount);
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ReprintAsync(7, label.Id, approvedByUserName: null));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ReprintAsync(7, label.Id, approvedByUserName: " "));
         Assert.Equal(2, _tags[0].PrintCount);
 
-        var second = await _sut.ReprintAsync(7, label.Id, approvedByUserName: "to.truong");
+        var second = await _sut.ReprintAsync(7, label.Id, approvedByUserName: "to.truong.2");
         Assert.Equal(3, second.PrintCount);
         Assert.Equal(2, _events.Count(e => e.EventType == TesterEventType.LabelReprinted));
-        Assert.Contains(_events, e => e.EventType == TesterEventType.LabelReprinted && e.ApprovedByUserName == "to.truong");
+        Assert.All(_events.Where(e => e.EventType == TesterEventType.LabelReprinted), e => Assert.False(string.IsNullOrEmpty(e.ApprovedByUserName)));
     }
 
     // AC11: in lỗi (PrintCount = 0) rồi "In lại" -> vẫn là lần in đầu, không tính lượt in lại.

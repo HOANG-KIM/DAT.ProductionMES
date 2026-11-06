@@ -257,10 +257,9 @@ public interface ITesterLabelGateway
     Task<TesterLabel> RegisterPrintedAsync(int labelId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// AC13: tính 1 lượt in lại trên server. <paramref name="approverAccessToken"/> = null: Operator tự bấm (lần in lại thứ 1);
-    /// có token Tổ trưởng: duyệt lần thứ 2 trở đi.
+    /// AC13: tính 1 lượt in lại trên server — mọi lần in lại cần token Tổ trưởng đã duyệt (<paramref name="approverAccessToken"/>).
     /// </summary>
-    Task<TesterLabel> CountReprintAsync(int labelId, string? approverAccessToken, CancellationToken cancellationToken);
+    Task<TesterLabel> CountReprintAsync(int labelId, string approverAccessToken, CancellationToken cancellationToken);
 }
 
 public enum TesterReprintOutcomeKind
@@ -268,7 +267,7 @@ public enum TesterReprintOutcomeKind
     /// <summary>Đã in lại xong.</summary>
     Done,
 
-    /// <summary>Từ lần in lại thứ 2 cần Tổ trưởng duyệt — UI mở LoginDialog rồi gọi lại kèm token.</summary>
+    /// <summary>In lại cần Tổ trưởng duyệt — UI mở LoginDialog rồi gọi lại kèm token.</summary>
     NeedsApproval,
 
     /// <summary>Không in lại được ở trạng thái hiện tại / đang bận.</summary>

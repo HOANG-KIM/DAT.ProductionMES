@@ -152,8 +152,11 @@ public sealed class TesterStationController : IDisposable
         && _held is { Label: not null, LabelInFlight: false }
         && (_state == TesterState.WaitScan || (_state == TesterState.Printing && _held.PrintFailed));
 
-    /// <summary>true khi lần "In lại" tiếp theo cần Tổ trưởng duyệt (AC13: từ lần in lại thứ 2) — chỉ đúng khi <see cref="CanReprint"/>.</summary>
-    public bool ReprintNeedsApproval => _held is { Label: { PrintCount: >= 2 }, ReprintCounted: false };
+    /// <summary>
+    /// true khi lần "In lại" tiếp theo cần Tổ trưởng duyệt (AC13: mọi lần in lại) — chỉ đúng khi <see cref="CanReprint"/>.
+    /// Không cần duyệt khi tem in lần đầu bị lỗi (PrintCount = 0) hoặc lần in lại đã duyệt + tính lượt nhưng in lỗi.
+    /// </summary>
+    public bool ReprintNeedsApproval => _held is { Label: { PrintCount: >= 1 }, ReprintCounted: false };
 
     /// <summary>"Thử lại" ở Saving khi lưu lỗi / chưa nhận UNLOCKED (AC13).</summary>
     public bool CanRetrySave => _state == TesterState.Saving && _pending is null && _held is { } h
@@ -1239,7 +1242,7 @@ public sealed class TesterStationController : IDisposable
 
     /// <summary>
     /// "In lại" tem hiện tại (AC11/AC13) — luôn in ĐÚNG mã cũ. Tem in lần đầu lỗi (PrintCount = 0) hoặc lần in lại trước đã tính
-    /// lượt mà in lỗi: in lại không tính thêm lượt. Ngược lại tính 1 lượt in lại trên server TRƯỚC khi in; từ lần in lại thứ 2
+    /// lượt mà in lỗi: in lại không tính thêm lượt. Ngược lại tính 1 lượt in lại trên server TRƯỚC khi in; mọi lần in lại
     /// (<see cref="ReprintNeedsApproval"/>) phải truyền token Tổ trưởng đã đăng nhập (permission <c>TesterLabel.Reprint</c>).
     /// </summary>
     public async Task<TesterReprintOutcome> ReprintAsync(string? approverAccessToken = null)
@@ -1272,7 +1275,7 @@ public sealed class TesterStationController : IDisposable
             {
                 if (!held.ReprintCounted)
                 {
-                    label = await _labels!.CountReprintAsync(label.Id, approverAccessToken, CancellationToken.None);
+                    label = await _labels!.CountReprintAsync(label.Id, approverAccessToken!, CancellationToken.None);
                     held.Label = label;
                     held.ReprintCounted = true;
                 }

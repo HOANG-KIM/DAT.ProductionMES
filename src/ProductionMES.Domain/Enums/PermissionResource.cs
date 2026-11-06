@@ -77,7 +77,7 @@ public enum PermissionResource
     TesterResult = 12,
 
     /// <summary>
-    /// US-29: tem QR tại trạm thông điện — <c>Reprint</c> (in lại từ lần 2), <c>Cancel</c> (hủy tem chờ dán),
+    /// US-29: tem QR tại trạm thông điện — <c>Reprint</c> (in lại, mọi lần), <c>Cancel</c> (hủy tem chờ dán),
     /// <c>ManualPrint</c> (duyệt in tay ở Bypass). Seed cho Supervisor/Admin/Manager.
     /// </summary>
     TesterLabel = 13,

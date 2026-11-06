@@ -43,7 +43,7 @@ public sealed class FakeLabelGateway : ITesterLabelGateway
         return Task.FromResult(new TesterLabel(labelId, "QR-0131", "0131", 1, false));
     }
 
-    public Task<TesterLabel> CountReprintAsync(int labelId, string? approverAccessToken, CancellationToken cancellationToken)
+    public Task<TesterLabel> CountReprintAsync(int labelId, string approverAccessToken, CancellationToken cancellationToken)
     {
         Reprints.Add((labelId, approverAccessToken));
         return Task.FromResult(new TesterLabel(labelId, "QR-0131", "0131", ReprintsAfterCount, false));

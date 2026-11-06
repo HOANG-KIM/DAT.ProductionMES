@@ -179,8 +179,8 @@ public partial class AndonBoardViewModel
     }
 
     /// <summary>
-    /// "In lại": lần in lại thứ 1 (hoặc in lại sau lỗi in) Operator tự bấm; từ lần thứ 2 yêu cầu Tổ trưởng đăng nhập
-    /// (<c>TesterLabel.Reprint</c>). Luôn in đúng mã cũ.
+    /// "In lại": mọi lần in lại yêu cầu Tổ trưởng đăng nhập (<c>TesterLabel.Reprint</c>, đổi 06/11/2026); riêng in lại sau
+    /// lỗi in lần đầu thì Operator tự bấm. Luôn in đúng mã cũ.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanReprintTesterLabel))]
     private async Task ReprintTesterLabelAsync()
@@ -377,14 +377,11 @@ public partial class AndonBoardViewModel
                 return;
             }
 
-            string? token = null;
-            if (label.PrintCount >= 2)
+            // AC13: mọi lần in lại cần Tổ trưởng duyệt.
+            var token = RequestSupervisorApproval(TesterLabelReprintPermission, out _);
+            if (token is null)
             {
-                token = RequestSupervisorApproval(TesterLabelReprintPermission, out _);
-                if (token is null)
-                {
-                    return;
-                }
+                return;
             }
 
             var counted = await _testerLabelApiClient.CountReprintAsync(label.Id, token);

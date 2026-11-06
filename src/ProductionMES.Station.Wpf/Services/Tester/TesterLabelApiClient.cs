@@ -105,14 +105,8 @@ public class TesterLabelApiClient : ApiClientBase, ITesterLabelApiClient
         return await SendAsync<TesterLabelDto>(request, cancellationToken);
     }
 
-    public async Task<TesterLabelDto> CountReprintAsync(int labelId, string? supervisorAccessToken, CancellationToken cancellationToken = default)
+    public async Task<TesterLabelDto> CountReprintAsync(int labelId, string supervisorAccessToken, CancellationToken cancellationToken = default)
     {
-        if (supervisorAccessToken is null)
-        {
-            using var stationRequest = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/{labelId}/reprint");
-            return await SendAsync<TesterLabelDto>(stationRequest, cancellationToken);
-        }
-
         var body = new TesterLabelApprovalRequest { WorkStationId = _options.WorkStationId };
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/{labelId}/reprint-approved")
         {

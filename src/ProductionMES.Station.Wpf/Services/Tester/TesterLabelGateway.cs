@@ -61,7 +61,7 @@ public class TesterLabelGateway : ITesterLabelGateway
     public async Task<TesterLabel> RegisterPrintedAsync(int labelId, CancellationToken cancellationToken)
         => ToLabel(await TesterServerApiAdapter.WrapAsync(() => _apiClient.RegisterPrintedAsync(labelId, cancellationToken)));
 
-    public async Task<TesterLabel> CountReprintAsync(int labelId, string? approverAccessToken, CancellationToken cancellationToken)
+    public async Task<TesterLabel> CountReprintAsync(int labelId, string approverAccessToken, CancellationToken cancellationToken)
         => ToLabel(await TesterServerApiAdapter.WrapAsync(() => _apiClient.CountReprintAsync(labelId, approverAccessToken, cancellationToken)));
 
     internal static TesterLabel ToLabel(TesterLabelDto dto)

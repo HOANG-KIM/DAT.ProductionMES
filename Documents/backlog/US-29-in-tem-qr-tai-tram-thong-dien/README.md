@@ -77,7 +77,7 @@ Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã�
   - Quét **mã khác** → "SAI TEM — quét tem số 0131 vừa in", không `BIND`, không lưu `Scan`, máy vẫn khóa; ghi event log `LABEL_MISMATCH`.
 - **AC13 — In lại tem chủ động** (tem hỏng, kẹt giấy)
   - Luôn in lại **đúng mã cũ**, không sinh mã/số mới.
-  - Lần in lại thứ 1: Operator tự bấm. Từ lần thứ 2: cần Tổ trưởng đăng nhập (permission động, vd `TesterLabel.Reprint`).
+  - **Mọi lần in lại** đều cần Tổ trưởng đăng nhập xác nhận (permission `TesterLabel.Reprint`) — *sửa 06/11/2026, bản cũ: lần 1 Operator tự bấm, từ lần 2 mới cần Tổ trưởng*. Ngoại lệ không cần duyệt: tem **in lần đầu bị lỗi** (chưa ra giấy, chưa tính là in lại), và lần in lại đã duyệt nhưng lệnh in lỗi thì bấm In lại tiếp không phải duyệt lại (vẫn là lượt đã duyệt đó).
   - Mọi lần in lại ghi log (ai in, lần thứ mấy, người duyệt nếu có) và tăng `PrintCount` của tem.
 
 ### Tem đã in nhưng chưa quét xác nhận
@@ -127,7 +127,7 @@ Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã�
 8. Rework trên mã luôn là hằng số `0000000000`.
 9. Template thư viện chung, chọn khi chọn kế hoạch; 3 dòng `SELIM ELEC.` / Model bỏ dấu `-` / QR. Máy in USB như đóng thùng.
 10. Tem đã in bắt buộc dùng: tem chờ dán dùng lại cho dây OK kế tiếp; đổi kế hoạch thì chặn tới khi dùng hết hoặc Tổ trưởng hủy tem.
-11. In lại: lần 1 tự do, từ lần 2 cần Tổ trưởng, luôn cùng mã.
+11. In lại: luôn cùng mã. *(Quy tắc duyệt đã đổi ở quyết định 18.)*
 12. `TagCode` = toàn bộ chuỗi QR, nâng lên 150 ký tự.
 
 **Quyết định bổ sung sau khi dev bàn giao (05/11/2026, người giao việc):**
@@ -136,6 +136,7 @@ Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã�
 15. **Quy trình xưởng: tem in ra là dán ngay lên dây và quét**, nên trong vận hành bình thường không có tem chờ dán. Giữ nguyên cơ chế "tem chờ dán" (AC14/AC15) và "Hủy tem" (AC16) chỉ như lưới an toàn cho sự cố kỹ thuật (rút dây/mất điện/mất kết nối đúng lúc giữa dán và quét) — dây mang tem được cắm lại thông điện và dùng lại đúng tem đó. Không sửa code.
 16. **Phân quyền mặc định** đồng ý như dev seed: `TesterLabel.Reprint`/`Cancel`/`ManualPrint` cho Supervisor, Admin, Manager; `QrLabelConfig.View` cho Admin, Supervisor; `QrLabelConfig.Update` chỉ Admin.
 17. **Bảng mã năm diễn đạt lại (05/11/2026)**: đổi từ "A = 2016, bỏ chữ `I`" sang **"A = 2015, đếm liền đủ 26 chữ cái"** cho dễ hiểu, tránh nhầm lẫn. Kết quả in ra giống hệt cho mọi năm từ 2024 đến 2040 (chỉ khác các năm ≤ 2023, không bao giờ in). Cấu hình `YearCodeBaseYear` mặc định 2015; migration `YearCodeBaseYear2015` đổi dòng cấu hình đang giữ 2016 thành 2015.
+18. **In lại cần Tổ trưởng xác nhận MỌI lần (06/11/2026)** — thay quyết định 11 cũ "lần 1 tự do". Áp dụng cả In lại khi công tắc BẬT lẫn In lại tem in tay ở Bypass. Tem in lần đầu bị lỗi vẫn để Operator tự in lại (chưa có tem nào ra giấy).
 
 **Rủi ro cần đo khi triển khai:** in qua Excel/LibreOffice mất vài giây mỗi tem (đủ cho đóng thùng, chưa chắc đủ cho từng dây). Đo trên máy in thật; nếu chậm hơn nhịp sản xuất thì chuyển sang gửi lệnh in trực tiếp (TSPL/ZPL) — cần story/ADR riêng.
 
@@ -147,7 +148,7 @@ Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã�
 ## Trạng thái triển khai
 
 - **Trạng thái:** 🟡 Một phần
-- **Cập nhật:** 2026-11-05
+- **Cập nhật:** 2026-11-06
 
 ## Lịch sử triển khai (ghi chú backlog)
 
@@ -167,3 +168,12 @@ Ready ─RESULT OK─▶ Printing ─in xong─▶ WaitScan ─quét đúng mã�
 - **Test:** Application.Tests 475 pass (thêm TesterTagCodeBuilder, TesterLabelService, ProductionPlanStage template/AC16, GenerateFromTokens); Station.Tester.Tests 178 pass (18 test luồng tem). Chưa có test cho `LotTagSequenceGenerator` (cần MySQL thật).
 - **Build:** `dotnet build ProductionMES.sln` 0 lỗi/0 cảnh báo; `npm run build` OK.
 - **Còn thiếu / lý do giữ 🟡:** chưa test với máy in USB và máy thông điện thật; chưa chạy migration/đo tốc độ in Excel/LibreOffice (rủi ro đã nêu); chưa test tay UI WPF/web-admin. Điểm cần chốt: (1) AC3 mâu thuẫn công thức `'A'+(năm−2016)` và bảng L=2026 -> đã làm theo bảng (bỏ chữ I); (2) Bypass chưa có tem chờ dán mà quét -> hiện đang chặn "Chưa có tem — bấm IN TEM"; (3) Hủy tem chỉ cho khi không giữ kết quả OK (Ready/Bypass).
+
+#### 2026-11-06 (claude, in lại cần Tổ trưởng mọi lần — quyết định 18)
+- **Application:** `TesterLabelService.ReprintAsync` từ chối mọi lần in lại không có người duyệt (trước: chỉ từ lần 2); tem `PrintCount = 0` (in lần đầu lỗi) vẫn đi đường ghi nhận in lần đầu, không cần duyệt.
+- **Api:** bỏ endpoint `POST api/v1/tester/labels/{id}/reprint` (StationApiKey, in lại lần 1 không duyệt); chỉ còn `reprint-approved` (Bearer + `TesterLabel.Reprint`).
+- **Station.Tester:** `ReprintNeedsApproval` đúng từ `PrintCount >= 1` (trước `>= 2`); `ITesterLabelGateway.CountReprintAsync` bắt buộc token.
+- **Station.Wpf:** `TesterLabelApiClient.CountReprintAsync` bắt buộc token, bỏ nhánh gọi `reprint`; In lại tem Bypass luôn mở LoginDialog `TesterLabel.Reprint`.
+- **Test:** sửa `ReprintAsync_MoiLanCanTruongDuyet`, `InLai_MoiLanCanToTruongDuyet`, thêm `InLai_DaDuyetNhungInLoi_InLaiKhongCanDuyetLai`; Application.Tests 504 pass, Station.Tester.Tests 196 pass.
+- **Build:** `Station.Wpf` và `Api` build 0 lỗi.
+- **Còn thiếu:** chưa test tay trên trạm thật (bấm In lại phải hiện hộp đăng nhập Tổ trưởng ngay lần đầu).

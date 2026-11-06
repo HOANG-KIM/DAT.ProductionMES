@@ -4,7 +4,7 @@ namespace ProductionMES.Station.Wpf.Services.Tester;
 
 /// <summary>
 /// Gọi <c>api/v1/tester/labels</c> (US-29). Thao tác của "trạm" dùng StationApiKey (cấp tem, tem chờ dán, tải file in, ghi nhận
-/// in, in lại lần 1); thao tác cần Tổ trưởng (in lại từ lần 2, hủy tem, in tay ở Bypass) nhận <c>supervisorAccessToken</c>
+/// in); thao tác cần Tổ trưởng (in lại, hủy tem, in tay ở Bypass) nhận <c>supervisorAccessToken</c>
 /// tường minh (re-auth từng lần qua LoginDialog, cùng cách <see cref="ITesterApiClient.SetEnabledAsync"/>).
 /// </summary>
 public interface ITesterLabelApiClient
@@ -31,8 +31,8 @@ public interface ITesterLabelApiClient
 
     Task<TesterLabelDto> RegisterPrintedAsync(int labelId, CancellationToken cancellationToken = default);
 
-    /// <summary>AC13: tính 1 lượt in lại. <paramref name="supervisorAccessToken"/> = null -> lần in lại thứ 1 (StationApiKey).</summary>
-    Task<TesterLabelDto> CountReprintAsync(int labelId, string? supervisorAccessToken, CancellationToken cancellationToken = default);
+    /// <summary>AC13: tính 1 lượt in lại — mọi lần cần Tổ trưởng duyệt.</summary>
+    Task<TesterLabelDto> CountReprintAsync(int labelId, string supervisorAccessToken, CancellationToken cancellationToken = default);
 
     /// <summary>AC16: hủy tem Chờ dán (Bearer Tổ trưởng + <c>TesterLabel.Cancel</c>).</summary>
     Task<TesterLabelDto> CancelAsync(int labelId, string reason, string supervisorAccessToken, CancellationToken cancellationToken = default);

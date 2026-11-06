@@ -319,20 +319,24 @@ public class TesterLabelFlowTests
         Assert.Contains(h.Api.Events, e => e.Type == TesterEventType.VoidReboot);
     }
 
-    // AC13: lần in lại thứ 1 tự do (không token); lần thứ 2 cần Tổ trưởng; luôn in đúng mã cũ.
+    // AC13 (đổi 06/11/2026): mọi lần in lại cần Tổ trưởng, kể cả lần thứ 1; luôn in đúng mã cũ.
     [Fact]
-    public async Task InLai_LanThu2CanToTruongDuyet()
+    public async Task InLai_MoiLanCanToTruongDuyet()
     {
         var h = new Harness();
         h.Labels.ReprintsAfterCount = 2;
         h.ToWaitScan();
-        Assert.False(h.Sut.ReprintNeedsApproval);
+        Assert.True(h.Sut.ReprintNeedsApproval);
 
-        var first = await h.Sut.ReprintAsync();
+        var noToken = await h.Sut.ReprintAsync();
+        Assert.Equal(TesterReprintOutcomeKind.NeedsApproval, noToken.Kind);
+        Assert.Empty(h.Labels.Reprints);
+
+        var first = await h.Sut.ReprintAsync("token-1");
         Assert.Equal(TesterReprintOutcomeKind.Done, first.Kind);
         var firstCall = Assert.Single(h.Labels.Reprints);
         Assert.Equal(1, firstCall.Id);
-        Assert.Null(firstCall.Token);
+        Assert.Equal("token-1", firstCall.Token);
         Assert.True(h.Sut.ReprintNeedsApproval);
 
         var second = await h.Sut.ReprintAsync();
@@ -340,12 +344,33 @@ public class TesterLabelFlowTests
         Assert.Single(h.Labels.Reprints);
 
         h.Labels.ReprintsAfterCount = 3;
-        var approved = await h.Sut.ReprintAsync("token-to-truong");
+        var approved = await h.Sut.ReprintAsync("token-2");
         Assert.Equal(TesterReprintOutcomeKind.Done, approved.Kind);
-        Assert.Equal("token-to-truong", h.Labels.Reprints[1].Token);
+        Assert.Equal("token-2", h.Labels.Reprints[1].Token);
         Assert.All(h.Labels.Printed, p => Assert.Equal("QR-0131", p.TagCode));
         Assert.Equal(3, h.Labels.Printed.Count);
         Assert.Equal(TesterState.WaitScan, h.Sut.State);
+    }
+
+    // AC13: lần in lại đã duyệt + tính lượt nhưng in lỗi -> bấm In lại tiếp không phải duyệt lại, không tính thêm lượt.
+    [Fact]
+    public async Task InLai_DaDuyetNhungInLoi_InLaiKhongCanDuyetLai()
+    {
+        var h = new Harness();
+        h.ToWaitScan();
+        var fail = true;
+        h.Labels.OnPrint = _ => fail ? throw new InvalidOperationException("Kẹt giấy") : Task.CompletedTask;
+
+        var failed = await h.Sut.ReprintAsync("token-1");
+        Assert.Equal(TesterReprintOutcomeKind.Failed, failed.Kind);
+        Assert.Single(h.Labels.Reprints);
+        Assert.False(h.Sut.ReprintNeedsApproval);
+
+        fail = false;
+        var retry = await h.Sut.ReprintAsync();
+        Assert.Equal(TesterReprintOutcomeKind.Done, retry.Kind);
+        Assert.Single(h.Labels.Reprints);
+        Assert.True(h.Sut.ReprintNeedsApproval);
     }
 
     // Không in lại được khi đang Binding (đã quét đúng).

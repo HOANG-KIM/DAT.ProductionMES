@@ -11,8 +11,8 @@ namespace ProductionMES.Api.Controllers;
 
 /// <summary>
 /// Tem QR tại trạm thông điện (US-29/FR-29). Trộn 2 scheme theo từng action (ADR-005): thao tác do "trạm" thực hiện
-/// (cấp tem, lấy tem chờ dán, tải file in, ghi nhận in, in lại lần đầu) dùng StationApiKey — WorkStationId lấy từ claim;
-/// thao tác cần "người" duyệt (in lại từ lần 2, hủy tem, in tay ở Bypass) dùng Bearer Tổ trưởng + permission động
+/// (cấp tem, lấy tem chờ dán, tải file in, ghi nhận in) dùng StationApiKey — WorkStationId lấy từ claim;
+/// thao tác cần "người" duyệt (in lại, hủy tem, in tay ở Bypass) dùng Bearer Tổ trưởng + permission động
 /// <c>TesterLabel.*</c> (ADR-004), người duyệt lấy từ claim JWT.
 /// </summary>
 [ApiController]
@@ -140,20 +140,7 @@ public class TesterLabelsController : ControllerBase
         return Ok(await _service.RegisterPrintedAsync(workStationId, id, cancellationToken));
     }
 
-    /// <summary>AC13: in lại lần thứ 1 — Operator tự bấm (StationApiKey). Từ lần thứ 2 server từ chối (409) -> dùng <c>reprint-approved</c>.</summary>
-    [HttpPost("{id:int}/reprint")]
-    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
-    public async Task<ActionResult<TesterLabelDto>> Reprint(int id, CancellationToken cancellationToken)
-    {
-        if (!TryGetStationId(out var workStationId))
-        {
-            return Unauthorized();
-        }
-
-        return Ok(await _service.ReprintAsync(workStationId, id, approvedByUserName: null, cancellationToken));
-    }
-
-    /// <summary>AC13: in lại từ lần thứ 2 — Bearer Tổ trưởng + <c>TesterLabel.Reprint</c>.</summary>
+    /// <summary>AC13: in lại (mọi lần, đổi 06/11/2026) — Bearer Tổ trưởng + <c>TesterLabel.Reprint</c>.</summary>
     [HttpPost("{id:int}/reprint-approved")]
     [Authorize(Policy = PermissionPolicies.TesterLabelReprint)]
     public async Task<ActionResult<TesterLabelDto>> ReprintApproved(int id, [FromBody] TesterLabelApprovalRequest request, CancellationToken cancellationToken)

@@ -162,10 +162,10 @@ public class TesterLabelService : ITesterLabelService
             return await RegisterPrintedAsync(workStationId, labelId, cancellationToken);
         }
 
-        var reprintsSoFar = tag.PrintCount - 1;
-        if (reprintsSoFar >= 1 && string.IsNullOrWhiteSpace(approvedByUserName))
+        // AC13 (đổi 06/11/2026): MỌI lần in lại đều cần Tổ trưởng duyệt.
+        if (string.IsNullOrWhiteSpace(approvedByUserName))
         {
-            throw new BusinessRuleException($"Tem này đã in lại {reprintsSoFar} lần — từ lần in lại thứ 2 cần Tổ trưởng duyệt.");
+            throw new BusinessRuleException("In lại tem cần Tổ trưởng duyệt.");
         }
 
         tag.PrintCount++;
@@ -173,7 +173,7 @@ public class TesterLabelService : ITesterLabelService
         await AddEventAsync(
             TesterEventType.LabelReprinted, workStationId, tag.TagCode, tag.TesterSeq,
             $"In lại tem số {TesterTagCodeBuilder.FormatSequence(tag.SequenceNumber)} lần thứ {tag.PrintCount - 1}",
-            string.IsNullOrWhiteSpace(approvedByUserName) ? null : approvedByUserName.Trim());
+            approvedByUserName.Trim());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return ToDto(tag, isReused: false);
     }
