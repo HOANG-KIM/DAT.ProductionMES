@@ -14,6 +14,42 @@ public static class DesignedLabelGeometry
     /// <summary>Viền trắng tối thiểu quanh QR, tính theo số ô (AC5).</summary>
     public const int QuietZoneModules = 2;
 
+    /// <summary>Sai lệch cho phép khi so khổ giấy của driver với khổ tem (đơn vị 1/100 inch, 3 ~ 0,76 mm).</summary>
+    public const int PaperSizeToleranceHundredthsInch = 3;
+
+    /// <summary><c>DMPAPER_USER</c> — mục "User defined" của driver, chỉ dùng khi không có khổ đặt tên nào khớp.</summary>
+    private const int UserDefinedPaperRawKind = 256;
+
+    /// <summary>
+    /// Chọn khổ giấy CÓ SẴN trong driver khớp khổ tem (cùng chiều, sai lệch ≤ <see cref="PaperSizeToleranceHundredthsInch"/>), ưu tiên
+    /// khổ đặt tên (vd "BIXOLON 20x15 mm") hơn mục "User defined". Driver máy in nhãn thường bỏ qua khổ do phần mềm tự tạo và in theo
+    /// khổ mặc định của driver -> tem khác khổ mặc định bị in trắng. Trả null nếu driver không có khổ nào khớp.
+    /// </summary>
+    /// <param name="paperSizes">Danh sách khổ của driver: RawKind, rộng, cao (1/100 inch, như <c>System.Drawing.Printing.PaperSize</c>).</param>
+    public static int? FindPaperSizeIndex(IReadOnlyList<(int RawKind, int Width, int Height)> paperSizes, double labelWidthMm, double labelHeightMm)
+    {
+        var width = labelWidthMm / MmPerInch * 100;
+        var height = labelHeightMm / MmPerInch * 100;
+        int? userDefined = null;
+        for (var i = 0; i < paperSizes.Count; i++)
+        {
+            var size = paperSizes[i];
+            if (Math.Abs(size.Width - width) > PaperSizeToleranceHundredthsInch || Math.Abs(size.Height - height) > PaperSizeToleranceHundredthsInch)
+            {
+                continue;
+            }
+
+            if (size.RawKind != UserDefinedPaperRawKind)
+            {
+                return i;
+            }
+
+            userDefined ??= i;
+        }
+
+        return userDefined;
+    }
+
     public static int MmToDots(double mm, double dpi)
         => (int)Math.Round(mm / MmPerInch * dpi, MidpointRounding.AwayFromZero);
 

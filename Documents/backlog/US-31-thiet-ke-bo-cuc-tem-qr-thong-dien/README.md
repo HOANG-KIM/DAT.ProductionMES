@@ -87,7 +87,7 @@ Story này **bổ sung** một loại template mới ("Thiết kế") bên cạn
 ## Trạng thái triển khai
 
 - **Trạng thái:** 🟡 Một phần (code + build + test xong, chưa in thử trên máy in thật)
-- **Cập nhật:** 2026-11-05
+- **Cập nhật:** 2026-11-06
 
 ## Lịch sử triển khai (ghi chú backlog)
 
@@ -113,3 +113,11 @@ Story này **bổ sung** một loại template mới ("Thiết kế") bên cạn
 - **Build:** `dotnet build src/ProductionMES.Station.Wpf` OK; solution build chỉ lỗi khóa file `ProductionMES.Api/bin` (Visual Studio đang chạy API).
 - **Test:** Application.Tests 504 pass; Station.Tester.Tests 195 pass (không thêm test mới — logic ở ViewModel WPF).
 - **Còn thiếu / lý do giữ 🟡:** chưa in thử trên máy BIXOLON thật; trang chưa hiện tên template (chỉ loại Excel/Thiết kế, vì chưa có API trả tên template theo trạm) và chưa hiện "sửa lần cuối bởi/lúc" (DTO lệch chưa có trường này; lịch sử sửa xem tại web-admin).
+
+#### 2026-11-06 (claude, in tem chọn khổ giấy có sẵn trong driver)
+- **Lỗi:** thêm template 20×15 mm, "In thử" ra giấy trắng. Driver BIXOLON SLP-TX403 bỏ qua khổ giấy do phần mềm tự tạo (`new PaperSize(...)`) và in theo khổ mặc định của driver (70×15) -> nội dung 20 mm (máy in lật 180°) rơi ra ngoài tem.
+- **Station.Tester:** `DesignedLabelGeometry.FindPaperSizeIndex` — chọn khổ có sẵn trong driver khớp khổ tem (cùng chiều, lệch ≤ 3/100 inch), ưu tiên khổ đặt tên hơn mục "User defined".
+- **Station.Wpf:** `DesignedLabelPrinter` dùng khổ có sẵn của driver thay vì tự tạo; driver chưa có khổ khớp -> báo lỗi rõ "Driver máy in … chưa có khổ giấy W × H mm — tạo khổ trong Printing Preferences". Một trạm in được cả 70×15 lẫn 20×15 không cần đổi khổ mặc định của driver.
+- **Test:** +5 test `FindPaperSizeIndex` (dùng danh sách khổ thật của driver trên máy dev); Station.Tester.Tests 201 pass.
+- **Build:** `Station.Wpf` 0 lỗi/0 cảnh báo.
+- **Còn thiếu:** chưa in thật lại tem 20×15 sau khi sửa. Mỗi trạm phải tạo sẵn trong driver khổ giấy cho từng khổ tem dùng tới.

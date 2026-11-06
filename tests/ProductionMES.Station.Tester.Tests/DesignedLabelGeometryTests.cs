@@ -74,4 +74,29 @@ public class DesignedLabelGeometryTests
         Assert.False(DesignedLabelGeometry.HasQuietZone(4, 20, 132, 4, 827, 177));   // cách mép trái 4 chấm < 8
         Assert.True(DesignedLabelGeometry.HasQuietZone(520, 20, 132, 4, 827, 177));
     }
+
+    // Danh sách khổ thật của driver BIXOLON SLP-TX403 (rút gọn): khổ mặc định "User defined" 70x15 đứng cuối.
+    private static readonly IReadOnlyList<(int RawKind, int Width, int Height)> BixolonPaperSizes = new[]
+    {
+        (257, 150, 100),
+        (292, 276, 59),   // BIXOLON 70x15mm
+        (293, 79, 59),    // BIXOLON 20x15 mm
+        (256, 276, 59),   // User defined
+    };
+
+    [Theory]
+    [InlineData(70, 15, 1)]
+    [InlineData(20, 15, 2)]
+    public void FindPaperSizeIndex_ChonKhoCoSanTrongDriver_UuTienKhoDatTen(double widthMm, double heightMm, int expected)
+        => Assert.Equal(expected, DesignedLabelGeometry.FindPaperSizeIndex(BixolonPaperSizes, widthMm, heightMm));
+
+    [Fact]
+    public void FindPaperSizeIndex_ChiCoUserDefinedKhop_DungUserDefined()
+        => Assert.Equal(1, DesignedLabelGeometry.FindPaperSizeIndex(new[] { (257, 150, 100), (256, 276, 59) }, 70, 15));
+
+    [Theory]
+    [InlineData(30, 15)]   // driver chưa có khổ này
+    [InlineData(15, 20)]   // khổ xoay ngang không tính là khớp
+    public void FindPaperSizeIndex_KhongCoKhoKhop_TraNull(double widthMm, double heightMm)
+        => Assert.Null(DesignedLabelGeometry.FindPaperSizeIndex(BixolonPaperSizes, widthMm, heightMm));
 }

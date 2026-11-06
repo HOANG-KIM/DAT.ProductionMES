@@ -85,16 +85,32 @@ public class DesignedLabelPrinter : IDesignedLabelPrinter
         document.PrintController = new StandardPrintController();
         document.OriginAtMargins = false;
         document.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
-        document.DefaultPageSettings.PaperSize = new PaperSize(
-            "TemThongDien",
-            (int)Math.Round((double)spec.LabelWidthMm / 25.4 * 100),
-            (int)Math.Round((double)spec.LabelHeightMm / 25.4 * 100));
+        document.DefaultPageSettings.PaperSize = SelectPaperSize(document.PrinterSettings, spec);
         document.PrintPage += (_, e) =>
         {
             Draw(e.Graphics!, spec);
             e.HasMorePages = false;
         };
         document.Print();
+    }
+
+    /// <summary>
+    /// Chọn khổ giấy có sẵn trong driver đúng khổ tem — KHÔNG tự tạo <see cref="PaperSize"/> mới vì driver BIXOLON bỏ qua khổ đó và in theo khổ
+    /// mặc định (tem 20×15 trên khổ mặc định 70×15 ra giấy trắng). Driver chưa có khổ khớp -> báo lỗi rõ để Tổ trưởng tạo khổ trong driver.
+    /// </summary>
+    private static PaperSize SelectPaperSize(PrinterSettings settings, TesterLabelPrintSpecDto spec)
+    {
+        var paperSizes = settings.PaperSizes.Cast<PaperSize>().ToList();
+        var index = DesignedLabelGeometry.FindPaperSizeIndex(
+            paperSizes.Select(p => (p.RawKind, p.Width, p.Height)).ToList(), (double)spec.LabelWidthMm, (double)spec.LabelHeightMm);
+        if (index is null)
+        {
+            throw new PackingLabelPrintException(
+                $"Driver máy in \"{settings.PrinterName}\" chưa có khổ giấy {spec.LabelWidthMm:0.##} × {spec.LabelHeightMm:0.##} mm — vào " +
+                "Printing Preferences của máy in, tạo khổ giấy đúng kích thước tem rồi bấm \"In lại\".");
+        }
+
+        return paperSizes[index.Value];
     }
 
     /// <summary>Vẽ toàn bộ tem lên <paramref name="g"/> (đơn vị chấm in).</summary>

@@ -57,7 +57,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-28](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md) | Barcode/QR trên tem đóng thùng | 🟡 Một phần | Đã code QR + token mới + in Excel/LibreOffice; chưa in thử trên máy in tem thật | 2026-10-09 |
 | [US-29](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md) | In tem QR tại trạm thông điện sau khi thông điện OK | 🟡 Một phần | Code xong BE/Tester/WPF/web-admin, test pass; in lại cần Tổ trưởng mọi lần (06/11); chưa test máy in USB + máy thông điện thật | 2026-11-06 |
 | [US-30](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md) | Ghi nhớ takt time theo Model | 🟡 Một phần | Backend + Station.Wpf code xong, test Application pass; chưa chạy migration lên DB thật, chưa test tay UI WPF | 2026-11-05 |
-| [US-31](./backlog/US-31-thiet-ke-bo-cuc-tem-qr-thong-dien/README.md) | Thiết kế bố cục tem QR thông điện trong phần mềm + in trực tiếp | 🟡 Một phần | Code + build + test xong; chưa in thử trên máy BIXOLON thật | 2026-11-05 |
+| [US-31](./backlog/US-31-thiet-ke-bo-cuc-tem-qr-thong-dien/README.md) | Thiết kế bố cục tem QR thông điện trong phần mềm + in trực tiếp | 🟡 Một phần | Code + build + test xong; in chọn khổ có sẵn trong driver (06/11); chưa in thử lại trên máy BIXOLON thật | 2026-11-06 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
