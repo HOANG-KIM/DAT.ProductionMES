@@ -72,6 +72,7 @@ Story này **bổ sung** một loại template mới ("Thiết kế") bên cạn
 5. QR chế độ chữ-số + ECC L (bản thử v2 đã quét được trên BIXOLON SLP-TX403).
 6. Lệch X/Y + xoay 180° theo trạm do Tổ trưởng chỉnh tại trạm, lưu trên server.
 7. (05/11/2026, sau bàn giao lần 1) Canh tem QR chuyển từ màn Andon sang **trang riêng trong MainWindow** của Tổ trưởng — Andon chỉ giữ thao tác vận hành tem thật.
+8. (06/11/2026) Chỉnh lệch in **giữ lưu theo trạm** (1 bộ X/Y/Xoay 180° cho mọi khổ tem), KHÔNG tách theo khổ tem. Khi trạm đổi sang khổ tem khác (vd 70×15 → 20×15), Tổ trưởng vào trang Canh tem QR chỉnh lại rồi In thử trước khi chạy.
 
 **Gợi ý kỹ thuật (không bắt buộc):**
 - `TesterLabelTemplate` thêm `TemplateType` (`Excel`/`Designed`), `LabelWidthMm`, `LabelHeightMm`, `LayoutJson` (danh sách phần tử: `Kind` = `StaticText`/`Model`/`QrCode`, `XMm`, `YMm`, `Rotation`, `FontFamily`, `FontSizePt`, `Bold`, `Text`, `SizeMm`); bảng lịch sử sửa riêng (before/after JSON). Bảng hoặc cột riêng cho lệch theo trạm (`OffsetXMm`, `OffsetYMm`, `Rotate180`) — có thể gộp cùng `QrLabelEquipmentCode`.
