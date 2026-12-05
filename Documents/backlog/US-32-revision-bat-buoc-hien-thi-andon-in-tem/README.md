@@ -61,7 +61,7 @@ Quyết định đã chốt (05/12/2026):
 
 ## Lịch sử triển khai
 
-#### 2026-12-05 (dev, Revision bắt buộc + Andon + in tem)
+#### 2026-12-05 (dev, Revision bắt buộc + Andon + in tem — commit `e415f2c`)
 - **Domain:** `GeneratedTag.Revision` (snapshot, nullable — tem cũ không có); cập nhật XML doc `ProductionPlan.Revision`.
 - **Application:**
   - `Create/UpdateProductionPlanRequestValidator`: Revision bắt buộc (không rỗng/khoảng trắng), tối đa 50.
