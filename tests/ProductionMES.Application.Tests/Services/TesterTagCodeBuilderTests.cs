@@ -27,6 +27,15 @@ public class TesterTagCodeBuilderTests
     public void ToProductCode_BoDauGachNgang(string model, string expected)
         => Assert.Equal(expected, TesterTagCodeBuilder.ToProductCode(model));
 
+    // US-32 AC5: chữ Model trên tem = mã sản phẩm + Revision ghép LIỀN; tem cũ không có Revision -> như cũ.
+    [Theory]
+    [InlineData("DA96-01506C", "B", "DA9601506CB")]
+    [InlineData("DA96-01506C", " B ", "DA9601506CB")]
+    [InlineData("DA96-01506C", "R02", "DA9601506CR02")]
+    [InlineData("DA96-01506C", null, "DA9601506C")]
+    public void ToLabelModelText_GhepLienRevisionSauMaSanPham(string model, string? revision, string expected)
+        => Assert.Equal(expected, TesterTagCodeBuilder.ToLabelModelText(model, revision));
+
     // AC3: năm A=2015 (đếm liền đủ 26 chữ)..L=2026..O=2029; tháng 1-9, A-C; ngày 1-9, A..V.
     [Theory]
     [InlineData(2026, 3, 3, "L33")]

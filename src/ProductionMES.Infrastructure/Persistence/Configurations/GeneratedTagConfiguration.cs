@@ -15,6 +15,7 @@ public class GeneratedTagConfiguration : IEntityTypeConfiguration<GeneratedTag>
         builder.Property(t => t.TagCode).IsRequired().HasMaxLength(150);
         builder.Property(t => t.Lot).IsRequired().HasMaxLength(100);
         builder.Property(t => t.Model).IsRequired().HasMaxLength(200);
+        builder.Property(t => t.Revision).HasMaxLength(50);
         builder.Property(t => t.Status).IsRequired().HasConversion<string>().HasMaxLength(20);
         builder.Property(t => t.ManualPrintApprovedBy).HasMaxLength(100);
         builder.Property(t => t.TesterBootId).HasMaxLength(32);

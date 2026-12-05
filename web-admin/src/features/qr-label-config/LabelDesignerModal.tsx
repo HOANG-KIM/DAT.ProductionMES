@@ -247,7 +247,7 @@ export function LabelDesignerModal({ open, template, onClose }: Props) {
 
       <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
         X/Y tính từ góc trên-trái của tem khi nhìn đúng chiều (đã dán lên dây), là góc trên-trái hình chữ nhật bao phần tử sau khi xoay.
-        Model = Model của kế hoạch bỏ dấu "-"; QR = toàn bộ mã tem.
+        Model = Model của kế hoạch bỏ dấu "-" + Revision ghép liền (vd DA9601506C + B → DA9601506CB); QR = toàn bộ mã tem (không chứa Revision).
       </Typography.Paragraph>
 
       <Typography.Title level={5}>Xem trước (tỉ lệ thật, dữ liệu mẫu)</Typography.Title>

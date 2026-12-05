@@ -58,6 +58,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-29](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md) | In tem QR tại trạm thông điện sau khi thông điện OK | 🟡 Một phần | Code xong BE/Tester/WPF/web-admin, test pass; in lại cần Tổ trưởng mọi lần (06/11); chưa test máy in USB + máy thông điện thật | 2026-11-06 |
 | [US-30](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md) | Ghi nhớ takt time theo Model | 🟡 Một phần | Backend + Station.Wpf code xong, test Application pass; chưa chạy migration lên DB thật, chưa test tay UI WPF | 2026-11-05 |
 | [US-31](./backlog/US-31-thiet-ke-bo-cuc-tem-qr-thong-dien/README.md) | Thiết kế bố cục tem QR thông điện trong phần mềm + in trực tiếp | 🟡 Một phần | Code + build + test xong; in chọn khổ có sẵn trong driver (06/11); chưa in thử lại trên máy BIXOLON thật | 2026-11-06 |
+| [US-32](./backlog/US-32-revision-bat-buoc-hien-thi-andon-in-tem/README.md) | Revision bắt buộc, hiển thị Andon, in nối sau Model trên tem QR | 🟡 Một phần | Code BE/WPF/web-admin + test pass (522); chưa chạy migration DB thật, chưa test tay WPF/in thật | 2026-12-05 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
@@ -98,6 +99,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-14** — Kết nối COM, heartbeat & đồng bộ lại máy thông điện (🟡 Một phần) → [chi tiết](./backlog/US-14-ket-noi-phuc-hoi-com-arduino/README.md)
 - **US-29** — In tem QR tại trạm thông điện sau khi thông điện OK (🟡 Một phần) → [chi tiết](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md)
 - **US-31** — Thiết kế bố cục tem QR thông điện trong phần mềm + in trực tiếp (🟡 Một phần) → [chi tiết](./backlog/US-31-thiet-ke-bo-cuc-tem-qr-thong-dien/README.md)
+- **US-32** — Revision bắt buộc, hiển thị Andon, in nối sau Model trên tem QR (🟡 Một phần) → [chi tiết](./backlog/US-32-revision-bat-buoc-hien-thi-andon-in-tem/README.md)
 
 ## 3.5 Nhóm chức năng: Khôi phục trạng thái & chống mất dữ liệu
 
@@ -194,6 +196,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 32. US-29 (In tem QR tại trạm thông điện sau khi OK) — cần US-11/US-12/US-14 (state machine máy), US-05b (chọn kế hoạch để thêm chọn template), US-28 (cơ chế in Excel/LibreOffice + QRCoder)
 
 33. US-31 (Thiết kế bố cục tem QR thông điện + in trực tiếp) — cần US-29; bổ sung 05/11/2026 sau khi in thử tem SELIM
+34. US-32 (Revision bắt buộc, hiển thị Andon, in nối sau Model trên tem QR) — cần US-05/US-05b, US-29, US-31; bổ sung 05/12/2026, thay US-05 AC2
 
 *Lý do*: US-29 sửa trực tiếp state machine của US-12 và dùng lại cơ chế in tem đã có của đóng thùng (US-28), nên đặt sau cả 2 nhóm. US-30 nhỏ, không phụ thuộc gì ngoài US-05.
 

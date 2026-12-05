@@ -51,7 +51,7 @@ public class ProductionPlanStageServiceTests
         _sut = new ProductionPlanStageService(_unitOfWorkMock.Object, _lotServiceMock.Object);
 
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductionPlan { Id = 1, LineId = 1, PlannedQuantity = 1000 });
+            .ReturnsAsync(new ProductionPlan { Id = 1, LineId = 1, Lot = "LOT-A", Revision = "A", PlannedQuantity = 1000 });
 
         // Mặc định không có lượt scan OK nào — từng test override qua SetupOkScans khi cần kiểm tra RunCount/RemainingCount.
         SetupOkScans(new List<Scan>());
@@ -152,6 +152,23 @@ public class ProductionPlanStageServiceTests
         Assert.Equal(PlanStatus.Running, result.PlanStatus);
         Assert.Equal(PlanStatus.Running, item.PlanStatus);
         _repositoryMock.Verify(r => r.Update(item), Times.Once);
+    }
+
+    // US-32 AC3: kế hoạch cũ còn trống Revision -> chặn Áp dụng, giữ nguyên trạng thái.
+    [Fact]
+    public async Task ApplyAsync_KeHoachChuaCoRevision_NemBusinessRuleExceptionVaKhongChuyenRunning()
+    {
+        _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductionPlan { Id = 1, LineId = 1, Lot = "LOT-A", Revision = null, PlannedQuantity = 1000 });
+        SetupLineSequence(new List<LineStageSequence> { new() { Id = 1, LineId = 1, StageId = 10, SequenceNumber = 1 } });
+        var item = new ProductionPlanStage { Id = 1, ProductionPlanId = 1, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Paused };
+        SetupPlanStages(new List<ProductionPlanStage> { item });
+
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ApplyAsync(1, 10));
+
+        Assert.Contains("chưa có Revision", ex.Message);
+        Assert.Equal(PlanStatus.Paused, item.PlanStatus);
+        _repositoryMock.Verify(r => r.Update(It.IsAny<ProductionPlanStage>()), Times.Never);
     }
 
     // Công đoạn không thuộc trình tự đã cấu hình của Line -> từ chối, không tự tạo bản ghi vòng đời "ảo".

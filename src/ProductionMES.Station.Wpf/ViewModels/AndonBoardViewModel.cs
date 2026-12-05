@@ -188,6 +188,19 @@ public partial class AndonBoardViewModel : ObservableObject
     [ObservableProperty]
     private string model = string.Empty;
 
+    /// <summary>
+    /// US-32 AC4: phần REV hiển thị chung dòng MODEL (vd <c>/ REV: B</c>). Kế hoạch cũ chưa nhập Revision -> hiện
+    /// "/ REV: chưa nhập" để Tổ trưởng biết phải bổ sung (kế hoạch đó bị chặn cấp tem / Áp dụng lại).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RevisionLabel))]
+    [NotifyPropertyChangedFor(nameof(IsRevisionMissing))]
+    private string revision = string.Empty;
+
+    public string RevisionLabel => string.IsNullOrWhiteSpace(Revision) ? "/ REV: chưa nhập" : $"/ REV: {Revision}";
+
+    public bool IsRevisionMissing => string.IsNullOrWhiteSpace(Revision);
+
     /// <summary>Lot sản xuất — rỗng khi <see cref="HasActivePlan"/> = false.</summary>
     [ObservableProperty]
     private string lot = string.Empty;
@@ -817,6 +830,7 @@ public partial class AndonBoardViewModel : ObservableObject
     {
         HasActivePlan = board.HasActivePlan;
         Model = board.Model;
+        Revision = board.Revision;
         Lot = board.Lot;
         PlannedQuantity = board.PlannedQuantity;
         LotTotalQuantity = board.LotTotalQuantity;

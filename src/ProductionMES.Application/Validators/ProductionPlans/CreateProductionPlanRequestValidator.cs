@@ -22,8 +22,10 @@ public class CreateProductionPlanRequestValidator : AbstractValidator<CreateProd
             .NotEmpty().WithMessage("Lot không được để trống.")
             .MaximumLength(100).WithMessage("Lot tối đa 100 ký tự.");
 
-        // AC2: Revision có thể để trống, không NotEmpty — chỉ giới hạn độ dài khi có nhập.
+        // US-32 AC1 (05/12/2026): Revision BẮT BUỘC (thay US-05 AC2 cũ "có thể để trống") — in nối sau Model trên
+        // tem QR thông điện và hiển thị trên Andon.
         RuleFor(x => x.Revision)
+            .Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Revision không được để trống.")
             .MaximumLength(50).WithMessage("Revision tối đa 50 ký tự.");
 
         RuleFor(x => x.PlannedQuantity)

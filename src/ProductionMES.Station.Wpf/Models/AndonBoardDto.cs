@@ -20,6 +20,9 @@ public class AndonBoardDto
     /// <summary>Model sản phẩm — rỗng khi <see cref="HasActivePlan"/> = false.</summary>
     public string Model { get; set; } = string.Empty;
 
+    /// <summary>US-32 AC4: Revision của kế hoạch — rỗng khi chưa có kế hoạch hoặc kế hoạch cũ chưa nhập.</summary>
+    public string Revision { get; set; } = string.Empty;
+
     /// <summary>Lot sản xuất — rỗng khi <see cref="HasActivePlan"/> = false.</summary>
     public string Lot { get; set; } = string.Empty;
 

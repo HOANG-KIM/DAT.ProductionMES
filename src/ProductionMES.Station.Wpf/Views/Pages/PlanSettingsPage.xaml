@@ -108,7 +108,7 @@
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <TextBlock Text="Revision (không bắt buộc)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
+                <TextBlock Text="Revision (bắt buộc — in nối sau Model trên tem)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
                 <TextBox Text="{Binding Revision, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10"/>
 
                 <TextBlock Text="Số lượng kế hoạch" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>

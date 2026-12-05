@@ -53,6 +53,13 @@ public static class TesterTagCodeBuilder
     /// <summary>AC2: Mã sản phẩm = Model bỏ dấu <c>-</c> và khoảng trắng đầu/cuối. Vd <c>DA96-01506C</c> -> <c>DA9601506C</c>.</summary>
     public static string ToProductCode(string model) => model.Trim().Replace("-", string.Empty, StringComparison.Ordinal);
 
+    /// <summary>
+    /// US-32 AC5: chữ Model in trên tem = mã sản phẩm + Revision ghép LIỀN, không dấu phân cách. Vd <c>DA96-01506C</c> + <c>B</c>
+    /// -> <c>DA9601506CB</c>. Revision trống (tem cấp trước US-32) -> chỉ mã sản phẩm như cũ. CHỈ dùng cho chữ in trên tem —
+    /// nội dung QR (<see cref="Build"/>) KHÔNG chứa Revision.
+    /// </summary>
+    public static string ToLabelModelText(string model, string? revision) => ToProductCode(model) + (revision?.Trim() ?? string.Empty);
+
     /// <summary>AC4: tối thiểu 4 chữ số (<c>0001</c>); vượt 9999 in đúng số thật (<c>10000</c>).</summary>
     public static string FormatSequence(int sequenceNumber) => sequenceNumber.ToString("D4", CultureInfo.InvariantCulture);
 

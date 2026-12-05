@@ -27,7 +27,7 @@ public class TesterLabelServiceTests
     private readonly List<TesterEventLog> _events = new();
     private readonly List<int> _sequencesIssuedFor = new();
     private readonly WorkStation _station = new() { Id = 7, Name = "SELIM1-TEST", LineId = 1, StageId = 10, UseArduino = true, TesterEnabled = true };
-    private readonly ProductionPlan _plan = new() { Id = 3, LineId = 1, Model = "DA96-01506C", Lot = "LOT-A", TaktTimeSeconds = 38 };
+    private readonly ProductionPlan _plan = new() { Id = 3, LineId = 1, Model = "DA96-01506C", Lot = "LOT-A", Revision = "B", TaktTimeSeconds = 38 };
     private readonly ProductionPlanStage _planStage = new() { Id = 1, ProductionPlanId = 3, LineId = 1, StageId = 10, PlanStatus = PlanStatus.Running, TesterLabelTemplateId = 5 };
     private int _nextSequence = 131;
     private int _nextTagId = 1;
@@ -148,6 +148,33 @@ public class TesterLabelServiceTests
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.IssueAsync(7, Request()));
 
         Assert.Contains("Chưa cấu hình Mã Line / Số hiệu thiết bị cho trạm SELIM1-TEST", ex.Message);
+        _sequenceMock.Verify(s => s.NextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // US-32 AC5/AC6: tem lưu snapshot Revision của kế hoạch; mã QR KHÔNG chứa Revision (giữ nguyên như trước).
+    [Fact]
+    public async Task IssueAsync_KeHoachCoRevision_LuuSnapshotRevisionVaQrKhongDoi()
+    {
+        var dto = await _sut.IssueAsync(7, Request());
+
+        var tag = Assert.Single(_tags);
+        Assert.Equal("B", tag.Revision);
+        Assert.Equal("LQDA9601506CSK86L330131QRINLPF113001/20260303013345/20260303013423/A165-00001-00005-00001/0000000000/", dto.TagCode);
+        Assert.Equal("DA9601506CB", TesterTagCodeBuilder.ToLabelModelText(tag.Model, tag.Revision));
+    }
+
+    // US-32 AC3: kế hoạch cũ còn trống Revision -> không cấp tem, không bỏ số.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public async Task IssueAsync_KeHoachChuaCoRevision_NemBusinessRuleExceptionVaKhongCapSo(string? revision)
+    {
+        _plan.Revision = revision;
+
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.IssueAsync(7, Request()));
+
+        Assert.Contains("chưa có Revision", ex.Message);
+        Assert.Empty(_tags);
         _sequenceMock.Verify(s => s.NextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

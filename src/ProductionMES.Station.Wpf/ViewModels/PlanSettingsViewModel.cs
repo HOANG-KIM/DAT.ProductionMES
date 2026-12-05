@@ -453,6 +453,13 @@ public partial class PlanSettingsViewModel : ObservableObject
             return;
         }
 
+        // US-32 AC1: Revision bắt buộc — chặn sớm phía client, server vẫn validate lại.
+        if (string.IsNullOrWhiteSpace(Revision))
+        {
+            StatusMessage = "Vui lòng nhập Revision (bắt buộc).";
+            return;
+        }
+
         // US-05 AC7 (=US-21a AC1): chặn sớm phía client khi Lot HOÀN TOÀN MỚI (IsLotNew — cập nhật qua
         // LoadLotInfoAsync, LostFocus ô Lot) mà chưa nhập "Tổng số lượng Lot" — tránh gọi API rồi hiện nhầm popup
         // "Xác nhận lưu thay đổi?" (dành cho AC8 soft-confirm, KHÔNG áp dụng cho rule bắt buộc này — AC7 không có
@@ -510,7 +517,7 @@ public partial class PlanSettingsViewModel : ObservableObject
             Customer = Customer,
             Model = Model,
             Lot = Lot,
-            Revision = string.IsNullOrWhiteSpace(Revision) ? null : Revision,
+            Revision = Revision.Trim(),
             PlannedQuantity = PlannedQuantity,
             TaktTimeSeconds = taktTimeSecondsValue,
             StartTime = startTimeValue,
@@ -548,7 +555,7 @@ public partial class PlanSettingsViewModel : ObservableObject
             Customer = Customer,
             Model = Model,
             Lot = Lot,
-            Revision = string.IsNullOrWhiteSpace(Revision) ? null : Revision,
+            Revision = Revision.Trim(),
             PlannedQuantity = PlannedQuantity,
             TaktTimeSeconds = taktTimeSecondsValue,
             StartTime = startTimeValue,

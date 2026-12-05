@@ -19,6 +19,13 @@ public class GeneratedTag
     /// <summary>Model nguyên văn của kế hoạch tại thời điểm cấp (mã sản phẩm trong QR là bản bỏ dấu <c>-</c>).</summary>
     public string Model { get; set; } = string.Empty;
 
+    /// <summary>
+    /// US-32 AC5/AC6: Revision của kế hoạch tại thời điểm cấp (snapshot) — in nối liền sau mã sản phẩm ở chữ Model trên
+    /// tem; in lại dùng đúng giá trị này để tem in lại giống hệt tem gốc. KHÔNG nằm trong <see cref="TagCode"/> (QR).
+    /// null với tem cấp trước US-32.
+    /// </summary>
+    public string? Revision { get; set; }
+
     public int SequenceNumber { get; set; }
 
     public int ProductionPlanId { get; set; }

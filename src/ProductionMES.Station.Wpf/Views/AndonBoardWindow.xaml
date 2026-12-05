@@ -239,8 +239,23 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="MODEL:" FontSize="22" FontWeight="Bold" Foreground="#FFAB1F" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding Model}" FontSize="50" FontWeight="Bold" Foreground="White"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <!-- US-32 AC4: Revision chung dòng MODEL ("<Model>  / REV: B"); kế hoạch cũ chưa nhập -> "/ REV: chưa nhập" màu đỏ. -->
+                <TextBlock Grid.Column="1" FontSize="50" FontWeight="Bold" Foreground="White"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding Model, Mode=OneWay}"/>
+                    <Run Text="{Binding RevisionLabel, Mode=OneWay}" FontSize="36">
+                        <Run.Style>
+                            <Style TargetType="Run">
+                                <Setter Property="Foreground" Value="#FFAB1F"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRevisionMissing}" Value="True">
+                                        <Setter Property="Foreground" Value="#FF5252"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Run.Style>
+                    </Run>
+                </TextBlock>
             </Grid>
 
             <!--

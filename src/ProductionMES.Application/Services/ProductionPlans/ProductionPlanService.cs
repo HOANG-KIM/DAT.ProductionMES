@@ -48,7 +48,7 @@ public class ProductionPlanService : IProductionPlanService
             Customer = request.Customer,
             Model = request.Model,
             Lot = request.Lot,
-            Revision = request.Revision,
+            Revision = request.Revision?.Trim(),
             PlannedQuantity = request.PlannedQuantity,
             TaktTimeSeconds = request.TaktTimeSeconds,
             StartTime = request.StartTime,
@@ -95,11 +95,16 @@ public class ProductionPlanService : IProductionPlanService
         // — khác hẳn cơ chế Confirm=true ở trên (Quantity/TaktTime), rule này KHÔNG có đường Confirm để bỏ qua,
         // không lọc theo PlanStatus/Result, vì lịch sử scan cũ đã gắn snapshot (US-10) với đúng giá trị hiện tại,
         // sửa sẽ làm traceability sai lệch giữa "kế hoạch hiện tại" và "kế hoạch tại thời điểm đã scan".
+        // US-32 AC3 (05/12/2026): ngoại lệ DUY NHẤT — kế hoạch cũ (tạo trước khi Revision bắt buộc) còn trống
+        // Revision thì được BỔ SUNG dù đã có scan (scan cũ giữ snapshot Revision trống như lúc scan), nếu không kế
+        // hoạch đó không thể chạy tiếp. Đã có Revision rồi thì vẫn khóa tuyệt đối như cũ.
+        var requestRevision = request.Revision?.Trim();
+        var revisionFilledIn = string.IsNullOrWhiteSpace(productionPlan.Revision) && !string.IsNullOrWhiteSpace(requestRevision);
         var identityFieldsChanged =
             request.Customer != productionPlan.Customer ||
             request.Model != productionPlan.Model ||
             request.Lot != productionPlan.Lot ||
-            request.Revision != productionPlan.Revision;
+            (requestRevision != productionPlan.Revision && !revisionFilledIn);
 
         if (identityFieldsChanged)
         {
@@ -122,7 +127,7 @@ public class ProductionPlanService : IProductionPlanService
         productionPlan.Customer = request.Customer;
         productionPlan.Model = request.Model;
         productionPlan.Lot = request.Lot;
-        productionPlan.Revision = request.Revision;
+        productionPlan.Revision = requestRevision;
         productionPlan.PlannedQuantity = request.PlannedQuantity;
         productionPlan.TaktTimeSeconds = request.TaktTimeSeconds;
         productionPlan.StartTime = request.StartTime;

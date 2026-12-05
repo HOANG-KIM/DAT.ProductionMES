@@ -102,7 +102,7 @@ Một server trung tâm (Web API + MySQL) phục vụ toàn bộ nhà máy, gồ
 ### 3.2 Nhóm chức năng: Kế hoạch sản xuất
 
 **FR-05 — Tạo/cập nhật kế hoạch sản xuất**
-- Nhập: Line áp dụng, Khách hàng, Model (thay thế cặp `ProductCode`/`ProductName` cũ — gộp thành 1 cột duy nhất), Lot, Revision (có thể để trống), số lượng kế hoạch (theo Lot), takt time (giây/sản phẩm), thời gian bắt đầu (ngày + giờ), tên nhân viên vận hành tại trạm/công đoạn phụ trách lô này (có thể nhiều người — không phải người đăng nhập thao tác màn hình cấu hình, vốn đã có audit riêng theo tài khoản).
+- Nhập: Line áp dụng, Khách hàng, Model (thay thế cặp `ProductCode`/`ProductName` cũ — gộp thành 1 cột duy nhất), Lot, Revision (**bắt buộc** từ 05/12/2026 — FR-32; trước đó có thể để trống), số lượng kế hoạch (theo Lot), takt time (giây/sản phẩm), thời gian bắt đầu (ngày + giờ), tên nhân viên vận hành tại trạm/công đoạn phụ trách lô này (có thể nhiều người — không phải người đăng nhập thao tác màn hình cấu hình, vốn đã có audit riêng theo tài khoản).
 - Khi nhập takt time, hệ thống hiển thị ngay sản lượng chuẩn/giờ tính theo FR-06 để người dùng phát hiện sớm lỗi nhập liệu trước khi lưu.
 - **Đơn vị lưu trữ/tính toán khác đơn vị nhập liệu/hiển thị trên UI** (chốt 17/08/2026): `TaktTimeSeconds` và `StartTime` (DateTime đầy đủ ngày+giờ) là đơn vị **lưu trữ và tính toán** ở backend, không phải format bắt buộc trên UI. Trên `Station.Wpf`: Takt time **nhập/hiển thị dạng phút:giây** (`m:ss`, vd "1:30" = 90 giây), hệ thống tự quy đổi sang giây khi gửi API/tính FR-06; Thời gian bắt đầu **nhập/hiển thị đủ Ngày + Giờ:Phút** (24h, `HH:mm`), không chỉ chọn Ngày. Xem chi tiết AC1d/AC1e ở US-05.
 - Một cặp **(Line, Công đoạn)** trong một thời điểm chỉ có tối đa 1 kế hoạch ở trạng thái `Running` (xem FR-05a) — tránh nhầm lẫn khi tính sản lượng. **Không** ràng buộc theo cả Line: các công đoạn khác nhau của cùng 1 Line được phép chạy các kế hoạch khác nhau cùng lúc, vì thực tế dây chuyền luôn có WIP (bán thành phẩm tồn) giữa các công đoạn khiến công đoạn sau "đi trễ hơn" công đoạn trước.
@@ -217,6 +217,12 @@ Khi trạm có máy (`UseArduino = true`) và công tắc "Đang sử dụng má
 - **QR tem thông điện** (cả 2 loại): chế độ chữ-số, mức sửa lỗi L; Excel không vẽ viền trắng trong ảnh; `Thiết kế` vẽ mỗi ô = số nguyên chấm in, viền trắng ≥ 2 ô. Tem đóng thùng (FR-28/US-28) không đổi.
 - **Chỉnh lệch theo trạm**: Lệch X/Y (mm) + Xoay cả tem 180°, Tổ trưởng chỉnh tại Station.Wpf (permission `TesterLabel.Calibrate`), lưu trên server theo trạm, có log; nút **In thử** in dữ liệu mẫu, không cấp số, không sinh bản ghi tem.
 - Chi tiết AC: `Documents/backlog/US-31-thiet-ke-bo-cuc-tem-qr-thong-dien/README.md`.
+
+**FR-32 — Revision bắt buộc, hiển thị trên Andon, in nối sau Model trên tem thông điện** *(bổ sung 05/12/2026)*
+- Revision của kế hoạch (FR-05) **bắt buộc** khi tạo/sửa kế hoạch. Kế hoạch cũ đang trống Revision bị **chặn Áp dụng** (FR-05a/US-05b) và **chặn cấp tem thông điện** (FR-29) cho tới khi Tổ trưởng bổ sung; riêng việc bổ sung Revision cho kế hoạch đang trống được phép dù đã có scan (ngoại lệ duy nhất của quy tắc 14, scan cũ giữ snapshot trống).
+- Andon hiển thị Revision **chung dòng MODEL** (`<Model> / REV: <Revision>`).
+- Chữ Model trên tem thông điện (template Excel `{{Model}}` và `Thiết kế`) = mã sản phẩm (Model bỏ `-`) + Revision **ghép liền**, vd `DA9601506C` + `B` → `DA9601506CB`. **Nội dung QR (`TagCode`) không đổi, không chứa Revision.** Revision lưu snapshot cùng tem lúc cấp; In lại dùng đúng giá trị đó. In thử dùng Revision mẫu.
+- Chi tiết AC: `Documents/backlog/US-32-revision-bat-buoc-hien-thi-andon-in-tem/README.md`.
 
 ### 3.5 Nhóm chức năng: Khôi phục trạng thái & chống mất dữ liệu khi tắt/mở lại
 
@@ -446,6 +452,7 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 21. Lượt scan bị **hệ thống tự động từ chối** (FR-27, bổ sung 25/08/2026) chỉ được lưu lịch sử khi Tổ trưởng/Admin/Manager đăng nhập xác nhận "Lưu" — bấm "Thoát"/Esc thì không lưu bất kỳ bản ghi nào, kể cả audit; áp dụng đồng nhất cho MỌI loại lỗi tự động (trùng tem, chưa qua công đoạn trước, đang khóa rework, kể cả tại công đoạn "Đóng thùng" — **thay thế hẳn** cơ chế audit riêng cũ của quy tắc 16), không phân biệt theo từng loại. Không áp dụng cho lượt Scan NG chủ động (US-18) — quy tắc 9 giữ nguyên.
 22. Tại trạm **Thông điện** (công đoạn đầu tiên, FR-29, bổ sung 05/11/2026): tem QR do hệ thống **sinh và in** sau khi máy báo OK; chỉ lưu `Scan` OK khi mã quét **trùng mã vừa in**. Số thứ tự tem theo **Lot trên toàn hệ thống**, chỉ đếm OK, **không bỏ số** — tem đã in mà chưa quét được giữ "chờ dán" và dùng lại cho dây OK kế tiếp; chỉ khi Tổ trưởng Hủy tem (để đổi kế hoạch) số đó mới bị bỏ trống. In lại luôn cùng mã. In tay ở Bypass cần Tổ trưởng duyệt từng tem và được lưu cờ In tay.
 23. Bố cục tem thông điện (FR-31, bổ sung 05/11/2026) và lệch in theo trạm **chỉ ảnh hưởng hình thức bản in** — đổi bố cục/lệch không bao giờ đổi `TagCode`, số thứ tự, bản ghi tem hay `Scan` đã có; In lại dùng bố cục hiện tại nhưng luôn cùng mã. "In thử" không cấp số, không sinh bản ghi tem.
+24. Revision của kế hoạch là **bắt buộc** (FR-32, chốt 05/12/2026). Revision chỉ ảnh hưởng **chữ Model in trên tem** (ghép liền sau mã sản phẩm) và hiển thị Andon — **không bao giờ** đưa vào `TagCode`/QR. Tem in lại giữ Revision lúc cấp. Kế hoạch cũ trống Revision phải bổ sung trước khi Áp dụng/cấp tem; đây là trường hợp duy nhất được sửa Revision sau khi kế hoạch đã có scan.
 
 **Bổ sung 19/08/2026**: `Scan` snapshot thêm `OperatorNames` (Tên nhân viên vận hành, free-text — xem mục 8.1 "Trường Tên nhân viên") theo đúng cơ chế snapshot trên, nhưng field này **KHÔNG** thuộc nhóm bị khóa tuyệt đối — Tổ trưởng vẫn sửa `OperatorNames` của kế hoạch tự do bất kỳ lúc nào (không phải dữ liệu định danh lô hàng như Customer/Model/Lot/Revision), giống cách Số lượng/Takt time được sửa: việc sửa sau này không ảnh hưởng snapshot đã lưu ở các lượt scan trước đó.
 
@@ -509,6 +516,9 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 | AC-46 | Tem thông điện in ra (template Excel hoặc Thiết kế) | QR mã hóa chế độ chữ-số, ECC L; quét được bằng máy quét trạm; tem đóng thùng không đổi cách sinh QR (FR-31) |
 | AC-47 | Tổ trưởng/Admin sửa vị trí thông số của template `Thiết kế` đang được dùng | Hiện xác nhận số trạm đang dùng; lưu lịch sử trước/sau; lần in kế tiếp theo bố cục mới; tem/`Scan` đã có không đổi (FR-31, quy tắc 23) |
 | AC-48 | Tổ trưởng chỉnh Lệch X/Y hoặc Xoay 180° tại 1 trạm rồi bấm In thử | Chỉ trạm đó bị ảnh hưởng, có log; In thử ra tem dữ liệu mẫu, không cấp số, không sinh bản ghi tem; bị chặn khi trạm đang giữ kết quả OK/chờ quét (FR-31) |
+| AC-49 | Tổ trưởng tạo/sửa kế hoạch để trống Revision | Không cho lưu, báo Revision bắt buộc (FR-32) |
+| AC-50 | Kế hoạch cũ trống Revision: Tổ trưởng Áp dụng / máy thông điện báo OK | Bị chặn, báo bổ sung Revision; không cấp tem, không bỏ số. Bổ sung Revision được dù đã có scan (FR-32, quy tắc 24) |
+| AC-51 | Kế hoạch Model `DA96-01506C`, Revision `B` đang chạy tại trạm Thông điện, in tem / In lại / In thử | Andon hiện `DA96-01506C / REV: B`; chữ Model trên tem `DA9601506CB`; QR giữ nguyên như trước, không chứa Revision; In lại dùng Revision lúc cấp tem (FR-32) |
 
 ---
 

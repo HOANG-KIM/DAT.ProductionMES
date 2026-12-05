@@ -2,7 +2,8 @@ import qrcode from 'qrcode-generator';
 import type { SaveDesignedTesterLabelTemplateRequest, TesterLabelElement, TesterLabelElementKind } from '../../types/qrLabelConfig';
 
 /** Dữ liệu mẫu xem trước — khớp `TesterLabelSamples` (backend, US-31 AC2). */
-export const SAMPLE_MODEL = 'DA9601506C';
+/** US-32: chữ Model mẫu = Model + Revision mẫu ghép liền (khớp `TesterLabelSamples.ModelText`, vd DA9601506C + B). */
+export const SAMPLE_MODEL = 'DA9601506CB';
 export const SAMPLE_QR = 'LQDA9601506CSK86L330131QRINLPF113001/20260303013345/20260303013423/A165-00001-00005-00001/0000000000/';
 
 /** Độ phân giải máy in dùng để mô phỏng cỡ ô QR (BIXOLON SLP-TX403 = 300 dpi). */

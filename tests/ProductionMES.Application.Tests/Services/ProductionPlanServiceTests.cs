@@ -112,16 +112,16 @@ public class ProductionPlanServiceTests
         _productionPlanRepositoryMock.Verify(r => r.AddAsync(It.IsAny<ProductionPlan>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    // AC2 — Revision để trống vẫn cho lưu bình thường.
+    // US-32 AC1 (thay US-05 AC2 cũ): Revision bắt buộc ở validator — service lưu bản đã Trim.
     [Fact]
-    public async Task CreateAsync_RevisionDeTrong_VanTaoThanhCong()
+    public async Task CreateAsync_RevisionCoKhoangTrang_LuuBanDaTrim()
     {
         var request = BuildValidCreateRequest();
-        request.Revision = null;
+        request.Revision = " B ";
 
         var result = await _sut.CreateAsync(request, updatedByUserName: null);
 
-        Assert.Null(result.Revision);
+        Assert.Equal("B", result.Revision);
     }
 
     [Fact]
@@ -288,6 +288,52 @@ public class ProductionPlanServiceTests
 
         await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.UpdateAsync(1, request, updatedByUserName: null));
         _productionPlanRepositoryMock.Verify(r => r.Update(It.IsAny<ProductionPlan>()), Times.Never);
+    }
+
+    // US-32 AC3 — kế hoạch cũ trống Revision, đã có Scan -> được BỔ SUNG Revision (ngoại lệ duy nhất của AC6).
+    [Fact]
+    public async Task UpdateAsync_BoSungRevisionKeHoachCuDaCoScan_CapNhatThanhCong()
+    {
+        var existing = new ProductionPlan
+        {
+            Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L", Revision = null,
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+        _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+        SetupExistingScans(new List<Scan> { new() { Id = 1, ProductionPlanId = 1, TagCode = "T1", Result = ScanResult.Ok } });
+
+        var request = new UpdateProductionPlanRequest
+        {
+            Customer = "A", Model = "M", Lot = "L", Revision = "B",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+
+        var result = await _sut.UpdateAsync(1, request, updatedByUserName: null);
+
+        Assert.Equal("B", result.Revision);
+        Assert.Equal("B", existing.Revision);
+    }
+
+    // US-32 AC3 (mặt trái) — đã có Revision + đã có Scan -> đổi Revision vẫn bị khóa như AC6.
+    [Fact]
+    public async Task UpdateAsync_DoiRevisionKeHoachDaCoScan_NemBusinessRuleException()
+    {
+        var existing = new ProductionPlan
+        {
+            Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L", Revision = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+        _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+        SetupExistingScans(new List<Scan> { new() { Id = 1, ProductionPlanId = 1, TagCode = "T1", Result = ScanResult.Ok } });
+
+        var request = new UpdateProductionPlanRequest
+        {
+            Customer = "A", Model = "M", Lot = "L", Revision = "B", Confirm = true,
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.UpdateAsync(1, request, updatedByUserName: null));
+        Assert.Equal("A", existing.Revision);
     }
 
     // AC6 (mặt trái) — Sửa Model của kế hoạch CHƯA có bản ghi Scan nào -> thành công bình thường.

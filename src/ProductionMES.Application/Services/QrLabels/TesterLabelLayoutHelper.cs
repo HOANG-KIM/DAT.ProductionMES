@@ -11,6 +11,12 @@ public static class TesterLabelSamples
 {
     public const string Model = "DA9601506C";
 
+    /// <summary>US-32 AC7: Revision mẫu cho "In thử" — chữ Model in thử = <see cref="Model"/> + Revision ghép liền.</summary>
+    public const string Revision = "B";
+
+    /// <summary>Chữ Model in trên tem thử (Model + Revision ghép liền, cùng quy tắc tem thật). QR mẫu KHÔNG đổi.</summary>
+    public const string ModelText = Model + Revision;
+
     public const string QrCode = "LQDA9601506CSK86L330131QRINLPF113001/20260303013345/20260303013423/A165-00001-00005-00001/0000000000/";
 }
 

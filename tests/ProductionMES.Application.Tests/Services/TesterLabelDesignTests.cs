@@ -307,7 +307,7 @@ public class TesterLabelDesignTests
 
         Assert.Equal(TesterLabelTemplateType.Designed, spec.TemplateType);
         Assert.True(spec.IsTest);
-        Assert.Equal(TesterLabelSamples.Model, spec.ModelText);
+        Assert.Equal("DA9601506CB", spec.ModelText); // US-32 AC7: Model mẫu + Revision mẫu ghép liền
         Assert.Equal(TesterLabelSamples.QrCode, spec.TagCode);
         Assert.Equal(0.5m, spec.OffsetXMm);
         Assert.True(spec.Rotate180);

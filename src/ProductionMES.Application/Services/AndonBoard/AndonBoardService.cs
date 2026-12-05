@@ -113,6 +113,7 @@ public class AndonBoardService : IAndonBoardService
             HasActivePlan = true,
             ProductionPlanId = productionPlan.Id,
             Model = productionPlan.Model,
+            Revision = productionPlan.Revision ?? string.Empty,
             Lot = productionPlan.Lot,
             PlannedQuantity = productionPlan.PlannedQuantity,
             LotTotalQuantity = lotTotalQuantity,

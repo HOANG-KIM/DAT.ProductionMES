@@ -101,6 +101,10 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                     b.Property<int>("ProductionPlanId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Revision")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
                     b.Property<int>("SequenceNumber")
                         .HasColumnType("int");
 

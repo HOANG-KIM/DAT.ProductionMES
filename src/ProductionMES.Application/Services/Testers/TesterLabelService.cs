@@ -223,7 +223,7 @@ public class TesterLabelService : ITesterLabelService
 
         var content = _labelGenerator.GenerateFromTokens(
             buffer.ToArray(),
-            new[] { ("{{Model}}", TesterTagCodeBuilder.ToProductCode(tag.Model)) },
+            new[] { ("{{Model}}", TesterTagCodeBuilder.ToLabelModelText(tag.Model, tag.Revision)) },
             tag.TagCode,
             QrImageOptions.Tester);
         return (content, $"tem-thong-dien-{tag.Id}.xlsx");
@@ -234,7 +234,7 @@ public class TesterLabelService : ITesterLabelService
         var tag = await GetOwnTagAsync(workStationId, labelId, cancellationToken);
         var template = await _unitOfWork.Repository<TesterLabelTemplate>().GetByIdAsync(tag.TemplateId, cancellationToken)
             ?? throw new BusinessRuleException("Template tem đã chọn không còn tồn tại — vào cấu hình tem QR để kiểm tra.");
-        return await BuildPrintSpecAsync(workStationId, template, TesterTagCodeBuilder.ToProductCode(tag.Model), tag.TagCode, isTest: false, cancellationToken);
+        return await BuildPrintSpecAsync(workStationId, template, TesterTagCodeBuilder.ToLabelModelText(tag.Model, tag.Revision), tag.TagCode, isTest: false, cancellationToken);
     }
 
     public async Task<TesterLabelPrintSpecDto> GetTestPrintSpecAsync(int workStationId, CancellationToken cancellationToken = default)
@@ -255,7 +255,7 @@ public class TesterLabelService : ITesterLabelService
             throw new BusinessRuleException("In thử chỉ dùng cho template loại Thiết kế (template Excel in bằng file .xlsx).");
         }
 
-        return await BuildPrintSpecAsync(workStationId, template, TesterLabelSamples.Model, TesterLabelSamples.QrCode, isTest: true, cancellationToken);
+        return await BuildPrintSpecAsync(workStationId, template, TesterLabelSamples.ModelText, TesterLabelSamples.QrCode, isTest: true, cancellationToken);
     }
 
     private async Task<TesterLabelPrintSpecDto> BuildPrintSpecAsync(
@@ -319,6 +319,14 @@ public class TesterLabelService : ITesterLabelService
         var plan = await _unitOfWork.Repository<ProductionPlan>().GetByIdAsync(planStage.ProductionPlanId, cancellationToken)
             ?? throw new EntityNotFoundException($"Không tìm thấy kế hoạch sản xuất với Id = {planStage.ProductionPlanId}.");
 
+        // US-32 AC3: kế hoạch cũ (đã Running từ trước khi Revision bắt buộc) còn trống Revision -> không cấp tem mới
+        // (chữ Model trên tem cần Revision), Tổ trưởng phải bổ sung Revision trước.
+        if (string.IsNullOrWhiteSpace(plan.Revision))
+        {
+            throw new BusinessRuleException(
+                $"Kế hoạch Lot {plan.Lot} chưa có Revision — Tổ trưởng vào Cài đặt kế hoạch bổ sung Revision trước khi in tem.");
+        }
+
         // AC9: bắt buộc đã chọn template khi áp dụng kế hoạch.
         if (planStage.TesterLabelTemplateId is not { } templateId)
         {
@@ -353,6 +361,7 @@ public class TesterLabelService : ITesterLabelService
                 TagCode = tagCode,
                 Lot = context.Plan.Lot,
                 Model = context.Plan.Model,
+                Revision = context.Plan.Revision?.Trim(),
                 SequenceNumber = sequenceNumber,
                 ProductionPlanId = context.Plan.Id,
                 LineId = station.LineId,

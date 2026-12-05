@@ -75,6 +75,13 @@ public class ProductionPlanStageService : IProductionPlanStageService
                 $"Kế hoạch tại công đoạn này đã kết thúc vòng đời ({item.PlanStatus}) — không thể Áp dụng lại.");
         }
 
+        // US-32 AC3: kế hoạch cũ còn trống Revision phải bổ sung trước khi chạy (tiếp) — áp dụng cả khi đã Running.
+        if (string.IsNullOrWhiteSpace(productionPlan.Revision))
+        {
+            throw new BusinessRuleException(
+                $"Kế hoạch Lot {productionPlan.Lot} chưa có Revision — vào Cài đặt kế hoạch bổ sung Revision trước khi Áp dụng.");
+        }
+
         // US-29 AC9/AC16: công đoạn có trạm thông điện -> bắt buộc chọn template tem QR; còn tem chờ dán của kế
         // hoạch khác thì chặn đổi sang kế hoạch này.
         var templateChanged = await ApplyTesterLabelRulesAsync(productionPlan, stageId, item, testerLabelTemplateId, cancellationToken);
