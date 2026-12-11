@@ -77,7 +77,7 @@ Quyết định đã chốt (11/12/2026):
 
 ## Lịch sử triển khai
 
-#### 2026-12-11 (dev, trạm Thông điện Lần 2 — commit `US33HASH` trên nhánh `feature/thong-dien-2-lan-log`)
+#### 2026-12-11 (dev, trạm Thông điện Lần 2 — commit `5b68f56` trên nhánh `feature/thong-dien-2-lan-log`)
 - **Domain:** enum `TesterRound` (First = 1, Second = 2); `WorkStation.TesterRound` (mặc định Lần 1 cho trạm hiện có).
 - **Application:** `Create/UpdateWorkStationRequest` + `WorkStationDto` + `TesterStationStateDto` thêm `TesterRound` (trạm không có máy luôn Lần 1; validator `IsInEnum`); `TesterLogSupport` ghi `TestRound` theo trạm (hoàn thiện cột `TestRound` của US-34); `ProductionPlanStageService.ApplyAsync` chỉ yêu cầu template tem/chặn tem chờ dán với trạm Lần 1; `TesterLabelService` từ chối trạm Lần 2 (không cấp/in tem); `ScanService`: quét bị từ chối vì chưa qua công đoạn liền trước do trạm thông điện phục vụ -> "CHƯA THÔNG ĐIỆN LẦN n" (n = lần của trạm đó, công đoạn thường giữ câu cũ), không xác nhận tem in ở trạm Lần 2.
 - **Infrastructure:** cột `WorkStation.TesterRound int NOT NULL DEFAULT 1`, migration `AddWorkStationTesterRound` (chưa chạy DB thật).
