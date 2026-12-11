@@ -448,11 +448,11 @@ public class TesterLogExportService : ITesterLogExportService
         Section("Column descriptions - sheet \"Test Log\"", new[] { "Column", "Description" }, new (string, string)[]
         {
             ("Label (QR)", "QR label code of the wire harness. Empty for an NG result that has no label (see Note)."),
-            ("Start", "Time the tester started measuring. If the tester did not report it, it is End minus the takt time of the production plan."),
+            ("Start", "Time the tester started measuring."),
             ("End", "Time the tester finished measuring and reported the result."),
-            ("Station", "Work station (tester) that performed the test."),
+            ("Station", "Work station that performed the test."),
             ("Test Round", "1st = first circuit test (before the QR label is printed). 2nd = re-inspection circuit test of labelled harnesses."),
-            ("Operator", "Operator name(s) assigned to the production plan when the test was recorded (Vietnamese diacritics removed)."),
+            ("Operator", "Operator name(s) assigned to the production plan when the test was recorded."),
             ("Model", "Product model of the production plan."),
             ("Lot", "Production lot of the production plan."),
             ("Rev", "Revision of the model."),
@@ -473,7 +473,6 @@ public class TesterLogExportService : ITesterLogExportService
             ("1st Test NG", "Number of 1st-round tests with result NG."),
             ("2nd Test OK", "Number of 2nd-round (re-inspection) tests with result OK."),
             ("2nd Test NG", "Number of 2nd-round (re-inspection) tests with result NG."),
-            ("Counting rule", "Counts are per test (every tester run counts once, including repeated tests of the same harness). Rejected scans are not exported and not counted."),
         });
 
         Section("Net notation", new[] { "Item", "Meaning" }, new (string, string)[]
