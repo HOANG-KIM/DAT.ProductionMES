@@ -9,6 +9,9 @@ namespace ProductionMES.Tester.Simulator;
 /// Bảng xử lý <c>#BIND</c> (mục 5.3, theo đúng thứ tự): (1) đang Live scan -> TESTING; (2) kBindWait nhưng SEQ khác ->
 /// BAD_SEQ; (3) kWaitSaved -> BUSY; (4) lastFail -> NG; (5) còn lại -> NO_PENDING. Mất link quá 5 giây khi đang khóa ->
 /// hủy tại chỗ (không gửi được VOID).
+/// US-37: bật <see cref="NgLock"/> thì NG khóa máy (<c>WAIT_NG</c>) tới khi App gửi <c>SAVED</c>/<c>DISCARD</c> — theo
+/// <c>Documents/YC-firmware-khoa-may-khi-NG.md</c>: rút dây KHÔNG VOID, cắm sợi khác KHÔNG đo, <c>BIND</c> -> <c>BIND_FAIL,REASON=NG</c>,
+/// <c>RESULT?</c> gửi lại đúng dòng NG, mất link tự mở khóa.
 /// </remarks>
 public sealed class MachineSimulator
 {
@@ -22,6 +25,9 @@ public sealed class MachineSimulator
         WaitBind,
         WaitSaved,
         WaitRemove,
+
+        /// <summary>US-37 (NGLOCK): khóa sau NG, chờ App gửi SAVED/DISCARD.</summary>
+        WaitNgAck,
     }
 
     private readonly Func<long> _nowMs;
@@ -30,6 +36,7 @@ public sealed class MachineSimulator
     private int _seq;
     private int _pendingSeq;
     private bool _lastFail;
+    private bool _wirePresent;
     private long _lastPingMs = long.MinValue / 2;
     private string _lastResultLine = string.Empty;
     private int _bootCounter;
@@ -58,6 +65,12 @@ public sealed class MachineSimulator
     /// NG không gửi gì, <c>#GOLDEN?</c> trả <c>ERR,BAD_CMD</c>) — để kiểm thử tương thích ngược (AC7).
     /// </summary>
     public bool SupportsNets { get; set; } = true;
+
+    /// <summary>
+    /// US-37: true = firmware khóa máy khi NG (<c>#HELLO ...,NGLOCK=1</c>, <c>ST=WAIT_NG</c>); mặc định false mô phỏng firmware cũ (NG không khóa) để
+    /// kiểm thử tương thích ngược (AC1). Chỉ có nghĩa khi <see cref="SupportsNets"/> = true. Đổi giá trị xong nên gọi <see cref="Boot"/> (firmware nạp lại).
+    /// </summary>
+    public bool NgLock { get; set; }
 
     public string BootId { get; private set; }
 
@@ -108,6 +121,7 @@ public sealed class MachineSimulator
             _seq = 0;
             _pendingSeq = 0;
             _lastFail = false;
+            _wirePresent = false;
             _lastPingMs = long.MinValue / 2;
             EmitHello();
         }
@@ -118,6 +132,7 @@ public sealed class MachineSimulator
     {
         lock (_lock)
         {
+            _wirePresent = true; // WaitNgAck: cắm sợi khác vào — máy KHÔNG đo (US-37), chỉ biết có dây để chọn WaitRemove/Idle khi mở khóa.
             if (_st == St.Idle)
             {
                 _st = St.Testing;
@@ -159,8 +174,19 @@ public sealed class MachineSimulator
             }
             else
             {
-                _st = St.WaitRemove;
                 _lastFail = true;
+                if (SupportsNets && NgLock && AppConnected())
+                {
+                    // US-37: NG KHÓA máy — SEQ tăng, PONG ST=WAIT_NG,SEQ=n, tới khi App gửi SAVED/DISCARD (hoặc mất link).
+                    _seq++;
+                    _pendingSeq = _seq;
+                    _st = St.WaitNgAck;
+                    _lastResultLine = ResultLine(_seq, "NG", nets);
+                    Emit(_lastResultLine);
+                    return;
+                }
+
+                _st = St.WaitRemove;
                 if (SupportsNets && AppConnected())
                 {
                     // US-34 (D5 mới): NG cũng gửi RESULT, SEQ tăng, KHÔNG khóa, PONG vẫn SEQ=0, RESULT? không gửi lại dòng NG.
@@ -204,6 +230,13 @@ public sealed class MachineSimulator
     {
         lock (_lock)
         {
+            _wirePresent = false;
+            if (_st == St.WaitNgAck)
+            {
+                // US-37: rút dây KHÔNG VOID, VẪN KHÓA — chỉ App mới mở khóa được.
+                return;
+            }
+
             if (_st is St.WaitBind or St.WaitSaved)
             {
                 Emit($"#VOID,SEQ={_pendingSeq},REASON=REMOVED");
@@ -224,6 +257,12 @@ public sealed class MachineSimulator
             {
                 _st = St.WaitRemove;
                 _pendingSeq = 0;
+            }
+            else if (_st == St.WaitNgAck && !AppConnected())
+            {
+                // US-37: mất link -> tự hết khóa (không để kẹt khi App tắt); còn dây -> WaitRemove, không còn -> Idle.
+                _pendingSeq = 0;
+                _st = _wirePresent ? St.WaitRemove : St.Idle;
             }
         }
     }
@@ -266,7 +305,7 @@ public sealed class MachineSimulator
                     OnDiscard(seq);
                     break;
                 case "RESULT?":
-                    if (_st is St.WaitBind or St.WaitSaved)
+                    if (_st is St.WaitBind or St.WaitSaved or St.WaitNgAck)
                     {
                         Emit(_lastResultLine);
                     }
@@ -323,7 +362,11 @@ public sealed class MachineSimulator
             return;
         }
 
-        if (_st == St.Testing)
+        if (_st == St.WaitNgAck)
+        {
+            Emit($"#BIND_FAIL,SEQ={seq},REASON=NG");
+        }
+        else if (_st == St.Testing)
         {
             Emit($"#BIND_FAIL,SEQ={seq},REASON=TESTING");
         }
@@ -347,6 +390,13 @@ public sealed class MachineSimulator
 
     private void OnSaved(int seq)
     {
+        if (_st == St.WaitNgAck && seq == _pendingSeq)
+        {
+            Emit($"#UNLOCKED,SEQ={seq}");
+            UnlockNg();
+            return;
+        }
+
         if (_st == St.WaitSaved && seq == _pendingSeq)
         {
             Emit($"#UNLOCKED,SEQ={seq}");
@@ -355,11 +405,18 @@ public sealed class MachineSimulator
             return;
         }
 
-        Emit(_st is St.WaitBind or St.WaitSaved ? "#ERR,CODE=BAD_SEQ" : "#ERR,CODE=NO_PENDING");
+        Emit(_st is St.WaitBind or St.WaitSaved or St.WaitNgAck ? "#ERR,CODE=BAD_SEQ" : "#ERR,CODE=NO_PENDING");
     }
 
     private void OnDiscard(int seq)
     {
+        if (_st == St.WaitNgAck && seq == _pendingSeq)
+        {
+            Emit($"#VOID,SEQ={seq},REASON=DISCARD");
+            UnlockNg();
+            return;
+        }
+
         if (_st is St.WaitBind or St.WaitSaved && seq == _pendingSeq)
         {
             Emit($"#VOID,SEQ={seq},REASON=DISCARD");
@@ -368,12 +425,19 @@ public sealed class MachineSimulator
             return;
         }
 
-        Emit(_st is St.WaitBind or St.WaitSaved ? "#ERR,CODE=BAD_SEQ" : "#ERR,CODE=NO_PENDING");
+        Emit(_st is St.WaitBind or St.WaitSaved or St.WaitNgAck ? "#ERR,CODE=BAD_SEQ" : "#ERR,CODE=NO_PENDING");
+    }
+
+    /// <summary>Hết khóa NG: còn dây trên jig -> WaitRemove, không còn -> Idle (chờ cắm).</summary>
+    private void UnlockNg()
+    {
+        _pendingSeq = 0;
+        _st = _wirePresent ? St.WaitRemove : St.Idle;
     }
 
     private bool AppConnected() => _nowMs() - _lastPingMs < LinkTimeoutMs;
 
-    private int PongSeq() => _st is St.WaitBind or St.WaitSaved ? _pendingSeq : 0;
+    private int PongSeq() => _st is St.WaitBind or St.WaitSaved or St.WaitNgAck ? _pendingSeq : 0;
 
     private string StateText()
     {
@@ -389,11 +453,13 @@ public sealed class MachineSimulator
             St.WaitBind => "WAIT_BIND",
             St.WaitSaved => "BINDING",
             St.WaitRemove => "WAIT_REMOVE",
+            St.WaitNgAck => "WAIT_NG",
             _ => "IDLE",
         };
     }
 
-    private void EmitHello() => Emit($"#HELLO,FW={FirmwareVersion},PINS={Pins},GM={GoldenCrc},BOOT={BootId}");
+    private void EmitHello()
+        => Emit($"#HELLO,FW={FirmwareVersion},PINS={Pins},GM={GoldenCrc},BOOT={BootId}{(SupportsNets && NgLock ? ",NGLOCK=1" : string.Empty)}");
 
     private void Emit(string line) => Send?.Invoke(line);
 

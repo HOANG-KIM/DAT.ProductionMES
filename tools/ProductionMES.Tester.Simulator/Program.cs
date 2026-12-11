@@ -12,15 +12,48 @@ using ProductionMES.Tester.Simulator;
 //   r  rút dây khỏi jig                           m  bật/tắt trả PONG (giả lập máy treo)
 //   b  reset máy (EN): BOOT mới, SEQ về 0         g  bật/tắt "chưa có mẫu" (GM=0000)
 //   l  Learn + Lưu mẫu mới (gửi #GOLDEN)         o  bật/tắt chế độ firmware CŨ (không NETS/GOLDEN)
+//   n  bật/tắt NGLOCK (firmware khóa máy khi NG, US-37; mặc định TẮT = firmware cũ) — kèm reset máy để gửi #HELLO mới
 //   s  in trạng thái                              q  thoát
-if (args.Length < 1)
+// Tuỳ chọn --ng-lock: bật NGLOCK ngay từ đầu. NG khóa máy (PONG ST=WAIT_NG) tới khi App gửi SAVED/DISCARD; rút dây không VOID.
+// Tuỳ chọn --profile <file.json>: nạp mẫu dây (số pin, GM, mẫu chuẩn, ca lỗi) thay cho mẫu 16P mặc định, vd
+//   dotnet run --project tools/ProductionMES.Tester.Simulator -- COM6 --profile tools/ProductionMES.Tester.Simulator/profiles/harness-64p.json
+// Khi có profile: phím f = lần lượt từng ca lỗi trong profile, phím 1..9 = chọn đúng ca lỗi đó, k = in danh sách ca lỗi,
+// l = Learn + Lưu mẫu "learn" của profile.
+HarnessProfile? profile = null;
+var positional = new List<string>();
+var ngLock = false;
+for (var i = 0; i < args.Length; i++)
 {
-    Console.WriteLine("Cách dùng: ProductionMES.Tester.Simulator <COMx> [baud=115200]");
+    if (args[i] == "--ng-lock")
+    {
+        ngLock = true;
+    }
+    else if (args[i] == "--profile" && i + 1 < args.Length)
+    {
+        try
+        {
+            profile = HarnessProfile.Load(args[++i]);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Không đọc được profile: {ex.Message}");
+            return 3;
+        }
+    }
+    else
+    {
+        positional.Add(args[i]);
+    }
+}
+
+if (positional.Count < 1)
+{
+    Console.WriteLine("Cách dùng: ProductionMES.Tester.Simulator <COMx> [baud=115200] [--profile <file.json>] [--ng-lock]");
     return 1;
 }
 
-var portName = args[0];
-var baud = args.Length > 1 && int.TryParse(args[1], out var b) ? b : 115200;
+var portName = positional[0];
+var baud = positional.Count > 1 && int.TryParse(positional[1], out var b) ? b : 115200;
 
 using var port = new SerialPort(portName, baud, Parity.None, 8, StopBits.One)
 {
@@ -42,7 +75,24 @@ catch (Exception ex)
 }
 
 var writeLock = new object();
-var machine = new MachineSimulator();
+var machine = new MachineSimulator { NgLock = ngLock };
+var defaultGm = "3A7F";
+var nextFault = 0;
+if (profile is not null)
+{
+    machine.FirmwareVersion = profile.FirmwareVersion;
+    machine.Pins = profile.Pins;
+    machine.GoldenCrc = profile.GoldenGm;
+    machine.GoldenNets = profile.GoldenNets;
+    defaultGm = profile.GoldenGm;
+    Console.WriteLine($"Profile: {profile.Name} — {profile.Pins}P, GM={profile.GoldenGm}, {profile.Faults.Count} ca lỗi (phím k để xem).");
+}
+
+void FailWith(HarnessProfile.FaultCase fault)
+{
+    machine.FinishTest(pass: false, fault.Nets);
+    Console.WriteLine($"[FAIL {fault.Id}] {fault.Description} — App phải báo: {fault.ExpectedDefect}");
+}
 machine.Send += line =>
 {
     lock (writeLock)
@@ -120,7 +170,7 @@ var ticker = new Thread(() =>
 };
 ticker.Start();
 
-Console.WriteLine($"Giả lập máy thông điện trên {portName} @ {baud}. BOOT={machine.BootId}. Phím: i p f r m b g l o s q");
+Console.WriteLine($"Giả lập máy thông điện trên {portName} @ {baud}. BOOT={machine.BootId}. Phím: i p f r m b g l o n s q (NGLOCK={(machine.NgLock ? "BẬT" : "tắt")}){(profile is null ? string.Empty : " | 1..9 k")}");
 machine.Boot(machine.BootId);
 
 while (true)
@@ -135,6 +185,20 @@ while (true)
         case 'p':
             machine.FinishTest(pass: true);
             Console.WriteLine($"[PASS] state={machine.StateName} (App kết nối: {machine.IsAppConnected})");
+            break;
+        case 'f' when profile is { Faults.Count: > 0 }:
+            FailWith(profile.Faults[nextFault]);
+            nextFault = (nextFault + 1) % profile.Faults.Count;
+            break;
+        case >= '1' and <= '9' when profile is not null && key - '1' < profile.Faults.Count:
+            FailWith(profile.Faults[key - '1']);
+            break;
+        case 'k' when profile is not null:
+            for (var i = 0; i < profile.Faults.Count; i++)
+            {
+                Console.WriteLine($"  {i + 1}. [{profile.Faults[i].Id}] {profile.Faults[i].Description} -> {profile.Faults[i].ExpectedDefect}");
+            }
+
             break;
         case 'f':
             machine.FinishTest(pass: false);
@@ -153,8 +217,13 @@ while (true)
             Console.WriteLine($"[reset máy] BOOT={machine.BootId}");
             break;
         case 'g':
-            machine.GoldenCrc = machine.GoldenCrc == "0000" ? "3A7F" : "0000";
+            machine.GoldenCrc = machine.GoldenCrc == "0000" ? defaultGm : "0000";
             Console.WriteLine($"[GM] = {machine.GoldenCrc}");
+            break;
+        case 'l' when profile?.Learn is not null:
+            machine.LearnAndSave(profile.Learn.Gm, profile.Learn.Nets);
+            defaultGm = profile.Learn.Gm;
+            Console.WriteLine($"[Learn + Lưu] GM={profile.Learn.Gm}, mẫu mới {profile.Learn.Nets}");
             break;
         case 'l':
             machine.LearnAndSave("91C2", "1-2;3-4;5-6;7-8;9-10");
@@ -163,6 +232,11 @@ while (true)
         case 'o':
             machine.SupportsNets = !machine.SupportsNets;
             Console.WriteLine($"[firmware v2 (NETS/GOLDEN)] = {machine.SupportsNets}");
+            break;
+        case 'n':
+            machine.NgLock = !machine.NgLock;
+            machine.Boot();
+            Console.WriteLine($"[NGLOCK] = {machine.NgLock} (đã reset máy: BOOT={machine.BootId})");
             break;
         case 's':
             Console.WriteLine($"state={machine.StateName} seq={machine.PendingSeq} boot={machine.BootId} appKetNoi={machine.IsAppConnected}");
