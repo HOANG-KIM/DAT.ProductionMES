@@ -23,6 +23,7 @@ using ProductionMES.Station.Tester.Serial;
 using ProductionMES.Station.Tester.Station;
 using ProductionMES.Station.Wpf.Services.Stages;
 using ProductionMES.Station.Wpf.Services.Tester;
+using ProductionMES.Station.Wpf.Services.QrLabels;
 using ProductionMES.Station.Wpf.Services.WorkStations;
 using Serilog;
 using ProductionMES.Station.Wpf.ViewModels;
@@ -207,6 +208,10 @@ public partial class App : Application
         // US-28: in tem qua Excel COM hoặc LibreOffice theo StationOptions.LabelPrint.Engine.
         services.AddSingleton<ExcelComLabelPrinter>();
         services.AddSingleton<LibreOfficeLabelPrinter>();
+        services.AddSingleton<ILabelFilePrinter, LabelFilePrinter>();
+        // US-31: tem thiết kế trạm tự vẽ + in (GDI+), canh tem tại trạm.
+        services.AddSingleton<IDesignedLabelPrinter, DesignedLabelPrinter>();
+        services.AddSingleton<ITesterLabelCalibrationService, TesterLabelCalibrationService>();
         services.AddSingleton<IPackingLabelPrintService, PackingLabelPrintService>();
 
         // US-11/US-12/US-14: máy thông điện ESP32. Cấu hình COM cục bộ ở section "Tester" của appsettings.json (Options
@@ -220,6 +225,8 @@ public partial class App : Application
         services.AddSingleton<ITesterDispatcher, WpfTesterDispatcher>();
         services.AddSingleton<ITesterScheduler, WpfTesterScheduler>();
         services.AddSingleton<ITesterServerApi, TesterServerApiAdapter>();
+        // US-29: xin mã + in tem QR sau khi thông điện OK (dùng chung cơ chế in Excel/LibreOffice của US-28).
+        services.AddSingleton<ITesterLabelGateway, TesterLabelGateway>();
         services.AddSingleton<TesterStationController>();
 
         // Đọc trạng thái + ghi event log bằng StationApiKey; đổi công tắc tự gắn Bearer tường minh (xem TesterApiClient).
@@ -227,6 +234,18 @@ public partial class App : Application
         {
             client.BaseAddress = new Uri(sp.GetRequiredService<StationOptions>().ApiBaseUrl);
         }).AddHttpMessageHandler<StationApiKeyHandler>();
+
+        // US-29: tem QR trạm thông điện — thao tác của trạm dùng StationApiKey; thao tác cần Tổ trưởng tự gắn Bearer tường minh.
+        services.AddHttpClient<ITesterLabelApiClient, TesterLabelApiClient>((sp, client) =>
+        {
+            client.BaseAddress = new Uri(sp.GetRequiredService<StationOptions>().ApiBaseUrl);
+        }).AddHttpMessageHandler<StationApiKeyHandler>();
+
+        // US-29 AC9: danh sách template tem khi chọn kế hoạch (MainWindow, Bearer Tổ trưởng dùng chung phiên).
+        services.AddHttpClient<IQrLabelTemplateApiClient, QrLabelTemplateApiClient>((sp, client) =>
+        {
+            client.BaseAddress = new Uri(sp.GetRequiredService<StationOptions>().ApiBaseUrl);
+        }).AddHttpMessageHandler<SupervisorAuthHandler>();
 
         services.AddSingleton<AndonBoardWindow>();
         services.AddSingleton<AndonBoardViewModel>();
@@ -244,6 +263,8 @@ public partial class App : Application
         services.AddTransient<ReworkUnlockViewModel>();
         services.AddTransient<PackingModelConfigPage>();
         services.AddTransient<PackingModelConfigViewModel>();
+        services.AddTransient<TesterLabelCalibrationPage>();
+        services.AddTransient<TesterLabelCalibrationViewModel>();
         services.AddTransient<StationConfigPage>();
         services.AddTransient<StationConfigViewModel>();
         services.AddTransient<LoginDialog>();

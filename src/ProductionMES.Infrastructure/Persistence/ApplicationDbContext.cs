@@ -36,6 +36,26 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<PackingModelConfig> PackingModelConfigs => Set<PackingModelConfig>();
 
+    public DbSet<ModelTaktTime> ModelTaktTimes => Set<ModelTaktTime>();
+
+    public DbSet<GeneratedTag> GeneratedTags => Set<GeneratedTag>();
+
+    public DbSet<LotTagCounter> LotTagCounters => Set<LotTagCounter>();
+
+    public DbSet<QrLabelSettings> QrLabelSettings => Set<QrLabelSettings>();
+
+    public DbSet<QrLabelLineCode> QrLabelLineCodes => Set<QrLabelLineCode>();
+
+    public DbSet<QrLabelEquipmentCode> QrLabelEquipmentCodes => Set<QrLabelEquipmentCode>();
+
+    public DbSet<TesterLabelTemplate> TesterLabelTemplates => Set<TesterLabelTemplate>();
+
+    public DbSet<TesterLabelTemplateRevision> TesterLabelTemplateRevisions => Set<TesterLabelTemplateRevision>();
+
+    public DbSet<TesterLabelStationCalibration> TesterLabelStationCalibrations => Set<TesterLabelStationCalibration>();
+
+    public DbSet<TesterLabelCalibrationLog> TesterLabelCalibrationLogs => Set<TesterLabelCalibrationLog>();
+
     public DbSet<PackingBox> PackingBoxes => Set<PackingBox>();
 
     // US-27 (25/08/2026): DbSet<PackingDuplicateScanConfirmation> đã bị XÓA (bảng superseded bởi

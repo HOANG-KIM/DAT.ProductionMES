@@ -79,7 +79,11 @@
                 <TextBox Text="{Binding Customer, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10"/>
 
                 <TextBlock Text="Model" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
-                <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10"/>
+                <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,2"
+                         LostFocus="ModelTextBox_LostFocus"/>
+                <TextBlock Foreground="{StaticResource StatusWarningBrush}" FontSize="11" Margin="0,0,0,8" FontWeight="Bold"
+                           Visibility="{Binding IsModelTaktNew, Converter={StaticResource BoolToVisibility}}"
+                           Text="Model mới — nhập takt time"/>
 
                 <TextBlock Text="Lot" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
                 <TextBox Text="{Binding Lot, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,2"
@@ -104,7 +108,7 @@
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <TextBlock Text="Revision (không bắt buộc)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
+                <TextBlock Text="Revision (bắt buộc — in nối sau Model trên tem)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
                 <TextBox Text="{Binding Revision, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10"/>
 
                 <TextBlock Text="Số lượng kế hoạch" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>

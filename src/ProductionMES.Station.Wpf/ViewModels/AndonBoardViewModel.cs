@@ -188,6 +188,19 @@ public partial class AndonBoardViewModel : ObservableObject
     [ObservableProperty]
     private string model = string.Empty;
 
+    /// <summary>
+    /// US-32 AC4: phần REV hiển thị chung dòng MODEL (vd <c>/ REV: B</c>). Kế hoạch cũ chưa nhập Revision -> hiện
+    /// "/ REV: chưa nhập" để Tổ trưởng biết phải bổ sung (kế hoạch đó bị chặn cấp tem / Áp dụng lại).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RevisionLabel))]
+    [NotifyPropertyChangedFor(nameof(IsRevisionMissing))]
+    private string revision = string.Empty;
+
+    public string RevisionLabel => string.IsNullOrWhiteSpace(Revision) ? "/ REV: chưa nhập" : $"/ REV: {Revision}";
+
+    public bool IsRevisionMissing => string.IsNullOrWhiteSpace(Revision);
+
     /// <summary>Lot sản xuất — rỗng khi <see cref="HasActivePlan"/> = false.</summary>
     [ObservableProperty]
     private string lot = string.Empty;
@@ -402,10 +415,13 @@ public partial class AndonBoardViewModel : ObservableObject
         IScanApiClient scanApiClient, IScanHubClient scanHubClient, IAndonBoardApiClient andonBoardApiClient,
         IPackingBoxApiClient packingBoxApiClient, IPackingLabelPrintService packingLabelPrintService,
         IServiceProvider serviceProvider, StationOptions options,
-        ITesterApiClient testerApiClient, TesterStationController tester)
+        ITesterApiClient testerApiClient, TesterStationController tester,
+        ITesterLabelApiClient testerLabelApiClient, ITesterLabelGateway testerLabelGateway)
     {
         _testerApiClient = testerApiClient;
         _tester = tester;
+        _testerLabelApiClient = testerLabelApiClient;
+        _testerLabelGateway = testerLabelGateway;
         _scanApiClient = scanApiClient;
         _scanHubClient = scanHubClient;
         _andonBoardApiClient = andonBoardApiClient;
@@ -814,6 +830,7 @@ public partial class AndonBoardViewModel : ObservableObject
     {
         HasActivePlan = board.HasActivePlan;
         Model = board.Model;
+        Revision = board.Revision;
         Lot = board.Lot;
         PlannedQuantity = board.PlannedQuantity;
         LotTotalQuantity = board.LotTotalQuantity;
@@ -857,7 +874,7 @@ public partial class AndonBoardViewModel : ObservableObject
 
         // US-25 AC5: overlay nhập số thùng bắt đầu/sửa số thùng đang mở -> chặn MỌI lượt scan (kể cả mã "NG") cho
         // tới khi hoàn tất, tránh Operator vô tình quét tem trong lúc chưa đủ điều kiện đóng thùng.
-        if (IsPackingBoxNoOverlayVisible || IsTesterModeOverlayVisible)
+        if (IsPackingBoxNoOverlayVisible || IsTesterModeOverlayVisible || IsLabelCancelOverlayVisible)
         {
             return;
         }
@@ -919,6 +936,12 @@ public partial class AndonBoardViewModel : ObservableObject
             return;
         }
 
+        // US-29 AC18: Bypass (có máy, công tắc TẮT) — chỉ nhận ĐÚNG mã tem vừa in tay; sai tem -> không lưu.
+        if (TesterModeKind == TesterModeKind.Bypass && !await AcceptBypassLabelScanAsync(tagCode))
+        {
+            return;
+        }
+
         await _scanLock.WaitAsync();
         try
         {
@@ -957,6 +980,12 @@ public partial class AndonBoardViewModel : ObservableObject
                 if (result.IsPackingStage)
                 {
                     ApplyPackingScanResult(result);
+                }
+
+                // US-29 AC18: tem Chờ dán (in tay ở Bypass) đã được server chuyển Đã xác nhận.
+                if (TesterModeKind == TesterModeKind.Bypass)
+                {
+                    PendingLabel = null;
                 }
             }
             else

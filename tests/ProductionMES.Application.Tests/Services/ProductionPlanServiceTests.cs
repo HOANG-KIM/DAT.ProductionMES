@@ -27,6 +27,8 @@ public class ProductionPlanServiceTests
     private readonly Mock<IRepository<Scan>> _scanRepositoryMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly Mock<ILotService> _lotServiceMock = new();
+    private readonly Mock<IRepository<ModelTaktTime>> _modelTaktRepositoryMock = new();
+    private readonly List<ModelTaktTime> _modelTaktStore = new();
     private readonly ProductionPlanService _sut;
 
     public ProductionPlanServiceTests()
@@ -35,6 +37,14 @@ public class ProductionPlanServiceTests
         _unitOfWorkMock.Setup(u => u.Repository<Line>()).Returns(_lineRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<ProductionPlanStage>()).Returns(_productionPlanStageRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<Scan>()).Returns(_scanRepositoryMock.Object);
+        _unitOfWorkMock.Setup(u => u.Repository<ModelTaktTime>()).Returns(_modelTaktRepositoryMock.Object);
+        _modelTaktRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<ModelTaktTime, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((System.Linq.Expressions.Expression<Func<ModelTaktTime, bool>> p, CancellationToken _) => _modelTaktStore.Where(p.Compile()).ToList());
+        _modelTaktRepositoryMock
+            .Setup(r => r.AddAsync(It.IsAny<ModelTaktTime>(), It.IsAny<CancellationToken>()))
+            .Callback((ModelTaktTime e, CancellationToken _) => _modelTaktStore.Add(e))
+            .Returns(Task.CompletedTask);
         _sut = new ProductionPlanService(_unitOfWorkMock.Object, _lotServiceMock.Object);
 
         _lineRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
@@ -102,16 +112,16 @@ public class ProductionPlanServiceTests
         _productionPlanRepositoryMock.Verify(r => r.AddAsync(It.IsAny<ProductionPlan>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    // AC2 — Revision để trống vẫn cho lưu bình thường.
+    // US-32 AC1 (thay US-05 AC2 cũ): Revision bắt buộc ở validator — service lưu bản đã Trim.
     [Fact]
-    public async Task CreateAsync_RevisionDeTrong_VanTaoThanhCong()
+    public async Task CreateAsync_RevisionCoKhoangTrang_LuuBanDaTrim()
     {
         var request = BuildValidCreateRequest();
-        request.Revision = null;
+        request.Revision = " B ";
 
         var result = await _sut.CreateAsync(request, updatedByUserName: null);
 
-        Assert.Null(result.Revision);
+        Assert.Equal("B", result.Revision);
     }
 
     [Fact]
@@ -280,6 +290,52 @@ public class ProductionPlanServiceTests
         _productionPlanRepositoryMock.Verify(r => r.Update(It.IsAny<ProductionPlan>()), Times.Never);
     }
 
+    // US-32 AC3 — kế hoạch cũ trống Revision, đã có Scan -> được BỔ SUNG Revision (ngoại lệ duy nhất của AC6).
+    [Fact]
+    public async Task UpdateAsync_BoSungRevisionKeHoachCuDaCoScan_CapNhatThanhCong()
+    {
+        var existing = new ProductionPlan
+        {
+            Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L", Revision = null,
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+        _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+        SetupExistingScans(new List<Scan> { new() { Id = 1, ProductionPlanId = 1, TagCode = "T1", Result = ScanResult.Ok } });
+
+        var request = new UpdateProductionPlanRequest
+        {
+            Customer = "A", Model = "M", Lot = "L", Revision = "B",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+
+        var result = await _sut.UpdateAsync(1, request, updatedByUserName: null);
+
+        Assert.Equal("B", result.Revision);
+        Assert.Equal("B", existing.Revision);
+    }
+
+    // US-32 AC3 (mặt trái) — đã có Revision + đã có Scan -> đổi Revision vẫn bị khóa như AC6.
+    [Fact]
+    public async Task UpdateAsync_DoiRevisionKeHoachDaCoScan_NemBusinessRuleException()
+    {
+        var existing = new ProductionPlan
+        {
+            Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L", Revision = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+        _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+        SetupExistingScans(new List<Scan> { new() { Id = 1, ProductionPlanId = 1, TagCode = "T1", Result = ScanResult.Ok } });
+
+        var request = new UpdateProductionPlanRequest
+        {
+            Customer = "A", Model = "M", Lot = "L", Revision = "B", Confirm = true,
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.UpdateAsync(1, request, updatedByUserName: null));
+        Assert.Equal("A", existing.Revision);
+    }
+
     // AC6 (mặt trái) — Sửa Model của kế hoạch CHƯA có bản ghi Scan nào -> thành công bình thường.
     [Fact]
     public async Task UpdateAsync_SuaModelKeHoachChuaCoScan_CapNhatThanhCong()
@@ -409,5 +465,80 @@ public class ProductionPlanServiceTests
 
         Assert.Equal("L", result.Lot);
         _lotServiceMock.Verify(s => s.UpsertTotalQuantityAsync("L", 500, true, "to.truong", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // US-30 AC1: lưu kế hoạch mới -> ghi nhớ takt time theo Model (trim, chuẩn hoá hoa/thường).
+    [Fact]
+    public async Task CreateAsync_ModelChuaCoTakt_GhiNhoTaktTheoModel()
+    {
+        var request = BuildValidCreateRequest();
+        request.Model = "  abc-1 ";
+        request.TaktTimeSeconds = 42;
+
+        await _sut.CreateAsync(request, updatedByUserName: "to.truong");
+
+        var saved = Assert.Single(_modelTaktStore);
+        Assert.Equal("abc-1", saved.Model);
+        Assert.Equal("ABC-1", saved.ModelNormalized);
+        Assert.Equal(42, saved.TaktTimeSeconds);
+        Assert.Equal("to.truong", saved.UpdatedByUserName);
+    }
+
+    // US-30 AC1: Model đã có (khác hoa/thường + khoảng trắng) -> ghi đè, không tạo bản ghi thứ 2.
+    [Fact]
+    public async Task CreateAsync_ModelDaCoTaktKhacHoaThuong_GhiDeKhongTaoTrung()
+    {
+        _modelTaktStore.Add(new ModelTaktTime { Id = 1, Model = "ABC-1", ModelNormalized = "ABC-1", TaktTimeSeconds = 30 });
+        var request = BuildValidCreateRequest();
+        request.Model = " abc-1";
+        request.TaktTimeSeconds = 50;
+
+        await _sut.CreateAsync(request, updatedByUserName: null);
+
+        var saved = Assert.Single(_modelTaktStore);
+        Assert.Equal(50, saved.TaktTimeSeconds);
+        _modelTaktRepositoryMock.Verify(r => r.Update(saved), Times.Once);
+    }
+
+    // US-30 AC1: sửa kế hoạch cũng ghi nhớ takt mới; AC4: không đổi kế hoạch khác.
+    [Fact]
+    public async Task UpdateAsync_DoiTakt_GhiDeTaktTheoModel()
+    {
+        _modelTaktStore.Add(new ModelTaktTime { Id = 1, Model = "M", ModelNormalized = "M", TaktTimeSeconds = 30 });
+        var existing = new ProductionPlan
+        {
+            Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L",
+            PlannedQuantity = 100, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+        _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+        var request = new UpdateProductionPlanRequest
+        {
+            Customer = "A", Model = "M", Lot = "L",
+            PlannedQuantity = 100, TaktTimeSeconds = 45, StartTime = DateTime.Today, OperatorNames = "A",
+        };
+
+        await _sut.UpdateAsync(1, request, updatedByUserName: "tt");
+
+        Assert.Equal(45, Assert.Single(_modelTaktStore).TaktTimeSeconds);
+    }
+
+    // US-30 AC2: tra cứu theo Model không phân biệt hoa/thường + trim.
+    [Fact]
+    public async Task GetModelTaktTimeAsync_ModelDaCo_TraVeTaktDaNho()
+    {
+        _modelTaktStore.Add(new ModelTaktTime { Id = 1, Model = "Abc-1", ModelNormalized = "ABC-1", TaktTimeSeconds = 37.5m });
+
+        var result = await _sut.GetModelTaktTimeAsync("  aBC-1 ");
+
+        Assert.NotNull(result);
+        Assert.Equal(37.5m, result!.TaktTimeSeconds);
+    }
+
+    // US-30 AC3: Model chưa có -> null (API 404, form để trống + cảnh báo).
+    [Fact]
+    public async Task GetModelTaktTimeAsync_ModelChuaCo_TraVeNull()
+    {
+        Assert.Null(await _sut.GetModelTaktTimeAsync("MOI"));
+        Assert.Null(await _sut.GetModelTaktTimeAsync("   "));
     }
 }

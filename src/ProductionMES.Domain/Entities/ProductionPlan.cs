@@ -29,7 +29,10 @@ public class ProductionPlan
     /// <summary>Lot sản xuất (AC1).</summary>
     public string Lot { get; set; } = string.Empty;
 
-    /// <summary>Revision — có thể để trống, không bắt buộc (AC2).</summary>
+    /// <summary>
+    /// Revision — BẮT BUỘC từ US-32 (05/12/2026, validator Create/Update). Vẫn nullable vì kế hoạch tạo trước đó có
+    /// thể còn trống: kế hoạch đó bị chặn Áp dụng/cấp tem cho tới khi Tổ trưởng bổ sung (US-32 AC3).
+    /// </summary>
     public string? Revision { get; set; }
 
     /// <summary>Số lượng kế hoạch, tính theo Lot (AC1).</summary>

@@ -75,4 +75,16 @@ public enum PermissionResource
     /// Supervisor/Admin/Manager.
     /// </summary>
     TesterResult = 12,
+
+    /// <summary>
+    /// US-29: tem QR tại trạm thông điện — <c>Reprint</c> (in lại, mọi lần), <c>Cancel</c> (hủy tem chờ dán),
+    /// <c>ManualPrint</c> (duyệt in tay ở Bypass). Seed cho Supervisor/Admin/Manager.
+    /// </summary>
+    TesterLabel = 13,
+
+    /// <summary>
+    /// US-29 AC7/AC8: cấu hình tem QR (hằng số, Mã Line, Số hiệu thiết bị) + thư viện template tem. <c>View</c> cho
+    /// Admin/Supervisor (Supervisor chọn template khi áp dụng kế hoạch), <c>Update</c> chỉ Admin.
+    /// </summary>
+    QrLabelConfig = 14,
 }

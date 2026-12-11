@@ -36,6 +36,9 @@ public enum TesterEventType
     BindFail,
     ScanOnNg,
     DbError,
+
+    /// <summary>LABEL_MISMATCH — quét sai tem so với tem vừa in (US-29 AC12).</summary>
+    LabelMismatch,
 }
 
 public sealed record TesterEvent(TesterEventType Type, string? TagCode = null, int? Seq = null, string? Detail = null, string? ApprovedBy = null);
@@ -68,6 +71,12 @@ public enum TesterState
     /// <summary>"Đặt dây và chờ thông điện".</summary>
     Ready,
 
+    /// <summary>
+    /// US-29: máy báo OK, đang xin mã + in tem QR (hoặc xin mã/in lỗi, chờ "Thử lại"/"In lại"). Chỉ dùng khi controller có
+    /// <see cref="ITesterLabelGateway"/>.
+    /// </summary>
+    Printing,
+
     /// <summary>Đang giữ kết quả OK — "QUÉT MÃ QR TRÊN DÂY".</summary>
     WaitScan,
 
@@ -91,6 +100,9 @@ public enum TesterScanOutcomeKind
 
     /// <summary>Ở <c>Ready</c>: đã gửi <c>#BIND,SEQ=0</c>; kết quả hiển thị qua <see cref="TesterStationController.NoticeRaised"/>.</summary>
     SentToMachine,
+
+    /// <summary>US-29 AC12: quét mã khác tem vừa in — KHÔNG BIND, máy vẫn khóa.</summary>
+    LabelMismatch,
 
     /// <summary>Ở <c>WaitScan</c>: tem bị FR-08 từ chối — KHÔNG gửi BIND; UI hiện banner Lưu/Thoát (<see cref="TesterScanOutcome.RejectionPayload"/>).</summary>
     Rejected,
@@ -148,6 +160,18 @@ public enum TesterNoticeKind
     /// <summary>Đã hủy kết quả theo yêu cầu của Tổ trưởng (AC11).</summary>
     Discarded,
 
+    /// <summary>US-29 AC11: xin mã tem lỗi — nút "Thử lại", máy vẫn khóa.</summary>
+    LabelIssueFailed,
+
+    /// <summary>US-29 AC11: lệnh in lỗi — nút "In lại" (không tính lượt in lại), máy vẫn khóa.</summary>
+    LabelPrintFailed,
+
+    /// <summary>US-29 AC14: dùng lại tem đã in cho kết quả OK mới (không in tem mới).</summary>
+    LabelReused,
+
+    /// <summary>US-29 AC12: quét sai tem.</summary>
+    LabelMismatch,
+
     /// <summary>Mất kết nối máy (US-14 AC3).</summary>
     LinkLost,
 
@@ -168,6 +192,16 @@ public static class TesterTexts
     public const string SaveFailed = "LƯU LỖI — bấm Thử lại";
     public const string NotUnlocked = "CHƯA MỞ KHÓA MÁY — bấm Thử lại";
     public const string Discarding = "Đang hủy kết quả…";
+
+    public const string Printing = "ĐANG IN TEM…";
+    public const string LabelIssueFailed = "LỖI XIN MÃ TEM — bấm Thử lại";
+    public const string LabelPrintFailed = "IN LỖI — bấm In lại";
+
+    public static string StickAndScan(string sequence) => $"DÁN TEM SỐ {sequence} VÀ QUÉT MÃ QR";
+
+    public static string ReuseLabel(string sequence) => $"DÙNG TEM ĐÃ IN SỐ {sequence} — DÁN VÀ QUÉT";
+
+    public static string WrongLabel(string sequence) => $"SAI TEM — quét tem số {sequence} vừa in";
 
     public const string ScanBlockedDisconnected = "Mất kết nối máy thông điện — không nhận mã quét.";
     public const string ScanBlockedStopped = "Máy thông điện đang không được sử dụng.";
@@ -194,3 +228,53 @@ public static class TesterTexts
 
     public static string MachineError(string raw) => $"Máy thông điện báo lỗi: {raw}";
 }
+
+/// <summary>Tem QR đã cấp tại trạm thông điện (US-29) — dữ liệu tối thiểu controller cần.</summary>
+/// <param name="Id">Id tem trên server.</param>
+/// <param name="TagCode">Toàn bộ chuỗi QR (quét xác nhận phải khớp đúng chuỗi này).</param>
+/// <param name="SequenceDisplay">Số thứ tự hiển thị (vd <c>0131</c>).</param>
+/// <param name="PrintCount">Số lần đã in (0 = chưa in thành công lần nào).</param>
+/// <param name="IsReused">true khi là tem chờ dán được gắn lại cho kết quả OK mới (AC14).</param>
+public sealed record TesterLabel(int Id, string TagCode, string SequenceDisplay, int PrintCount, bool IsReused);
+
+/// <summary>Yêu cầu xin mã tem khi máy báo OK (AC10).</summary>
+/// <param name="StartedAt">Thời điểm thấy máy chuyển sang TESTING; null = không bắt được (server tính theo takt time).</param>
+public sealed record TesterLabelIssue(string BootId, int Seq, DateTime? StartedAt, DateTime EndedAt);
+
+/// <summary>
+/// Xin mã + in tem QR (US-29). Mọi lỗi (mất mạng, 4xx/5xx, lỗi in) phải ném exception với <see cref="Exception.Message"/> là
+/// thông báo tiếng Việt sẵn để hiển thị — không có hàng đợi offline.
+/// </summary>
+public interface ITesterLabelGateway
+{
+    /// <summary>AC10/AC14: cấp tem mới hoặc gắn tem chờ dán cũ sang kết quả mới. Idempotent theo (BootId, Seq).</summary>
+    Task<TesterLabel> IssueAsync(TesterLabelIssue issue, CancellationToken cancellationToken);
+
+    /// <summary>Gửi tem tới máy in (tải file đã merge từ server rồi in). KHÔNG đổi bộ đếm in trên server.</summary>
+    Task PrintAsync(TesterLabel label, CancellationToken cancellationToken);
+
+    /// <summary>Báo server đã in lần đầu thành công (PrintCount 0 -> 1).</summary>
+    Task<TesterLabel> RegisterPrintedAsync(int labelId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// AC13: tính 1 lượt in lại trên server — mọi lần in lại cần token Tổ trưởng đã duyệt (<paramref name="approverAccessToken"/>).
+    /// </summary>
+    Task<TesterLabel> CountReprintAsync(int labelId, string approverAccessToken, CancellationToken cancellationToken);
+}
+
+public enum TesterReprintOutcomeKind
+{
+    /// <summary>Đã in lại xong.</summary>
+    Done,
+
+    /// <summary>In lại cần Tổ trưởng duyệt — UI mở LoginDialog rồi gọi lại kèm token.</summary>
+    NeedsApproval,
+
+    /// <summary>Không in lại được ở trạng thái hiện tại / đang bận.</summary>
+    NotAllowed,
+
+    /// <summary>Server từ chối hoặc lệnh in lỗi — xem <see cref="TesterReprintOutcome.Message"/>.</summary>
+    Failed,
+}
+
+public sealed record TesterReprintOutcome(TesterReprintOutcomeKind Kind, string Message = "");

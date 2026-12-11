@@ -25,6 +25,9 @@ public class AndonBoardDto
     /// <summary>Model sản phẩm (<c>ProductionPlan.Model</c>) — chỉ có giá trị khi <see cref="HasActivePlan"/> = true, bổ sung theo mockup 13/08/2026.</summary>
     public string Model { get; set; } = string.Empty;
 
+    /// <summary>US-32 AC4: Revision (<c>ProductionPlan.Revision</c>) hiển thị chung dòng MODEL — rỗng khi chưa có kế hoạch hoặc kế hoạch cũ chưa nhập.</summary>
+    public string Revision { get; set; } = string.Empty;
+
     /// <summary>Lot sản xuất (<c>ProductionPlan.Lot</c>) — chỉ có giá trị khi <see cref="HasActivePlan"/> = true.</summary>
     public string Lot { get; set; } = string.Empty;
 

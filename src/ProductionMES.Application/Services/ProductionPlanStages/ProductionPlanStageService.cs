@@ -62,7 +62,7 @@ public class ProductionPlanStageService : IProductionPlanStageService
         return await ToDtoListAsync(existingItems, lineSequence, productionPlan, cancellationToken);
     }
 
-    public async Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, CancellationToken cancellationToken = default)
+    public async Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, int? testerLabelTemplateId = null, CancellationToken cancellationToken = default)
     {
         var productionPlan = await GetProductionPlanOrThrowAsync(productionPlanId, cancellationToken);
         var repository = _unitOfWork.Repository<ProductionPlanStage>();
@@ -75,8 +75,25 @@ public class ProductionPlanStageService : IProductionPlanStageService
                 $"Kế hoạch tại công đoạn này đã kết thúc vòng đời ({item.PlanStatus}) — không thể Áp dụng lại.");
         }
 
+        // US-32 AC3: kế hoạch cũ còn trống Revision phải bổ sung trước khi chạy (tiếp) — áp dụng cả khi đã Running.
+        if (string.IsNullOrWhiteSpace(productionPlan.Revision))
+        {
+            throw new BusinessRuleException(
+                $"Kế hoạch Lot {productionPlan.Lot} chưa có Revision — vào Cài đặt kế hoạch bổ sung Revision trước khi Áp dụng.");
+        }
+
+        // US-29 AC9/AC16: công đoạn có trạm thông điện -> bắt buộc chọn template tem QR; còn tem chờ dán của kế
+        // hoạch khác thì chặn đổi sang kế hoạch này.
+        var templateChanged = await ApplyTesterLabelRulesAsync(productionPlan, stageId, item, testerLabelTemplateId, cancellationToken);
+
         if (item.PlanStatus == PlanStatus.Running)
         {
+            if (templateChanged)
+            {
+                repository.Update(item);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+
             // Đã Running sẵn -> coi như idempotent, không cần kiểm tra thêm.
             return (await ToDtoListAsync(new[] { item }, lineSequence, productionPlan, cancellationToken)).Single();
         }
@@ -100,6 +117,56 @@ public class ProductionPlanStageService : IProductionPlanStageService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return (await ToDtoListAsync(new[] { item }, lineSequence, productionPlan, cancellationToken)).Single();
+    }
+
+    /// <summary>
+    /// US-29: nếu (Line, Công đoạn) có trạm <c>UseArduino</c>: (AC9) bắt buộc có template tem QR (truyền vào lúc này hoặc đã
+    /// lưu từ lần áp dụng trước) và template phải tồn tại + đang dùng; (AC16) chặn nếu trạm còn tem Chờ dán thuộc kế
+    /// hoạch KHÁC — phải thông điện thêm 1 dây OK để dùng tem đó hoặc Tổ trưởng Hủy tem. Trả true nếu đã đổi
+    /// <see cref="ProductionPlanStage.TesterLabelTemplateId"/> (chưa lưu — caller lưu).
+    /// </summary>
+    private async Task<bool> ApplyTesterLabelRulesAsync(
+        ProductionPlan productionPlan, int stageId, ProductionPlanStage item, int? testerLabelTemplateId, CancellationToken cancellationToken)
+    {
+        var testerStations = await _unitOfWork.Repository<WorkStation>().FindAsync(
+            w => w.LineId == productionPlan.LineId && w.StageId == stageId && w.UseArduino, cancellationToken);
+        if (testerStations.Count == 0)
+        {
+            return false;
+        }
+
+        var templateId = testerLabelTemplateId ?? item.TesterLabelTemplateId;
+        if (templateId is null)
+        {
+            throw new BusinessRuleException("Công đoạn này có trạm thông điện — bắt buộc chọn template tem QR khi áp dụng kế hoạch.");
+        }
+
+        var template = await _unitOfWork.Repository<TesterLabelTemplate>().GetByIdAsync(templateId.Value, cancellationToken);
+        if (template is null || !template.IsActive)
+        {
+            throw new BusinessRuleException("Template tem QR đã chọn không tồn tại hoặc đã ngừng dùng — chọn template khác.");
+        }
+
+        var stationIds = testerStations.Select(s => s.Id).ToList();
+        var pendingOtherPlan = (await _unitOfWork.Repository<GeneratedTag>().FindAsync(
+                t => stationIds.Contains(t.WorkStationId) && t.Status == GeneratedTagStatus.Pending && t.ProductionPlanId != productionPlan.Id,
+                cancellationToken))
+            .OrderBy(t => t.Id)
+            .FirstOrDefault();
+        if (pendingOtherPlan is not null)
+        {
+            var sequence = pendingOtherPlan.SequenceNumber.ToString("D4");
+            throw new BusinessRuleException(
+                $"Còn tem chờ dán số {sequence} — thông điện thêm 1 dây OK để dùng tem này, hoặc Hủy tem, rồi mới đổi kế hoạch.");
+        }
+
+        if (item.TesterLabelTemplateId == templateId)
+        {
+            return false;
+        }
+
+        item.TesterLabelTemplateId = templateId;
+        return true;
     }
 
     public async Task<ProductionPlanStageDto> PauseAsync(int productionPlanId, int stageId, CancellationToken cancellationToken = default)

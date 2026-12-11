@@ -117,6 +117,8 @@ public partial class MainWindow : Window
 
     public void NavigateToPackingModelConfig() => MainFrame.Navigate(_serviceProvider.GetRequiredService<PackingModelConfigPage>());
 
+    public void NavigateToTesterLabelCalibration() => MainFrame.Navigate(_serviceProvider.GetRequiredService<TesterLabelCalibrationPage>());
+
     /// <summary>Gỡ khóa Closing đúng 1 lần cho luồng "Thoát ứng dụng" chủ động — gọi từ <c>WindowCoordinator.ExitApplication</c>.</summary>
     public void AllowExit() => _exitAllowed = true;
 

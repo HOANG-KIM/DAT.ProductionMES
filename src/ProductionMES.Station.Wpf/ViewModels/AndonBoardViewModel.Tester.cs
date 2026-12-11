@@ -80,6 +80,7 @@ public partial class AndonBoardViewModel
     [NotifyPropertyChangedFor(nameof(IsTesterActive))]
     [NotifyPropertyChangedFor(nameof(IsTesterSwitchOn))]
     [NotifyPropertyChangedFor(nameof(TesterSwitchLabel))]
+    [NotifyPropertyChangedFor(nameof(IsTesterBypass))]
     private TesterModeKind testerModeKind = TesterModeKind.Unknown;
 
     public bool IsTesterModeUnknown => TesterModeKind == TesterModeKind.Unknown;
@@ -231,6 +232,11 @@ public partial class AndonBoardViewModel
             var state = await _testerApiClient.GetStationStateAsync();
             ApplyTesterModeState(state.UseArduino, state.TesterEnabled);
             TesterModeError = string.Empty;
+            if (HasTesterMachine && !IsTesterActive)
+            {
+                // US-29 AC15/AC18: Bypass — đọc lại tem Chờ dán định kỳ (Active thì đọc khi về Ready).
+                await RefreshPendingLabelAsync();
+            }
         }
         catch (Exception ex)
         {
@@ -267,6 +273,7 @@ public partial class AndonBoardViewModel
         }
 
         TesterModeKind = newKind;
+        _ = RefreshPendingLabelAsync();
         if (newKind == TesterModeKind.Active)
         {
             _tester.Start();
@@ -286,7 +293,13 @@ public partial class AndonBoardViewModel
     private void OnTesterChanged()
     {
         var state = _tester.State;
-        if (state == TesterState.WaitScan && _lastTesterState == TesterState.Ready)
+        if (state == TesterState.Ready && _lastTesterState != TesterState.Ready)
+        {
+            // US-29 AC16: về Ready (hết kết quả đang giữ) -> đọc lại tem Chờ dán để hiện nút "Hủy tem" khi còn tem.
+            _ = RefreshPendingLabelAsync();
+        }
+
+        if (state == TesterState.WaitScan && _lastTesterState is TesterState.Ready or TesterState.Printing)
         {
             // Vừa có kết quả OK mới: bỏ thông báo cũ ("Chưa thông điện"...) để chữ "QUÉT MÃ QR" nổi bật.
             ClearTesterNotice();
@@ -307,6 +320,7 @@ public partial class AndonBoardViewModel
         TesterMachineInfo = active ? BuildMachineInfo() : string.Empty;
         CanDiscardTesterResult = active && _tester.CanDiscard;
         CanRetryTesterSave = active && _tester.CanRetrySave;
+        SyncTesterLabelState();
     }
 
     private string BuildMachineInfo()
@@ -327,7 +341,8 @@ public partial class AndonBoardViewModel
         TesterState.WaitScan => FreezeBrush("#4CAF50"),
         TesterState.Disconnected => FreezeBrush("#E53935"),
         TesterState.Saving when _tester.CanRetrySave => FreezeBrush("#E53935"),
-        TesterState.Binding or TesterState.Saving or TesterState.Discarding => FreezeBrush("#FFC107"),
+        TesterState.Printing when _tester.CanRetryLabel || _tester.CanReprint => FreezeBrush("#E53935"),
+        TesterState.Printing or TesterState.Binding or TesterState.Saving or TesterState.Discarding => FreezeBrush("#FFC107"),
         _ => FreezeBrush("#D5DAE3"),
     };
 
@@ -368,6 +383,9 @@ public partial class AndonBoardViewModel
             case TesterNoticeKind.NoResponse:
             case TesterNoticeKind.MachineError:
             case TesterNoticeKind.SaveFailed:
+            case TesterNoticeKind.LabelIssueFailed:
+            case TesterNoticeKind.LabelPrintFailed:
+            case TesterNoticeKind.LabelMismatch:
                 ShowTesterNotice(TesterNoticeSeverity.Error, notice.Message);
                 return;
 
@@ -435,6 +453,11 @@ public partial class AndonBoardViewModel
 
                 case TesterScanOutcomeKind.ServerError:
                     ShowErrorBanner(tagCode, outcome.Message);
+                    break;
+
+                case TesterScanOutcomeKind.LabelMismatch:
+                    // US-29 AC12: SAI TEM — không BIND, máy vẫn khóa (controller đã ghi event LABEL_MISMATCH).
+                    ShowTesterNotice(TesterNoticeSeverity.Error, outcome.Message);
                     break;
 
                 case TesterScanOutcomeKind.Aborted:

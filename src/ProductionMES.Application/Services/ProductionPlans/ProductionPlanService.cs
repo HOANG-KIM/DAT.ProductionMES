@@ -48,7 +48,7 @@ public class ProductionPlanService : IProductionPlanService
             Customer = request.Customer,
             Model = request.Model,
             Lot = request.Lot,
-            Revision = request.Revision,
+            Revision = request.Revision?.Trim(),
             PlannedQuantity = request.PlannedQuantity,
             TaktTimeSeconds = request.TaktTimeSeconds,
             StartTime = request.StartTime,
@@ -57,6 +57,7 @@ public class ProductionPlanService : IProductionPlanService
 
         var repository = _unitOfWork.Repository<ProductionPlan>();
         await repository.AddAsync(productionPlan, cancellationToken);
+        await RememberModelTaktTimeAsync(request.Model, request.TaktTimeSeconds, updatedByUserName, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ToDtoAsync(productionPlan, cancellationToken);
@@ -94,11 +95,16 @@ public class ProductionPlanService : IProductionPlanService
         // — khác hẳn cơ chế Confirm=true ở trên (Quantity/TaktTime), rule này KHÔNG có đường Confirm để bỏ qua,
         // không lọc theo PlanStatus/Result, vì lịch sử scan cũ đã gắn snapshot (US-10) với đúng giá trị hiện tại,
         // sửa sẽ làm traceability sai lệch giữa "kế hoạch hiện tại" và "kế hoạch tại thời điểm đã scan".
+        // US-32 AC3 (05/12/2026): ngoại lệ DUY NHẤT — kế hoạch cũ (tạo trước khi Revision bắt buộc) còn trống
+        // Revision thì được BỔ SUNG dù đã có scan (scan cũ giữ snapshot Revision trống như lúc scan), nếu không kế
+        // hoạch đó không thể chạy tiếp. Đã có Revision rồi thì vẫn khóa tuyệt đối như cũ.
+        var requestRevision = request.Revision?.Trim();
+        var revisionFilledIn = string.IsNullOrWhiteSpace(productionPlan.Revision) && !string.IsNullOrWhiteSpace(requestRevision);
         var identityFieldsChanged =
             request.Customer != productionPlan.Customer ||
             request.Model != productionPlan.Model ||
             request.Lot != productionPlan.Lot ||
-            request.Revision != productionPlan.Revision;
+            (requestRevision != productionPlan.Revision && !revisionFilledIn);
 
         if (identityFieldsChanged)
         {
@@ -121,17 +127,71 @@ public class ProductionPlanService : IProductionPlanService
         productionPlan.Customer = request.Customer;
         productionPlan.Model = request.Model;
         productionPlan.Lot = request.Lot;
-        productionPlan.Revision = request.Revision;
+        productionPlan.Revision = requestRevision;
         productionPlan.PlannedQuantity = request.PlannedQuantity;
         productionPlan.TaktTimeSeconds = request.TaktTimeSeconds;
         productionPlan.StartTime = request.StartTime;
         productionPlan.OperatorNames = request.OperatorNames;
 
         repository.Update(productionPlan);
+        await RememberModelTaktTimeAsync(request.Model, request.TaktTimeSeconds, updatedByUserName, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ToDtoAsync(productionPlan, cancellationToken);
     }
+
+    public async Task<ModelTaktTimeDto?> GetModelTaktTimeAsync(string model, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            return null;
+        }
+
+        var normalized = NormalizeModel(model);
+        var entity = (await _unitOfWork.Repository<ModelTaktTime>()
+            .FindAsync(x => x.ModelNormalized == normalized, cancellationToken)).FirstOrDefault();
+
+        return entity is null ? null : new ModelTaktTimeDto
+        {
+            Model = entity.Model,
+            TaktTimeSeconds = entity.TaktTimeSeconds,
+            UpdatedAtUtc = entity.UpdatedAtUtc,
+            UpdatedByUserName = entity.UpdatedByUserName,
+        };
+    }
+
+    /// <summary>
+    /// US-30/AC1: lưu/ghi đè takt time theo Model — chỉ Add/Update vào UnitOfWork, KHÔNG SaveChanges riêng để cùng
+    /// 1 lần lưu (cùng transaction) với kế hoạch. Không đụng kế hoạch/scan cũ (AC4).
+    /// </summary>
+    private async Task RememberModelTaktTimeAsync(string model, decimal taktTimeSeconds, string? updatedByUserName, CancellationToken cancellationToken)
+    {
+        var trimmed = model.Trim();
+        var normalized = NormalizeModel(model);
+        var repository = _unitOfWork.Repository<ModelTaktTime>();
+        var existing = (await repository.FindAsync(x => x.ModelNormalized == normalized, cancellationToken)).FirstOrDefault();
+
+        if (existing is null)
+        {
+            await repository.AddAsync(new ModelTaktTime
+            {
+                Model = trimmed,
+                ModelNormalized = normalized,
+                TaktTimeSeconds = taktTimeSeconds,
+                UpdatedAtUtc = DateTime.UtcNow,
+                UpdatedByUserName = updatedByUserName,
+            }, cancellationToken);
+            return;
+        }
+
+        existing.Model = trimmed;
+        existing.TaktTimeSeconds = taktTimeSeconds;
+        existing.UpdatedAtUtc = DateTime.UtcNow;
+        existing.UpdatedByUserName = updatedByUserName;
+        repository.Update(existing);
+    }
+
+    private static string NormalizeModel(string model) => model.Trim().ToUpperInvariant();
 
     public async Task<ProductionPlanDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {

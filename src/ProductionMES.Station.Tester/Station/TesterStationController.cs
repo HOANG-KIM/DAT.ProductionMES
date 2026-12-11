@@ -27,6 +27,7 @@ public sealed class TesterStationController : IDisposable
     private readonly TesterOptions _options;
     private readonly ITesterLog _log;
     private readonly Func<DateTime> _now;
+    private readonly ITesterLabelGateway? _labels;
 
     private TesterState _state = TesterState.Stopped;
     private HeldResult? _held;
@@ -38,6 +39,7 @@ public sealed class TesterStationController : IDisposable
     private bool _linkLostLogged;
     private bool _disposed;
     private string? _lastResultGoldenCrc;
+    private DateTime? _testingSince;
     private string? _discardApprover;
     private TesterState _stateBeforeDiscard = TesterState.WaitScan;
 
@@ -48,7 +50,8 @@ public sealed class TesterStationController : IDisposable
         ITesterScheduler scheduler,
         TesterOptions options,
         ITesterLog log,
-        Func<DateTime>? now = null)
+        Func<DateTime>? now = null,
+        ITesterLabelGateway? labels = null)
     {
         _link = link;
         _api = api;
@@ -57,6 +60,7 @@ public sealed class TesterStationController : IDisposable
         _options = options;
         _log = log;
         _now = now ?? (() => DateTime.Now);
+        _labels = labels;
 
         _link.PortOpened += OnLinkPortOpened;
         _link.PortClosed += OnLinkPortClosed;
@@ -99,6 +103,16 @@ public sealed class TesterStationController : IDisposable
         TesterState.Stopped => string.Empty,
         TesterState.Disconnected => TesterTexts.Disconnected,
         TesterState.Ready => TesterTexts.Ready,
+        TesterState.Printing => _held switch
+        {
+            { LabelInFlight: true } => TesterTexts.Printing,
+            { Label: null } => TesterTexts.LabelIssueFailed,
+            { PrintFailed: true } => TesterTexts.LabelPrintFailed,
+            _ => TesterTexts.Printing,
+        },
+        TesterState.WaitScan when _labels is not null && _held?.Label is { } label => label.IsReused && label.PrintCount > 0
+            ? TesterTexts.ReuseLabel(label.SequenceDisplay)
+            : TesterTexts.StickAndScan(label.SequenceDisplay),
         TesterState.WaitScan => TesterTexts.WaitScan,
         TesterState.Binding => TesterTexts.Binding,
         TesterState.Saving => _held switch
@@ -119,8 +133,30 @@ public sealed class TesterStationController : IDisposable
 
     /// <summary>"Hủy kết quả" (cần Tổ trưởng): ở WaitScan, hoặc ở Saving khi lưu lỗi (AC11).</summary>
     public bool CanDiscard => _pending is null && _held is { } h
-        && (_state == TesterState.WaitScan
+        && ((_state == TesterState.WaitScan && !h.LabelInFlight)
+            || (_state == TesterState.Printing && !h.LabelInFlight)
             || (_state == TesterState.Saving && h.SaveFailed && !h.DbSaved && !h.SaveInFlight));
+
+    /// <summary>true khi controller chạy luồng in tem QR (US-29) — có <see cref="ITesterLabelGateway"/>.</summary>
+    public bool LabelMode => _labels is not null;
+
+    /// <summary>Tem QR của kết quả đang giữ (đã xin được mã) — null nếu chưa có.</summary>
+    public TesterLabel? CurrentLabel => _held?.Label;
+
+    /// <summary>"Thử lại" xin mã tem (AC11): đang Printing mà xin mã lỗi.</summary>
+    public bool CanRetryLabel => _labels is not null && _state == TesterState.Printing && _pending is null
+        && _held is { Label: null, LabelInFlight: false };
+
+    /// <summary>"In lại" (AC11/AC13): có tem, đang chờ dán hoặc in lỗi, không có thao tác nào đang chạy.</summary>
+    public bool CanReprint => _labels is not null && _pending is null
+        && _held is { Label: not null, LabelInFlight: false }
+        && (_state == TesterState.WaitScan || (_state == TesterState.Printing && _held.PrintFailed));
+
+    /// <summary>
+    /// true khi lần "In lại" tiếp theo cần Tổ trưởng duyệt (AC13: mọi lần in lại) — chỉ đúng khi <see cref="CanReprint"/>.
+    /// Không cần duyệt khi tem in lần đầu bị lỗi (PrintCount = 0) hoặc lần in lại đã duyệt + tính lượt nhưng in lỗi.
+    /// </summary>
+    public bool ReprintNeedsApproval => _held is { Label: { PrintCount: >= 1 }, ReprintCounted: false };
 
     /// <summary>"Thử lại" ở Saving khi lưu lỗi / chưa nhận UNLOCKED (AC13).</summary>
     public bool CanRetrySave => _state == TesterState.Saving && _pending is null && _held is { } h
@@ -154,6 +190,7 @@ public sealed class TesterStationController : IDisposable
         _awaitBusyPong = false;
         _linkLostLogged = false;
         _scanBusy = false;
+        _testingSince = null;
         SetState(TesterState.Disconnected);
         _link.Start();
     }
@@ -173,6 +210,7 @@ public sealed class TesterStationController : IDisposable
         _awaitingFirstPong = false;
         _awaitBusyPong = false;
         _scanBusy = false;
+        _testingSince = null;
         SetState(TesterState.Stopped);
     }
 
@@ -222,6 +260,9 @@ public sealed class TesterStationController : IDisposable
                 // Không giữ kết quả OK: hỏi thẳng máy để nhận đúng lý do (DÂY NG / Chưa thông điện / Đang thông điện...).
                 StartPending(PendingKind.BindAtReady, TesterCommand.Bind(0), tagCode);
                 return new TesterScanOutcome(TesterScanOutcomeKind.SentToMachine);
+
+            case TesterState.WaitScan when _labels is not null:
+                return HandleLabelScan(tagCode);
 
             case TesterState.WaitScan:
                 return await CheckAndBindAsync(tagCode);
@@ -273,6 +314,33 @@ public sealed class TesterStationController : IDisposable
     // ---------------------------------------------------------------------------------------------------------
     // Quét tem ở WaitScan
     // ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// US-29 AC12: ở <c>WaitScan</c> với tem đã in — quét ĐÚNG mã vừa in thì BIND (không gọi <c>CheckTagAsync</c>: mã mới sinh
+    /// không thể trùng và đây là công đoạn đầu; server vẫn kiểm tra FR-08 khi lưu); quét mã khác -> "SAI TEM", không BIND,
+    /// máy vẫn khóa, ghi event <see cref="TesterEventType.LabelMismatch"/>.
+    /// </summary>
+    private TesterScanOutcome HandleLabelScan(string tagCode)
+    {
+        var held = _held!;
+        if (held.Label is not { } label || held.LabelInFlight)
+        {
+            return new TesterScanOutcome(TesterScanOutcomeKind.Busy, TesterTexts.ScanBusy);
+        }
+
+        if (!string.Equals(tagCode.Trim(), label.TagCode, StringComparison.Ordinal))
+        {
+            var message = TesterTexts.WrongLabel(label.SequenceDisplay);
+            RecordEvent(new TesterEvent(TesterEventType.LabelMismatch, tagCode, held.Seq, $"Quét '{tagCode}' thay vì tem số {label.SequenceDisplay}."));
+            Notice(TesterNoticeKind.LabelMismatch, message, tagCode);
+            return new TesterScanOutcome(TesterScanOutcomeKind.LabelMismatch, message);
+        }
+
+        held.TagCode = label.TagCode;
+        SetState(TesterState.Binding);
+        StartPending(PendingKind.BindHeld, TesterCommand.Bind(held.Seq), label.TagCode);
+        return new TesterScanOutcome(TesterScanOutcomeKind.Bound);
+    }
 
     private async Task<TesterScanOutcome> CheckAndBindAsync(string tagCode)
     {
@@ -407,6 +475,7 @@ public sealed class TesterStationController : IDisposable
 
         if (previousBoot is not null && !string.Equals(previousBoot, hello.BootId, StringComparison.OrdinalIgnoreCase))
         {
+            _testingSince = null;
             // Máy đã reset: kết quả đang chờ (nếu có) mất (US-14 AC5).
             if (_held is { } held)
             {
@@ -428,6 +497,8 @@ public sealed class TesterStationController : IDisposable
 
     private void HandlePong(PongMessage pong)
     {
+        TrackTestingStart(pong);
+
         // Cờ "chưa có mẫu" theo PONG: ST=NO_SAMPLE bật; trạng thái khác thì giữ theo GM đã biết (HELLO/RESULT).
         if (pong.State == MachineState.NoSample)
         {
@@ -455,6 +526,27 @@ public sealed class TesterStationController : IDisposable
         RaiseChanged();
     }
 
+    /// <summary>
+    /// US-29 AC5: ghi nhận thời điểm đầu tiên thấy máy ở <c>TESTING</c> (không sửa firmware — chỉ dựa PONG). Giữ nguyên qua
+    /// các PONG TESTING tiếp theo; xóa khi máy về trạng thái không còn liên quan tới 1 lượt kiểm tra (IDLE/NO_SAMPLE/...).
+    /// WAIT_BIND/BINDING KHÔNG xóa vì RESULT có thể đến sau PONG đó.
+    /// </summary>
+    private void TrackTestingStart(PongMessage pong)
+    {
+        switch (pong.State)
+        {
+            case MachineState.Testing:
+                _testingSince ??= _now();
+                break;
+            case MachineState.WaitBind:
+            case MachineState.Binding:
+                break;
+            default:
+                _testingSince = null;
+                break;
+        }
+    }
+
     /// <summary>Đồng bộ lại theo PONG đầu tiên sau khi (tái) kết nối — bảng spec-app 7.3 / US-14 AC5.</summary>
     private void SyncAfterConnect(PongMessage pong)
     {
@@ -472,8 +564,8 @@ public sealed class TesterStationController : IDisposable
         {
             if (held is not null && held.Seq == machineSeq)
             {
-                // Máy vẫn giữ đúng kết quả App giữ -> tiếp tục WaitScan.
-                SetState(TesterState.WaitScan);
+                // Máy vẫn giữ đúng kết quả App giữ -> tiếp tục WaitScan (US-29: hoặc Printing nếu chưa xin/in xong tem).
+                ResumeLabelState(held);
                 return;
             }
 
@@ -593,7 +685,8 @@ public sealed class TesterStationController : IDisposable
                     ClearPending();
                 }
 
-                if (_held is null || _held.Seq != result.Seq)
+                var isNewResult = _held is null || _held.Seq != result.Seq;
+                if (isNewResult)
                 {
                     if (BootId is null)
                     {
@@ -601,10 +694,30 @@ public sealed class TesterStationController : IDisposable
                         _link.Send(TesterCommand.HelloQuery());
                     }
 
-                    _held = new HeldResult(result.Seq, result.GoldenCrc, BootId ?? string.Empty, _now());
+                    var received = _now();
+                    _held = new HeldResult(result.Seq, result.GoldenCrc, BootId ?? string.Empty, received)
+                    {
+                        // US-29 AC5: thời điểm thấy TESTING qua PONG (null nếu không bắt được -> server tính theo takt time).
+                        TestStartedAt = _testingSince is { } since && since <= received ? since : null,
+                    };
+                    _testingSince = null;
                 }
 
-                SetState(TesterState.WaitScan);
+                if (_labels is null)
+                {
+                    SetState(TesterState.WaitScan);
+                }
+                else if (isNewResult)
+                {
+                    // US-29 AC10: OK -> xin mã + in tem trước khi cho quét.
+                    SetState(TesterState.Printing);
+                    StartLabelFlow(_held!);
+                }
+                else
+                {
+                    ResumeLabelState(_held!);
+                }
+
                 if (recovered)
                 {
                     Notice(TesterNoticeKind.ResultRecovered, TesterTexts.ResultRecovered);
@@ -994,6 +1107,218 @@ public sealed class TesterStationController : IDisposable
     }
 
     // ---------------------------------------------------------------------------------------------------------
+    // Xin mã + in tem QR (US-29)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Đưa trạng thái về đúng chỗ khi đã có kết quả đang giữ (đồng bộ lại sau reconnect/restart, RESULT lặp): đã có tem và in
+    /// xong -> <c>WaitScan</c>; còn thiếu tem hoặc in lỗi -> <c>Printing</c> (xin mã lại nếu chưa có tem và không đang chạy).
+    /// Không có <see cref="ITesterLabelGateway"/> -> luồng cũ (<c>WaitScan</c>).
+    /// </summary>
+    private void ResumeLabelState(HeldResult held)
+    {
+        if (_labels is null || (held.Label is not null && !held.PrintFailed))
+        {
+            SetState(TesterState.WaitScan);
+            return;
+        }
+
+        SetState(TesterState.Printing);
+        if (held.Label is null && !held.LabelInFlight)
+        {
+            StartLabelFlow(held);
+        }
+    }
+
+    /// <summary>"Thử lại" sau khi xin mã tem lỗi (AC11) — idempotent theo (BootId, Seq) nên an toàn gọi lại.</summary>
+    public bool RetryLabel()
+    {
+        if (!CanRetryLabel)
+        {
+            return false;
+        }
+
+        StartLabelFlow(_held!);
+        return true;
+    }
+
+    private void StartLabelFlow(HeldResult held)
+    {
+        if (_labels is null || held.LabelInFlight)
+        {
+            return;
+        }
+
+        held.LabelInFlight = true;
+        held.PrintFailed = false;
+        held.LabelError = null;
+        var generation = _generation;
+        var issue = new TesterLabelIssue(
+            string.IsNullOrEmpty(held.BootId) ? BootId ?? string.Empty : held.BootId,
+            held.Seq,
+            held.TestStartedAt,
+            held.ReceivedAt);
+
+        _ = RunLabelFlowAsync(held, generation, issue);
+        RaiseChanged();
+    }
+
+    private async Task RunLabelFlowAsync(HeldResult held, int generation, TesterLabelIssue issue)
+    {
+        TesterLabel? label = null;
+        Exception? issueError = null;
+        Exception? printError = null;
+        try
+        {
+            label = await _labels!.IssueAsync(issue, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            issueError = ex;
+        }
+
+        // Tem đã in từ trước (tem chờ dán dùng lại) thì KHÔNG in nữa (AC14).
+        if (label is not null && label.PrintCount == 0)
+        {
+            try
+            {
+                await _labels!.PrintAsync(label, CancellationToken.None);
+                label = await _labels.RegisterPrintedAsync(label.Id, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                printError = ex;
+            }
+        }
+
+        _dispatcher.Post(() => OnLabelFlowCompleted(held, generation, label, issueError, printError));
+    }
+
+    private void OnLabelFlowCompleted(HeldResult held, int generation, TesterLabel? label, Exception? issueError, Exception? printError)
+    {
+        held.LabelInFlight = false;
+        if (generation != _generation || !ReferenceEquals(_held, held))
+        {
+            // Công tắc tắt/bật lại, rút dây, máy reset trong lúc xin mã/in: tem (nếu đã cấp) vẫn Chờ dán trên server và sẽ được dùng lại (AC14).
+            RaiseChanged();
+            return;
+        }
+
+        if (label is null)
+        {
+            held.LabelError = issueError?.Message ?? "Không xin được mã tem.";
+            _log.Warn($"Xin mã tem SEQ={held.Seq} thất bại: {held.LabelError}");
+            Notice(TesterNoticeKind.LabelIssueFailed, $"Xin mã tem thất bại: {held.LabelError}");
+            RaiseChanged();
+            return;
+        }
+
+        held.Label = label;
+        held.TagCode = null;
+        if (printError is not null)
+        {
+            held.PrintFailed = true;
+            _log.Warn($"In tem số {label.SequenceDisplay} thất bại: {printError.Message}");
+            Notice(TesterNoticeKind.LabelPrintFailed, $"In tem lỗi: {printError.Message}", label.TagCode);
+            RaiseChanged();
+            return;
+        }
+
+        if (label.IsReused && label.PrintCount > 0)
+        {
+            Notice(TesterNoticeKind.LabelReused, TesterTexts.ReuseLabel(label.SequenceDisplay), label.TagCode);
+        }
+
+        // Mất kết nối trong lúc in: giữ nguyên Disconnected, đồng bộ lại sẽ đưa về WaitScan (ResumeLabelState).
+        if (_state == TesterState.Printing)
+        {
+            SetState(TesterState.WaitScan);
+        }
+        else
+        {
+            RaiseChanged();
+        }
+    }
+
+    /// <summary>
+    /// "In lại" tem hiện tại (AC11/AC13) — luôn in ĐÚNG mã cũ. Tem in lần đầu lỗi (PrintCount = 0) hoặc lần in lại trước đã tính
+    /// lượt mà in lỗi: in lại không tính thêm lượt. Ngược lại tính 1 lượt in lại trên server TRƯỚC khi in; mọi lần in lại
+    /// (<see cref="ReprintNeedsApproval"/>) phải truyền token Tổ trưởng đã đăng nhập (permission <c>TesterLabel.Reprint</c>).
+    /// </summary>
+    public async Task<TesterReprintOutcome> ReprintAsync(string? approverAccessToken = null)
+    {
+        if (!CanReprint)
+        {
+            return new TesterReprintOutcome(TesterReprintOutcomeKind.NotAllowed, TesterTexts.ScanBusy);
+        }
+
+        var held = _held!;
+        var label = held.Label!;
+        if (ReprintNeedsApproval && string.IsNullOrEmpty(approverAccessToken))
+        {
+            return new TesterReprintOutcome(TesterReprintOutcomeKind.NeedsApproval);
+        }
+
+        var generation = _generation;
+        held.LabelInFlight = true;
+        var wasPrintFailedState = _state == TesterState.Printing;
+        RaiseChanged();
+
+        try
+        {
+            if (label.PrintCount == 0)
+            {
+                await _labels!.PrintAsync(label, CancellationToken.None);
+                label = await _labels.RegisterPrintedAsync(label.Id, CancellationToken.None);
+            }
+            else
+            {
+                if (!held.ReprintCounted)
+                {
+                    label = await _labels!.CountReprintAsync(label.Id, approverAccessToken!, CancellationToken.None);
+                    held.Label = label;
+                    held.ReprintCounted = true;
+                }
+
+                await _labels!.PrintAsync(label, CancellationToken.None);
+                held.ReprintCounted = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            held.LabelInFlight = false;
+            if (generation == _generation && ReferenceEquals(_held, held))
+            {
+                held.PrintFailed = true;
+                Notice(TesterNoticeKind.LabelPrintFailed, $"In tem lỗi: {ex.Message}", label.TagCode);
+            }
+
+            RaiseChanged();
+            return new TesterReprintOutcome(TesterReprintOutcomeKind.Failed, ex.Message);
+        }
+
+        held.LabelInFlight = false;
+        if (generation != _generation || !ReferenceEquals(_held, held))
+        {
+            RaiseChanged();
+            return new TesterReprintOutcome(TesterReprintOutcomeKind.Done);
+        }
+
+        held.Label = label;
+        held.PrintFailed = false;
+        if (wasPrintFailedState && _state == TesterState.Printing)
+        {
+            SetState(TesterState.WaitScan);
+        }
+        else
+        {
+            RaiseChanged();
+        }
+
+        return new TesterReprintOutcome(TesterReprintOutcomeKind.Done);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
     // Lệnh chờ phản hồi + timeout
     // ---------------------------------------------------------------------------------------------------------
 
@@ -1145,6 +1470,23 @@ public sealed class TesterStationController : IDisposable
         public bool SavedUnacked { get; set; }
 
         public string? SaveError { get; set; }
+
+        /// <summary>US-29 AC5: thời điểm thấy máy TESTING qua PONG; null = không bắt được.</summary>
+        public DateTime? TestStartedAt { get; init; }
+
+        /// <summary>US-29: tem QR đã cấp cho kết quả này; null = chưa xin được.</summary>
+        public TesterLabel? Label { get; set; }
+
+        /// <summary>Đang xin mã / in / in lại.</summary>
+        public bool LabelInFlight { get; set; }
+
+        public string? LabelError { get; set; }
+
+        /// <summary>Có tem nhưng lệnh in lỗi — chờ "In lại" (không tính lượt in lại nếu là lần in đầu).</summary>
+        public bool PrintFailed { get; set; }
+
+        /// <summary>Đã tính 1 lượt in lại trên server cho lần in lại hiện tại nhưng in lỗi -> lần "In lại" kế tiếp không tính nữa.</summary>
+        public bool ReprintCounted { get; set; }
     }
 
     private static bool IsEmptyGoldenCrc(string goldenCrc)

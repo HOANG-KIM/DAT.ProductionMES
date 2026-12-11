@@ -71,6 +71,14 @@ export function AppLayout() {
       });
     }
 
+    if (hasPermission('QrLabelConfig.View')) {
+      catalogItems.push({
+        key: '/qr-label-config',
+        icon: <InboxOutlined />,
+        label: 'Cấu hình tem QR',
+      });
+    }
+
     const reportItems: MenuProps['items'] = [];
 
     if (hasPermission('Report.View')) {

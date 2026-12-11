@@ -32,7 +32,7 @@
   - Then hệ thống tự quy đổi sang số giây nguyên để tính sản lượng chuẩn/giờ (AC3, FR-06) và gửi lên API dưới dạng giây; nếu nhập giây > 59 hoặc ký tự không hợp lệ, hệ thống từ chối lưu và báo lỗi rõ ràng, không tự sửa ngầm
   - Danh sách kế hoạch (DataGrid, cột "Takt") và màn hình "Chọn kế hoạch" (US-05b AC4) hiển thị lại đúng định dạng mm:ss, không hiển thị số giây thô
   - **Ngoại lệ khi xoá trắng** *(bổ sung 17/08/2026, vòng 2)*: riêng ô "Takt time" — nếu Tổ trưởng xoá trắng nội dung rồi rời khỏi ô (mất focus) mà không nhập lại, hệ thống tự hiển thị lại "0:00" (0 phút 00 giây, đúng định dạng mm:ss chuẩn của hệ thống) thay vì để trống. Ngoại lệ này CHỈ áp dụng cho trường hợp rỗng lúc mất focus; các trường hợp nhập sai định dạng khác (vd giây > 59, ký tự không hợp lệ) vẫn giữ nguyên hành vi ở trên (từ chối lưu, báo lỗi, không tự sửa ngầm). Trong lúc ô còn đang giữ focus (đang gõ dở), chuỗi rỗng tạm thời vẫn được phép, không bị ép ngay.
-- **AC2 — Revision được để trống**
+- **AC2 — ~~Revision được để trống~~** *(thay bởi US-32 AC1 ngày 05/12/2026: Revision **bắt buộc** — xem [US-32](../US-32-revision-bat-buoc-hien-thi-andon-in-tem/README.md))*
   - Given Tổ trưởng đang nhập kế hoạch mới
   - When để trống ô Revision
   - Then hệ thống vẫn cho lưu bình thường, không bắt buộc

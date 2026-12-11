@@ -16,4 +16,13 @@ public interface IPackingLabelGenerator
     /// file .xlsx hợp lệ (thiếu Excel — AC13).
     /// </summary>
     byte[] Generate(byte[] templateContent, PackingLabelData data);
+
+    /// <summary>
+    /// Merge theo danh sách token chữ tự cung cấp + nội dung mã QR (US-29: tem QR trạm thông điện chỉ có
+    /// <c>{{Model}}</c> và <c>{{QrCode}}</c>). Cùng cách xử lý ô/ảnh QR với <see cref="Generate"/>.
+    /// </summary>
+    byte[] GenerateFromTokens(byte[] templateContent, IReadOnlyList<(string Token, string Value)> replacements, string qrContent);
+
+    /// <summary>Như trên, chọn cách sinh ảnh QR (US-31/AC5). Overload 3 tham số = <see cref="QrImageOptions.Packing"/> (US-28, không đổi).</summary>
+    byte[] GenerateFromTokens(byte[] templateContent, IReadOnlyList<(string Token, string Value)> replacements, string qrContent, QrImageOptions qrOptions);
 }

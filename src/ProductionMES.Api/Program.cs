@@ -223,6 +223,15 @@ try
         // US-11/US-12: máy thông điện ESP32 - đổi công tắc và hủy kết quả đang chờ.
         AddPermissionPolicy(PermissionPolicies.TesterModeChange, PermissionResource.TesterMode, PermissionAction.Change);
         AddPermissionPolicy(PermissionPolicies.TesterResultDiscard, PermissionResource.TesterResult, PermissionAction.Discard);
+
+        // US-29: tem QR trạm thông điện (in lại / hủy tem chờ dán / duyệt in tay) và cấu hình tem QR + template.
+        AddPermissionPolicy(PermissionPolicies.TesterLabelReprint, PermissionResource.TesterLabel, PermissionAction.Reprint);
+        AddPermissionPolicy(PermissionPolicies.TesterLabelCancel, PermissionResource.TesterLabel, PermissionAction.Cancel);
+        AddPermissionPolicy(PermissionPolicies.TesterLabelManualPrint, PermissionResource.TesterLabel, PermissionAction.ManualPrint);
+        AddPermissionPolicy(PermissionPolicies.QrLabelConfigView, PermissionResource.QrLabelConfig, PermissionAction.View);
+        AddPermissionPolicy(PermissionPolicies.QrLabelConfigUpdate, PermissionResource.QrLabelConfig, PermissionAction.Update);
+        AddPermissionPolicy(PermissionPolicies.QrLabelConfigDesign, PermissionResource.QrLabelConfig, PermissionAction.Design);
+        AddPermissionPolicy(PermissionPolicies.TesterLabelCalibrate, PermissionResource.TesterLabel, PermissionAction.Calibrate);
     });
     builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 

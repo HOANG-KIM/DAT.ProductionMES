@@ -9,7 +9,7 @@ public class RecordTesterEventRequestValidator : AbstractValidator<RecordTesterE
     public RecordTesterEventRequestValidator()
     {
         RuleFor(x => x.EventType).IsInEnum().WithMessage("Loại sự kiện không hợp lệ.");
-        RuleFor(x => x.TagCode).MaximumLength(100);
+        RuleFor(x => x.TagCode).MaximumLength(150);
         RuleFor(x => x.Detail).MaximumLength(500);
         RuleFor(x => x.ApprovedByUserName).MaximumLength(100);
         RuleFor(x => x.TesterSeq).GreaterThanOrEqualTo(0).When(x => x.TesterSeq.HasValue);

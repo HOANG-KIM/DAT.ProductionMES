@@ -28,4 +28,7 @@ public interface IProductionPlanService
     Task<ProductionPlanDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>US-30/AC2: tra takt time đã ghi nhớ theo Model (trim + không phân biệt hoa/thường); null nếu Model chưa có (AC3).</summary>
+    Task<ModelTaktTimeDto?> GetModelTaktTimeAsync(string model, CancellationToken cancellationToken = default);
 }

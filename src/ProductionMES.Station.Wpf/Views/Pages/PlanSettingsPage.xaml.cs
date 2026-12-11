@@ -83,6 +83,12 @@ public partial class PlanSettingsPage : Page
     /// US-05 AC9 (=US-21a AC4/AC9): rời khỏi ô "Lot" -> tra cứu ngay (không cần rời màn hình) để gợi ý "Tổng SL
     /// Lot" hiện có + breakdown đã chạy OK, hoặc đánh dấu Lot hoàn toàn mới (AC7).
     /// </summary>
+    /// <summary>US-30/AC2-AC3: rời ô Model -> tra takt time đã ghi nhớ và tự điền (hoặc cảnh báo Model mới).</summary>
+    private async void ModelTextBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.LoadModelTaktTimeCommand.ExecuteAsync(null);
+    }
+
     private async void LotTextBox_LostFocus(object sender, RoutedEventArgs e)
     {
         await _viewModel.LoadLotInfoCommand.ExecuteAsync(null);

@@ -123,6 +123,64 @@ public partial class PlanSettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>US-30/AC3: true khi Model đang nhập chưa từng có takt time ghi nhớ — hiện cảnh báo "Model mới — nhập takt time".</summary>
+    [ObservableProperty]
+    private bool isModelTaktNew;
+
+    /// <summary>Model đã tra cứu takt gần nhất (đã trim/upper) — chỉ tra lại + tự điền khi Model THỰC SỰ đổi, để mở
+    /// kế hoạch cũ rồi focus/blur ô Model không ghi đè takt time của kế hoạch đó.</summary>
+    private string _lastTaktLookupModel = string.Empty;
+
+    private static string NormalizeModel(string? model) => (model ?? string.Empty).Trim().ToUpperInvariant();
+
+    /// <summary>
+    /// US-30/AC2-AC3: gọi khi rời ô Model (LostFocus). Model đã có takt ghi nhớ -> tự điền ô Takt time (vẫn sửa
+    /// được); chưa có -> để trống (0:00), bật cảnh báo, vẫn bắt buộc nhập &gt; 0 mới lưu được (validator server).
+    /// Lỗi mạng KHÔNG chặn nhập liệu.
+    /// </summary>
+    [RelayCommand]
+    private async Task LoadModelTaktTimeAsync()
+    {
+        var normalized = NormalizeModel(Model);
+        if (normalized.Length == 0)
+        {
+            IsModelTaktNew = false;
+            _lastTaktLookupModel = string.Empty;
+            return;
+        }
+
+        if (normalized == _lastTaktLookupModel)
+        {
+            return;
+        }
+
+        try
+        {
+            var remembered = await _apiClient.GetModelTaktTimeAsync(Model.Trim());
+            _lastTaktLookupModel = normalized;
+            if (remembered is null)
+            {
+                IsModelTaktNew = true;
+                TaktTimeSeconds = 0;
+                TaktTimeDisplay = TaktTimeFormat.ToDisplay(0);
+                return;
+            }
+
+            IsModelTaktNew = false;
+            TaktTimeSeconds = remembered.TaktTimeSeconds;
+            TaktTimeDisplay = TaktTimeFormat.ToDisplay(remembered.TaktTimeSeconds);
+        }
+        catch (ApiException)
+        {
+        }
+        catch (HttpRequestException)
+        {
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
     /// <summary>Ô chọn Ngày bắt đầu (US-05 AC1d) — ghép với <see cref="StartTimeOfDay"/> thành DateTime đầy đủ lúc Lưu.</summary>
     [ObservableProperty]
     private DateTime? startDate = DateTime.Today;
@@ -266,6 +324,8 @@ public partial class PlanSettingsViewModel : ObservableObject
         PlannedQuantity = 0;
         TaktTimeSeconds = 0;
         TaktTimeDisplay = "0:00";
+        IsModelTaktNew = false;
+        _lastTaktLookupModel = string.Empty;
         StartDate = DateTime.Today;
         StartTimeOfDay = "00:00";
         OperatorNames = string.Empty;
@@ -294,6 +354,8 @@ public partial class PlanSettingsViewModel : ObservableObject
         PlannedQuantity = value.PlannedQuantity;
         TaktTimeSeconds = value.TaktTimeSeconds;
         TaktTimeDisplay = TaktTimeFormat.ToDisplay(value.TaktTimeSeconds);
+        IsModelTaktNew = false;
+        _lastTaktLookupModel = NormalizeModel(value.Model);
         StartDate = value.StartTime.Date;
         StartTimeOfDay = value.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture);
         OperatorNames = value.OperatorNames;
@@ -391,6 +453,13 @@ public partial class PlanSettingsViewModel : ObservableObject
             return;
         }
 
+        // US-32 AC1: Revision bắt buộc — chặn sớm phía client, server vẫn validate lại.
+        if (string.IsNullOrWhiteSpace(Revision))
+        {
+            StatusMessage = "Vui lòng nhập Revision (bắt buộc).";
+            return;
+        }
+
         // US-05 AC7 (=US-21a AC1): chặn sớm phía client khi Lot HOÀN TOÀN MỚI (IsLotNew — cập nhật qua
         // LoadLotInfoAsync, LostFocus ô Lot) mà chưa nhập "Tổng số lượng Lot" — tránh gọi API rồi hiện nhầm popup
         // "Xác nhận lưu thay đổi?" (dành cho AC8 soft-confirm, KHÔNG áp dụng cho rule bắt buộc này — AC7 không có
@@ -448,7 +517,7 @@ public partial class PlanSettingsViewModel : ObservableObject
             Customer = Customer,
             Model = Model,
             Lot = Lot,
-            Revision = string.IsNullOrWhiteSpace(Revision) ? null : Revision,
+            Revision = Revision.Trim(),
             PlannedQuantity = PlannedQuantity,
             TaktTimeSeconds = taktTimeSecondsValue,
             StartTime = startTimeValue,
@@ -486,7 +555,7 @@ public partial class PlanSettingsViewModel : ObservableObject
             Customer = Customer,
             Model = Model,
             Lot = Lot,
-            Revision = string.IsNullOrWhiteSpace(Revision) ? null : Revision,
+            Revision = Revision.Trim(),
             PlannedQuantity = PlannedQuantity,
             TaktTimeSeconds = taktTimeSecondsValue,
             StartTime = startTimeValue,

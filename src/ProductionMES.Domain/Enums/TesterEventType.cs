@@ -32,4 +32,19 @@ public enum TesterEventType
 
     /// <summary>DB_ERROR — lưu Scan lên server lỗi khi đang Saving (US-12 AC13).</summary>
     DbError = 8,
+
+    /// <summary>LABEL_PRINTED — in tem QR lần đầu thành công (US-29 AC19).</summary>
+    LabelPrinted = 9,
+
+    /// <summary>LABEL_REPRINTED — in lại tem (US-29 AC13), kèm người duyệt từ lần thứ 2.</summary>
+    LabelReprinted = 10,
+
+    /// <summary>LABEL_MISMATCH — quét sai tem so với tem vừa in (US-29 AC12).</summary>
+    LabelMismatch = 11,
+
+    /// <summary>LABEL_CANCELLED — Tổ trưởng hủy tem chờ dán (US-29 AC16).</summary>
+    LabelCancelled = 12,
+
+    /// <summary>LABEL_MANUAL_PRINT — in tem bằng tay ở Bypass (US-29 AC17).</summary>
+    LabelManualPrint = 13,
 }

@@ -15,7 +15,7 @@ public class TesterEventLogConfiguration : IEntityTypeConfiguration<TesterEventL
 
         builder.Property(e => e.EventType).IsRequired().HasConversion<string>().HasMaxLength(30);
 
-        builder.Property(e => e.TagCode).HasMaxLength(100);
+        builder.Property(e => e.TagCode).HasMaxLength(150);
         builder.Property(e => e.Detail).HasMaxLength(500);
         builder.Property(e => e.ApprovedByUserName).HasMaxLength(100);
 
