@@ -95,7 +95,7 @@ public class TesterGoldenConfirmationTests
         // Máy trả VOID DISCARD: không giữ gì, không ghi log, không báo "Đã hủy".
         h.Link.Receive("#VOID,SEQ=105,REASON=DISCARD");
         Assert.Empty(h.Api.TestLogs);
-        Assert.Empty(h.Api.Events.Where(e => e.Type == TesterEventType.VoidDiscard));
+        Assert.DoesNotContain(h.Api.Events, e => e.Type == TesterEventType.VoidDiscard);
     }
 
     [Fact]
