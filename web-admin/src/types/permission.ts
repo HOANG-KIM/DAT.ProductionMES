@@ -8,7 +8,7 @@ import type { UserRole } from './auth';
 export type PermissionResource = 'Line' | 'Stage' | 'WorkStation' | 'ProductionPlan' | 'ProductionPlanStage' | 'TesterLabel' | 'QrLabelConfig' | 'TesterLog' | 'TesterGolden';
 
 /** Khớp enum `PermissionAction` backend, serialize dạng chuỗi (mục 10 API-Conventions.md). */
-export type PermissionAction = 'View' | 'Create' | 'Update' | 'Activate' | 'Deactivate' | 'Delete' | 'Reprint' | 'Cancel' | 'ManualPrint' | 'Design' | 'Calibrate' | 'Confirm';
+export type PermissionAction = 'View' | 'Create' | 'Update' | 'Activate' | 'Deactivate' | 'Delete' | 'Reprint' | 'Cancel' | 'ManualPrint' | 'Design' | 'Calibrate' | 'Confirm' | 'Export';
 
 /** Khớp `PermissionDto` (`ProductionMES.Application/DTOs/Permissions/PermissionDto.cs`). */
 export interface Permission {

@@ -5,7 +5,9 @@ import type { Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import type { TesterTestLog, TesterTestLogQuery, TesterTestResult } from '../../types/testerLog';
+import { useAuthStore } from '../../store/authStore';
 import { TesterLogDetailDrawer } from './TesterLogDetailDrawer';
+import { TesterLogExportModal } from './TesterLogExportModal';
 import { RESULT_COLOR, RESULT_LABEL } from './testerLogLabels';
 import { useTesterLogs } from './useTesterLogs';
 
@@ -35,6 +37,8 @@ export function TesterLogPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const canExport = useAuthStore((state) => state.hasPermission('TesterLog.Export'));
 
   const logsQuery = useTesterLogs({ ...filters, page, pageSize });
 
@@ -123,6 +127,7 @@ export function TesterLogPage() {
               Tìm
             </Button>
             <Button onClick={handleReset}>Xóa lọc</Button>
+            {canExport && <Button onClick={() => setIsExportOpen(true)}>Xuất file gửi khách</Button>}
           </Space>
         </Form.Item>
       </Form>
@@ -146,6 +151,7 @@ export function TesterLogPage() {
         scroll={{ x: 1100 }}
       />
 
+      <TesterLogExportModal open={isExportOpen} onClose={() => setIsExportOpen(false)} />
       <TesterLogDetailDrawer logId={selectedId} onClose={() => setSelectedId(null)} />
     </div>
   );

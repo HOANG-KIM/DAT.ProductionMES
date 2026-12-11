@@ -75,4 +75,7 @@ public enum PermissionAction
 
     /// <summary>US-35: Tổ trưởng xác nhận mẫu chuẩn đã cài đúng cho Model của kế hoạch — chỉ có ở <see cref="PermissionResource.TesterGolden"/>.</summary>
     Confirm = 20,
+
+    /// <summary>US-36: xuất file log thông điện gửi khách — chỉ có ở <see cref="PermissionResource.TesterLog"/>.</summary>
+    Export = 21,
 }

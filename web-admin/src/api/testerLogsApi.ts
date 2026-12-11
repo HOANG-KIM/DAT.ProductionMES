@@ -15,3 +15,27 @@ export async function getTesterLogDetail(id: number): Promise<TesterTestLogDetai
   const response = await httpClient.get<TesterTestLogDetail>(`${BASE_PATH}/${id}`);
   return response.data;
 }
+
+/** Tham số xuất file gửi khách (US-36): chọn Lot (1 hoặc nhiều) và/hoặc khoảng ngày; không chọn Lot thì bắt buộc cả `from` và `to`. */
+export interface TesterLogExportQuery {
+  lots: string[];
+  /** Giờ local `YYYY-MM-DDTHH:mm:ss` (không có hậu tố Z). */
+  from?: string;
+  to?: string;
+}
+
+/**
+ * `GET /api/v1/tester/test-logs/export` (US-36) — tải file .xlsx (Summary + Test Log). `lot` truyền lặp lại
+ * (`lot=A&lot=B`) nên dùng `paramsSerializer` kiểu `repeat`. Trả kèm tên file do server đặt (Content-Disposition).
+ */
+export async function exportTesterLogs(query: TesterLogExportQuery): Promise<{ blob: Blob; fileName: string }> {
+  const params = new URLSearchParams();
+  query.lots.forEach((lot) => params.append('lot', lot));
+  if (query.from) params.append('from', query.from);
+  if (query.to) params.append('to', query.to);
+
+  const response = await httpClient.get<Blob>(`${BASE_PATH}/export`, { params, responseType: 'blob' });
+  const disposition = String(response.headers['content-disposition'] ?? '');
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+  return { blob: response.data, fileName: match ? decodeURIComponent(match[1]) : 'CircuitTestLog.xlsx' };
+}

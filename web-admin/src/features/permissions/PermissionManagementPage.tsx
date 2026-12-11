@@ -41,6 +41,7 @@ const ACTION_LABELS: Record<PermissionAction, string> = {
   Design: 'Thiết kế bố cục tem',
   Calibrate: 'Chỉnh lệch tem theo trạm',
   Confirm: 'Xác nhận mẫu chuẩn',
+  Export: 'Xuất file gửi khách',
 };
 
 interface RoleRow {

@@ -131,6 +131,8 @@ public static class DbSeeder
 
             // US-34 AC6: trang "Log thông điện" — Admin/Manager/Supervisor (cấp 1 lần khi tạo permission, Admin thu hồi được qua UI).
             (PermissionResource.TesterLog, PermissionAction.View),
+            // US-36: xuất Excel log thông điện gửi khách — Admin/Manager/Supervisor.
+            (PermissionResource.TesterLog, PermissionAction.Export),
             // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch — Admin/Supervisor/Manager.
             (PermissionResource.TesterGolden, PermissionAction.Confirm),
         };

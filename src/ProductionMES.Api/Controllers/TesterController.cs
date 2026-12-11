@@ -23,12 +23,14 @@ public class TesterController : ControllerBase
     private readonly ITesterStationService _testerStationService;
     private readonly ITesterLogService _testerLogService;
     private readonly ITesterGoldenService _testerGoldenService;
+    private readonly ITesterLogExportService _testerLogExportService;
 
-    public TesterController(ITesterStationService testerStationService, ITesterLogService testerLogService, ITesterGoldenService testerGoldenService)
+    public TesterController(ITesterStationService testerStationService, ITesterLogService testerLogService, ITesterGoldenService testerGoldenService, ITesterLogExportService testerLogExportService)
     {
         _testerStationService = testerStationService;
         _testerLogService = testerLogService;
         _testerGoldenService = testerGoldenService;
+        _testerLogExportService = testerLogExportService;
     }
 
     /// <summary>
@@ -136,6 +138,19 @@ public class TesterController : ControllerBase
         };
 
         return Ok(await _testerLogService.GetPagedAsync(query, cancellationToken));
+    }
+
+    /// <summary>
+    /// US-36: xuất file Excel log thông điện gửi khách (permission <c>TesterLog.Export</c>) — <c>lot</c> truyền lặp lại để chọn nhiều Lot;
+    /// không chọn Lot thì bắt buộc <c>from</c> + <c>to</c>. Chỉ dòng OK/NG (không REJECTED). Phải khai báo TRƯỚC route <c>{id:int}</c>.
+    /// </summary>
+    [HttpGet("test-logs/export")]
+    [Authorize(Policy = PermissionPolicies.TesterLogExport)]
+    public async Task<IActionResult> ExportTestLogs(
+        [FromQuery] string[]? lot, [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken cancellationToken = default)
+    {
+        var result = await _testerLogExportService.ExportAsync(lot ?? Array.Empty<string>(), from, to, cancellationToken);
+        return File(result.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", result.FileName);
     }
 
     /// <summary>US-34 AC6: chi tiết 1 dòng log — kèm NETS mẫu chuẩn để so với NETS đo được.</summary>
