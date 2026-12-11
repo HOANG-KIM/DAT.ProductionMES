@@ -19,7 +19,40 @@ public interface ITesterScheduler
 public sealed record TagCheckResult(bool Accepted, string? RejectionReason = null, object? Payload = null);
 
 /// <summary>Dữ liệu lưu Scan theo kết quả máy (US-12 AC2).</summary>
-public sealed record TesterScanSave(string TagCode, string BootId, int Seq, string GoldenCrc, string FirmwareVersion, DateTime TestedAt);
+/// <param name="Nets">US-34: <c>NETS</c> đo được của kết quả OK (null = firmware cũ không gửi) — server ghi vào log thông điện cùng giao dịch với Scan.</param>
+/// <param name="StartedAt">US-34: thời điểm thấy máy TESTING (null = server tính theo takt time, như US-29).</param>
+public sealed record TesterScanSave(
+    string TagCode, string BootId, int Seq, string GoldenCrc, string FirmwareVersion, DateTime TestedAt,
+    string? Nets = null, DateTime? StartedAt = null);
+
+/// <summary>Kết quả cuối cùng của 1 lượt máy gửi về (US-34 quyết định 6). <c>Ok</c> do server tự ghi cùng giao dịch lưu Scan, trạm chỉ gửi <c>Ng</c>/<c>Rejected</c>.</summary>
+public enum TesterLogResult
+{
+    Ok,
+    Ng,
+    Rejected,
+}
+
+/// <summary>Dòng log thông điện trạm gửi lên (US-34): NG hoặc REJECTED. Kế hoạch/nhân viên/lỗi do server tự snapshot/tính.</summary>
+public sealed record TesterTestLogEntry(
+    TesterLogResult Result, string BootId, int Seq, string GoldenCrc, string? Nets, string? FirmwareVersion,
+    DateTime? StartedAt, DateTime EndedAt, string? TagCode = null, string? RejectReason = null);
+
+/// <summary>Mẫu chuẩn lấy từ máy (<c>#GOLDEN</c>) để lưu 1 lần cho mỗi GM trên server (US-34 AC3).</summary>
+public sealed record TesterGoldenSave(string GoldenCrc, int Pins, string Nets, string? FirmwareVersion, string? BootId);
+
+/// <summary>Lý do <c>REJECTED</c> ghi vào log thông điện (US-34 quyết định 6).</summary>
+public static class TesterRejectReasons
+{
+    public const string WireRemoved = "Rút dây trước khi quét tem";
+    public const string Discarded = "Tổ trưởng hủy kết quả";
+    public const string MachineReboot = "Máy thông điện khởi động lại";
+    public const string LinkLost = "Mất kết nối máy thông điện";
+    public const string ResultGone = "Máy không còn giữ kết quả";
+    public const string Stopped = "Tắt máy thông điện / đóng App";
+
+    public static string SaveFailed(string message) => $"Lưu lên server thất bại: {message}";
+}
 
 /// <summary>Kết quả lưu — <see cref="Accepted"/> = false nghĩa là server từ chối (vd tem bị chiếm giữa lúc kiểm tra và lúc lưu).</summary>
 public sealed record TesterSaveResult(bool Accepted, string? RejectionReason = null, object? Payload = null);
@@ -57,6 +90,12 @@ public interface ITesterServerApi
 
     /// <summary>US-14 AC12: ghi event log. Controller bắt mọi exception và chỉ ghi file khi lỗi.</summary>
     Task RecordEventAsync(TesterEvent testerEvent, CancellationToken cancellationToken);
+
+    /// <summary>US-34 AC3: lưu mẫu chuẩn (GM chưa có trên server). Idempotent theo GM.</summary>
+    Task SaveGoldenAsync(TesterGoldenSave golden, CancellationToken cancellationToken);
+
+    /// <summary>US-34 AC1/AC2: ghi 1 dòng log thông điện NG / REJECTED. Idempotent theo (trạm, BootId, Seq).</summary>
+    Task RecordTestLogAsync(TesterTestLogEntry entry, CancellationToken cancellationToken);
 }
 
 /// <summary>Trạng thái App đối với máy thông điện (spec-app 7.1).</summary>
@@ -124,7 +163,7 @@ public enum TesterNoticeKind
     /// <summary>"ĐÃ LƯU &lt;mã tem&gt;".</summary>
     Saved,
 
-    /// <summary>"DÂY NG — dùng chế độ Scan NG" (US-12 AC7).</summary>
+    /// <summary>"DÂY NG — ..." (US-12 AC7, US-34 AC1): máy báo NG, hoặc quét QR khi dây NG còn trên jig.</summary>
     WireNg,
 
     /// <summary>"Chưa thông điện" (AC8).</summary>
@@ -177,6 +216,9 @@ public enum TesterNoticeKind
 
     /// <summary>Kết nối máy có lại.</summary>
     LinkRestored,
+
+    /// <summary>US-34 AC5: máy báo OK nhưng trạm chưa có kế hoạch Running — App tự hủy kết quả, không ghi log.</summary>
+    NoActivePlan,
 }
 
 public sealed record TesterNotice(TesterNoticeKind Kind, string Message, string? TagCode = null);
@@ -208,7 +250,19 @@ public static class TesterTexts
     public const string ScanBusy = "Đang xử lý — vui lòng chờ.";
     public const string StateChanged = "Trạng thái máy đã thay đổi trong lúc kiểm tra tem — vui lòng quét lại.";
 
-    public const string WireNg = "DÂY NG — dùng chế độ Scan NG";
+    /// <summary>Quét QR khi dây NG còn trên jig (US-34 AC1) — thay "dùng chế độ Scan NG" cũ: trạm thông điện không dùng Scan NG.</summary>
+    public const string WireNg = "DÂY NG — sửa xong thông điện lại";
+
+    /// <summary>Banner khi máy báo NG: kèm danh sách lỗi HỞ/CHẬP nếu tính được (US-34 AC1).</summary>
+    public static string WireNgWithDefects(string? defects) => string.IsNullOrEmpty(defects) ? "DÂY NG" : $"DÂY NG — {defects}";
+
+    public const string NoActivePlan = "Chưa áp dụng kế hoạch";
+
+    /// <summary>US-34 AC3: không lấy được mẫu chuẩn từ máy sau 2 lần thử — khóa quét.</summary>
+    public const string GoldenUnavailable = "Không đọc được mẫu chuẩn từ máy";
+
+    /// <summary>US-34 AC7: firmware cũ chưa gửi NETS.</summary>
+    public static string FirmwareLegacy(string? firmware) => $"Firmware chưa hỗ trợ log chi tiết (FW {(string.IsNullOrEmpty(firmware) ? "?" : firmware)})";
     public const string NotTested = "Chưa thông điện";
     public const string Testing = "Đang thông điện — chờ kết quả rồi quét lại";
     public const string WireRemoved = "Dây đã bị rút — thông điện lại";

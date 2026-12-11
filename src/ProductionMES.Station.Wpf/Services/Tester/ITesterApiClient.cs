@@ -19,4 +19,10 @@ public interface ITesterApiClient
 
     /// <summary>US-14 AC12: ghi 1 event log sự kiện máy (API Key trạm).</summary>
     Task RecordEventAsync(RecordTesterEventRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>US-34 AC3: đẩy mẫu chuẩn (GM chưa có trên server) lên server (API Key trạm).</summary>
+    Task SaveGoldenAsync(SaveTesterGoldenRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>US-34 AC1/AC2: ghi 1 dòng log thông điện NG/REJECTED (API Key trạm).</summary>
+    Task RecordTestLogAsync(RecordTesterTestLogRequest request, CancellationToken cancellationToken = default);
 }

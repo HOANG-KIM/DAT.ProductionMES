@@ -24,6 +24,7 @@ const RESOURCE_LABELS: Record<PermissionResource, string> = {
   ProductionPlanStage: 'Công đoạn kế hoạch',
   TesterLabel: 'Tem QR thông điện',
   QrLabelConfig: 'Cấu hình tem QR',
+  TesterLog: 'Log thông điện',
 };
 
 const ACTION_LABELS: Record<PermissionAction, string> = {

@@ -87,4 +87,7 @@ public enum PermissionResource
     /// Admin/Supervisor (Supervisor chọn template khi áp dụng kế hoạch), <c>Update</c> chỉ Admin.
     /// </summary>
     QrLabelConfig = 14,
+
+    /// <summary>US-34 AC6: xem log thông điện (web-admin trang "Log thông điện") — Admin/Manager/Supervisor.</summary>
+    TesterLog = 15,
 }

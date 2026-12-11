@@ -232,6 +232,7 @@ try
         AddPermissionPolicy(PermissionPolicies.QrLabelConfigUpdate, PermissionResource.QrLabelConfig, PermissionAction.Update);
         AddPermissionPolicy(PermissionPolicies.QrLabelConfigDesign, PermissionResource.QrLabelConfig, PermissionAction.Design);
         AddPermissionPolicy(PermissionPolicies.TesterLabelCalibrate, PermissionResource.TesterLabel, PermissionAction.Calibrate);
+        AddPermissionPolicy(PermissionPolicies.TesterLogView, PermissionResource.TesterLog, PermissionAction.View);
     });
     builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 

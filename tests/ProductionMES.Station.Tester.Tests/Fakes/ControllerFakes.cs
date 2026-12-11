@@ -127,11 +127,19 @@ public sealed class FakeServerApi : ITesterServerApi
 
     public Func<TesterEvent, Task> OnEvent { get; set; } = _ => Task.CompletedTask;
 
+    public Func<TesterGoldenSave, Task> OnGolden { get; set; } = _ => Task.CompletedTask;
+
+    public Func<TesterTestLogEntry, Task> OnTestLog { get; set; } = _ => Task.CompletedTask;
+
     public List<string> Checks { get; } = new();
 
     public List<TesterScanSave> Saves { get; } = new();
 
     public List<TesterEvent> Events { get; } = new();
+
+    public List<TesterGoldenSave> Goldens { get; } = new();
+
+    public List<TesterTestLogEntry> TestLogs { get; } = new();
 
     public Task<TagCheckResult> CheckTagAsync(string tagCode, CancellationToken cancellationToken)
     {
@@ -149,5 +157,17 @@ public sealed class FakeServerApi : ITesterServerApi
     {
         Events.Add(testerEvent);
         return OnEvent(testerEvent);
+    }
+
+    public Task SaveGoldenAsync(TesterGoldenSave golden, CancellationToken cancellationToken)
+    {
+        Goldens.Add(golden);
+        return OnGolden(golden);
+    }
+
+    public Task RecordTestLogAsync(TesterTestLogEntry entry, CancellationToken cancellationToken)
+    {
+        TestLogs.Add(entry);
+        return OnTestLog(entry);
     }
 }

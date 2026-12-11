@@ -22,6 +22,9 @@ public class CreateTesterScanRequestValidator : AbstractValidator<CreateTesterSc
             .NotEmpty().WithMessage("Thiếu GM (golden matrix CRC) của máy thông điện.")
             .MaximumLength(4).WithMessage("GM tối đa 4 ký tự.");
 
+        RuleFor(x => x.Nets)
+            .MaximumLength(400).WithMessage("NETS tối đa 400 ký tự.");
+
         RuleFor(x => x.FirmwareVersion)
             .NotEmpty().WithMessage("Thiếu phiên bản firmware của máy thông điện.")
             .MaximumLength(16).WithMessage("Phiên bản firmware tối đa 16 ký tự.");

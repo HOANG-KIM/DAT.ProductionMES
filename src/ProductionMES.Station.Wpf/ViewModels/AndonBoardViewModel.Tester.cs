@@ -77,6 +77,7 @@ public partial class AndonBoardViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTesterModeUnknown))]
     [NotifyPropertyChangedFor(nameof(HasTesterMachine))]
+    [NotifyPropertyChangedFor(nameof(IsScanNgButtonVisible))]
     [NotifyPropertyChangedFor(nameof(IsTesterActive))]
     [NotifyPropertyChangedFor(nameof(IsTesterSwitchOn))]
     [NotifyPropertyChangedFor(nameof(TesterSwitchLabel))]
@@ -92,6 +93,9 @@ public partial class AndonBoardViewModel
     public bool IsTesterActive => TesterModeKind == TesterModeKind.Active;
 
     public bool IsTesterSwitchOn => IsTesterActive;
+
+    /// <summary>US-33 AC8: nút "NG" (Chế độ Scan NG, US-18) chỉ hiện ở trạm KHÔNG có máy thông điện.</summary>
+    public bool IsScanNgButtonVisible => !HasTesterMachine;
 
     public string TesterSwitchLabel => IsTesterActive ? "MÁY THÔNG ĐIỆN: BẬT" : "MÁY THÔNG ĐIỆN: TẮT";
 
@@ -132,6 +136,24 @@ public partial class AndonBoardViewModel
     /// <summary>Banner "Máy chưa có mẫu — cần Learn" (US-14 AC8) — không chặn cổng.</summary>
     [ObservableProperty]
     private bool testerNoSample;
+
+    /// <summary>US-34 AC1: banner đỏ "DÂY NG — &lt;lỗi&gt;" (máy báo NG), giữ tới kết quả kế tiếp.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTesterWireNg))]
+    private string testerWireNgText = string.Empty;
+
+    public bool IsTesterWireNg => !string.IsNullOrEmpty(TesterWireNgText);
+
+    /// <summary>US-34 AC3: banner đỏ "Không đọc được mẫu chuẩn từ máy" — chặn quét.</summary>
+    [ObservableProperty]
+    private bool testerGoldenUnavailable;
+
+    /// <summary>US-34 AC7: banner vàng "Firmware chưa hỗ trợ log chi tiết (FW x.y.z)".</summary>
+    [ObservableProperty]
+    private bool testerFirmwareLegacy;
+
+    [ObservableProperty]
+    private string testerFirmwareLegacyText = string.Empty;
 
     /// <summary>"Máy: KẾT NỐI · FW · GM" (US-14 AC9).</summary>
     [ObservableProperty]
@@ -199,6 +221,10 @@ public partial class AndonBoardViewModel
         _tester.Changed += OnTesterChanged;
         _tester.NoticeRaised += OnTesterNotice;
         _tester.ScanSaved += OnTesterScanSaved;
+
+        // US-34 AC5: chưa có kế hoạch Running -> controller tự #DISCARD kết quả OK và không ghi log. Trước lần tải Andon đầu
+        // tiên coi như có kế hoạch (HasActivePlan mặc định false chỉ là giá trị khởi tạo).
+        _tester.HasRunningPlan = () => !_boardLoaded || HasActivePlan;
 
         _testerNoticeTimer = new DispatcherTimer { Interval = TesterNoticeInfoHide };
         _testerNoticeTimer.Tick += (_, _) => ClearTesterNotice();
@@ -317,6 +343,10 @@ public partial class AndonBoardViewModel
         IsTesterConnected = active && _tester.IsConnected;
         IsTesterLinkLost = active && _tester.State == TesterState.Disconnected;
         TesterNoSample = active && _tester.IsConnected && _tester.NoSample;
+        TesterWireNgText = active && _tester.State == TesterState.Ready ? _tester.WireNgText ?? string.Empty : string.Empty;
+        TesterGoldenUnavailable = active && _tester.IsConnected && _tester.GoldenUnavailable;
+        TesterFirmwareLegacy = active && _tester.IsConnected && _tester.FirmwareLacksDetail;
+        TesterFirmwareLegacyText = TesterFirmwareLegacy ? TesterTexts.FirmwareLegacy(_tester.Firmware) : string.Empty;
         TesterMachineInfo = active ? BuildMachineInfo() : string.Empty;
         CanDiscardTesterResult = active && _tester.CanDiscard;
         CanRetryTesterSave = active && _tester.CanRetrySave;
@@ -338,6 +368,7 @@ public partial class AndonBoardViewModel
 
     private Brush BrushForTesterState() => _tester.State switch
     {
+        TesterState.Ready when _tester.WireNgText is not null => FreezeBrush("#E53935"),
         TesterState.WaitScan => FreezeBrush("#4CAF50"),
         TesterState.Disconnected => FreezeBrush("#E53935"),
         TesterState.Saving when _tester.CanRetrySave => FreezeBrush("#E53935"),
@@ -379,7 +410,12 @@ public partial class AndonBoardViewModel
                 ShowTesterNotice(TesterNoticeSeverity.Success, notice.Message);
                 return;
 
+            case TesterNoticeKind.WireNg when notice.Message == _tester.WireNgText:
+                // Banner đỏ "DÂY NG — ..." (TesterWireNgText) đã hiển thị đúng nội dung này — không lặp lại thành thông báo.
+                return;
+
             case TesterNoticeKind.WireNg:
+            case TesterNoticeKind.NoActivePlan:
             case TesterNoticeKind.NoResponse:
             case TesterNoticeKind.MachineError:
             case TesterNoticeKind.SaveFailed:

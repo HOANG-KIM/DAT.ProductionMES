@@ -10,6 +10,7 @@ import { QrLabelConfigPage } from '../features/qr-label-config/QrLabelConfigPage
 import { PermissionManagementPage } from '../features/permissions/PermissionManagementPage';
 import { ProductionReportPage } from '../features/reports/ProductionReportPage';
 import { StageListPage } from '../features/stages/StageListPage';
+import { TesterLogPage } from '../features/tester-logs/TesterLogPage';
 import { UserListPage } from '../features/users/UserListPage';
 import { WorkStationListPage } from '../features/work-stations/WorkStationListPage';
 
@@ -73,6 +74,14 @@ export function AppRoutes() {
             element={
               <PermissionGuard permission="Report.View">
                 <ProductionReportPage />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/tester-logs"
+            element={
+              <PermissionGuard permission="TesterLog.View">
+                <TesterLogPage />
               </PermissionGuard>
             }
           />

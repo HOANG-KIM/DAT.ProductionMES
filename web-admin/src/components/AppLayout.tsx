@@ -89,6 +89,14 @@ export function AppLayout() {
       });
     }
 
+    if (hasPermission('TesterLog.View')) {
+      reportItems.push({
+        key: '/tester-logs',
+        icon: <BarChartOutlined />,
+        label: 'Log thông điện',
+      });
+    }
+
     const adminItems: MenuProps['items'] = [];
 
     if (user?.userRole === 'Admin') {

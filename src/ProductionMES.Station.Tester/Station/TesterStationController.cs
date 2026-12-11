@@ -1,3 +1,4 @@
+using ProductionMES.Shared.Testers;
 using ProductionMES.Station.Tester.Protocol;
 
 namespace ProductionMES.Station.Tester.Station;
@@ -42,6 +43,18 @@ public sealed class TesterStationController : IDisposable
     private DateTime? _testingSince;
     private string? _discardApprover;
     private TesterState _stateBeforeDiscard = TesterState.WaitScan;
+
+    // US-34: mẫu chuẩn + log NG/REJECTED.
+    private readonly Dictionary<string, string> _goldenNets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, TesterGoldenSave> _goldenUnuploaded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _goldenUploaded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _goldenUploading = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<TesterTestLogEntry> _deferredLogs = new();
+    private GoldenFetch? _goldenFetch;
+    private string? _wireNgText;
+    private string? _wireNgGm;
+    private string? _wireNgNets;
+    private (string Boot, int Seq)? _lastNgKey;
 
     public TesterStationController(
         ITesterLink link,
@@ -91,6 +104,30 @@ public sealed class TesterStationController : IDisposable
     /// <summary>BOOT id hiện tại của máy (HELLO gần nhất).</summary>
     public string? BootId { get; private set; }
 
+    /// <summary>
+    /// US-34 AC7: firmware có gửi <c>NETS</c> hay không — <c>null</c> = chưa biết (chưa có RESULT/GOLDEN nào), <c>true</c> = firmware
+    /// mới, <c>false</c> = firmware cũ (RESULT không có NETS hoặc trả <c>ERR,BAD_CMD</c> cho <c>#GOLDEN?</c>).
+    /// </summary>
+    public bool? NetsSupported { get; private set; }
+
+    /// <summary>US-34 AC7: UI hiện banner vàng "Firmware chưa hỗ trợ log chi tiết (FW x.y.z)".</summary>
+    public bool FirmwareLacksDetail => NetsSupported == false;
+
+    /// <summary>US-34 AC3: không đọc được mẫu chuẩn từ máy (đã thử đủ số lần) — chặn quét, banner "Không đọc được mẫu chuẩn từ máy".</summary>
+    public bool GoldenUnavailable { get; private set; }
+
+    /// <summary>
+    /// US-34 AC1: chữ banner đỏ "DÂY NG — &lt;lỗi&gt;" — khác null từ lúc máy báo NG tới khi có kết quả kế tiếp / bắt đầu thông
+    /// điện lại; trong thời gian đó ô quét bị khóa (UI).
+    /// </summary>
+    public string? WireNgText => _wireNgText;
+
+    /// <summary>
+    /// US-34 AC5: trạm hiện có kế hoạch Running hay không (null = không biết, coi như có). Khi trả false: kết quả OK bị tự
+    /// <c>#DISCARD</c> và KHÔNG ghi log, kết quả NG không ghi log.
+    /// </summary>
+    public Func<bool>? HasRunningPlan { get; set; }
+
     /// <summary>SEQ của kết quả OK đang giữ — null nếu không giữ kết quả nào.</summary>
     public int? HeldSeq => _held?.Seq;
 
@@ -102,6 +139,7 @@ public sealed class TesterStationController : IDisposable
     {
         TesterState.Stopped => string.Empty,
         TesterState.Disconnected => TesterTexts.Disconnected,
+        TesterState.Ready when _wireNgText is not null => _wireNgText,
         TesterState.Ready => TesterTexts.Ready,
         TesterState.Printing => _held switch
         {
@@ -186,6 +224,10 @@ public sealed class TesterStationController : IDisposable
         _generation++;
         _held = null;
         ClearPending();
+        CancelGoldenFetch();
+        ClearWireNg();
+        _lastNgKey = null;
+        GoldenUnavailable = false;
         _awaitingFirstPong = true;
         _awaitBusyPong = false;
         _linkLostLogged = false;
@@ -206,6 +248,13 @@ public sealed class TesterStationController : IDisposable
         _generation++;
         _link.Stop();
         ClearPending();
+        CancelGoldenFetch();
+        ClearWireNg();
+        if (_held is { } stoppedHeld)
+        {
+            LogRejected(stoppedHeld, TesterRejectReasons.Stopped);
+        }
+
         _held = null;
         _awaitingFirstPong = false;
         _awaitBusyPong = false;
@@ -247,6 +296,12 @@ public sealed class TesterStationController : IDisposable
         if (_state == TesterState.Disconnected)
         {
             return new TesterScanOutcome(TesterScanOutcomeKind.Blocked, TesterTexts.ScanBlockedDisconnected);
+        }
+
+        if (GoldenUnavailable)
+        {
+            // US-34 AC3: chưa có mẫu chuẩn thì không chắc kết quả/log đúng — khóa quét tới khi đọc được (tự thử lại khi có HELLO/RESULT).
+            return new TesterScanOutcome(TesterScanOutcomeKind.Blocked, TesterTexts.GoldenUnavailable);
         }
 
         if (_scanBusy || _pending is not null)
@@ -410,6 +465,8 @@ public sealed class TesterStationController : IDisposable
 
         var wasConnected = _state != TesterState.Disconnected;
         ClearPending();
+        CancelGoldenFetch();
+        ClearWireNg();
         _awaitBusyPong = false;
         _awaitingFirstPong = true;
         SetState(TesterState.Disconnected);
@@ -441,6 +498,9 @@ public sealed class TesterStationController : IDisposable
             case ResultMessage result:
                 HandleResult(result);
                 break;
+            case GoldenMessage golden:
+                HandleGolden(golden);
+                break;
             case BindOkMessage bindOk:
                 HandleBindOk(bindOk);
                 break;
@@ -466,6 +526,12 @@ public sealed class TesterStationController : IDisposable
     private void HandleHello(HelloMessage hello)
     {
         var previousBoot = BootId;
+        if (Firmware is not null && !string.Equals(Firmware, hello.Firmware, StringComparison.Ordinal))
+        {
+            // Firmware khác (nạp lại) -> phải biết lại có NETS hay không.
+            NetsSupported = null;
+        }
+
         Firmware = hello.Firmware;
         Pins = hello.Pins;
         BootId = hello.BootId;
@@ -476,9 +542,11 @@ public sealed class TesterStationController : IDisposable
         if (previousBoot is not null && !string.Equals(previousBoot, hello.BootId, StringComparison.OrdinalIgnoreCase))
         {
             _testingSince = null;
+            ClearWireNg();
             // Máy đã reset: kết quả đang chờ (nếu có) mất (US-14 AC5).
             if (_held is { } held)
             {
+                LogRejected(held, TesterRejectReasons.MachineReboot);
                 RecordEvent(new TesterEvent(TesterEventType.VoidReboot, held.TagCode, held.Seq, $"BOOT {previousBoot} -> {hello.BootId}"));
                 ClearPending();
                 _awaitBusyPong = false;
@@ -492,6 +560,7 @@ public sealed class TesterStationController : IDisposable
             }
         }
 
+        EnsureGolden(hello.GoldenCrc);
         RaiseChanged();
     }
 
@@ -537,6 +606,8 @@ public sealed class TesterStationController : IDisposable
         {
             case MachineState.Testing:
                 _testingSince ??= _now();
+                // US-34 AC1: bắt đầu thông điện lại -> bỏ banner DÂY NG của lượt trước.
+                ClearWireNg();
                 break;
             case MachineState.WaitBind:
             case MachineState.Binding:
@@ -557,6 +628,7 @@ public sealed class TesterStationController : IDisposable
             Notice(TesterNoticeKind.LinkRestored, TesterTexts.LinkRestored);
         }
 
+        ClearWireNg();
         var held = _held;
         var machineSeq = pong.Seq;
 
@@ -602,6 +674,7 @@ public sealed class TesterStationController : IDisposable
             else
             {
                 // Máy đã hủy (mất link quá lâu) -> kết quả của App không còn hiệu lực.
+                LogRejected(held, TesterRejectReasons.LinkLost);
                 RecordEvent(new TesterEvent(TesterEventType.VoidLinkLost, held.TagCode, held.Seq, "Máy không còn giữ kết quả sau khi kết nối lại."));
                 Notice(TesterNoticeKind.ResultVoidedByMachine, TesterTexts.ResultVoidedByMachine);
             }
@@ -614,6 +687,7 @@ public sealed class TesterStationController : IDisposable
     {
         if (previousHeld is not null)
         {
+            LogRejected(previousHeld, TesterRejectReasons.LinkLost);
             RecordEvent(new TesterEvent(TesterEventType.VoidLinkLost, previousHeld.TagCode, previousHeld.Seq, $"Kết quả cũ bị thay thế: {detail}."));
             _held = null;
         }
@@ -641,6 +715,7 @@ public sealed class TesterStationController : IDisposable
             return;
         }
 
+        LogRejected(held, TesterRejectReasons.ResultGone);
         RecordEvent(new TesterEvent(TesterEventType.BindFail, held.TagCode, held.Seq, $"Sau BUSY máy báo ST={pong.RawState},SEQ={pong.Seq} — mất kết quả."));
         _held = null;
         SetState(TesterState.Ready);
@@ -660,11 +735,22 @@ public sealed class TesterStationController : IDisposable
             return;
         }
 
-        if (!string.Equals(result.Result, "OK", StringComparison.OrdinalIgnoreCase))
+        if (result.Kind == TesterResultKind.Ng)
         {
-            _log.Warn($"RESULT với R={result.Result} (firmware chỉ gửi OK) — bỏ qua.");
+            HandleNgResult(result);
             return;
         }
+
+        if (result.Kind != TesterResultKind.Ok)
+        {
+            _log.Warn($"RESULT với R={result.Result} không hợp lệ — bỏ qua.");
+            return;
+        }
+
+        // US-34 AC7: có NETS = firmware mới; thiếu NETS = firmware cũ (vẫn chạy luồng OK như trước, log ghi Nets = null).
+        NetsSupported = result.Nets is not null;
+        ClearWireNg();
+        EnsureGolden(result.GoldenCrc);
 
         if (_lastResultGoldenCrc is not null && !string.Equals(_lastResultGoldenCrc, result.GoldenCrc, StringComparison.OrdinalIgnoreCase))
         {
@@ -699,8 +785,17 @@ public sealed class TesterStationController : IDisposable
                     {
                         // US-29 AC5: thời điểm thấy TESTING qua PONG (null nếu không bắt được -> server tính theo takt time).
                         TestStartedAt = _testingSince is { } since && since <= received ? since : null,
+                        Nets = result.Nets,
                     };
                     _testingSince = null;
+
+                    if (HasRunningPlan?.Invoke() == false)
+                    {
+                        // US-34 AC5: chưa có kế hoạch Running -> không ghi log, tự #DISCARD, banner "Chưa áp dụng kế hoạch".
+                        _held.SuppressLog = true;
+                        AutoDiscardWithoutPlan(_held);
+                        break;
+                    }
                 }
 
                 if (_labels is null)
@@ -730,6 +825,342 @@ public sealed class TesterStationController : IDisposable
                 _log.Debug($"Bỏ qua RESULT SEQ={result.Seq} khi đang ở {_state}.");
                 break;
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // US-34: kết quả NG, mẫu chuẩn (#GOLDEN), log thông điện
+    // ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// US-34 AC1: máy báo NG — ghi 1 dòng log NG (không mã tem), hiện lỗi HỞ/CHẬP, ở lại <c>Ready</c>. KHÔNG gửi
+    /// BIND/SAVED/DISCARD (máy không khóa, rút dây được ngay).
+    /// </summary>
+    private void HandleNgResult(ResultMessage result)
+    {
+        if (_state != TesterState.Ready)
+        {
+            // Máy chỉ gửi NG khi không giữ kết quả OK nào — nếu App đang giữ OK thì lệch trạng thái, không đoán.
+            _log.Warn($"Bỏ qua RESULT NG SEQ={result.Seq} khi đang ở {_state}.");
+            return;
+        }
+
+        var boot = BootId ?? string.Empty;
+        if (_lastNgKey is { } last && last.Seq == result.Seq && string.Equals(last.Boot, boot, StringComparison.OrdinalIgnoreCase))
+        {
+            _log.Debug($"Bỏ qua RESULT NG SEQ={result.Seq} trùng lần trước.");
+            return;
+        }
+
+        _lastNgKey = (boot, result.Seq);
+        if (result.Nets is not null)
+        {
+            NetsSupported = true;
+        }
+
+        GoldenCrc = result.GoldenCrc;
+        NoSample = IsEmptyGoldenCrc(result.GoldenCrc);
+        EnsureGolden(result.GoldenCrc);
+
+        var received = _now();
+        DateTime? startedAt = _testingSince is { } since && since <= received ? since : null;
+        _testingSince = null;
+
+        _wireNgGm = result.GoldenCrc;
+        _wireNgNets = result.Nets ?? string.Empty;
+        _wireNgText = TesterTexts.WireNgWithDefects(ComputeDefectText(_wireNgGm, _wireNgNets));
+
+        PostTestLog(new TesterTestLogEntry(
+            TesterLogResult.Ng, boot, result.Seq, result.GoldenCrc, result.Nets, Firmware, startedAt, received));
+
+        Notice(TesterNoticeKind.WireNg, _wireNgText);
+        RaiseChanged();
+    }
+
+    /// <summary>Chuỗi lỗi HỞ/CHẬP so mẫu đã biết với NETS đo được; null khi chưa có mẫu của GM đó hoặc NETS sai cú pháp.</summary>
+    private string? ComputeDefectText(string? goldenCrc, string? nets)
+    {
+        if (string.IsNullOrEmpty(goldenCrc) || !_goldenNets.TryGetValue(goldenCrc, out var goldenNets))
+        {
+            return null;
+        }
+
+        var diff = TesterNetlist.Compare(goldenNets, nets);
+        return diff is null || diff.IsMatch ? null : diff.ToText();
+    }
+
+    private void ClearWireNg()
+    {
+        _wireNgText = null;
+        _wireNgGm = null;
+        _wireNgNets = null;
+    }
+
+    /// <summary>
+    /// US-34 AC3: xử lý <c>#GOLDEN</c> (trả lời <c>#GOLDEN?</c> hoặc máy tự gửi sau khi Lưu mẫu): nhớ mẫu, đẩy lên server (mỗi GM
+    /// 1 lần), cập nhật banner DÂY NG nếu đang chờ mẫu để tính lỗi.
+    /// </summary>
+    private void HandleGolden(GoldenMessage golden)
+    {
+        NetsSupported = true;
+        CancelGoldenFetch();
+        GoldenUnavailable = false;
+        GoldenCrc = golden.GoldenCrc;
+        NoSample = IsEmptyGoldenCrc(golden.GoldenCrc);
+        _log.Info($"GOLDEN: GM={golden.GoldenCrc} PINS={golden.Pins} NETS={golden.Nets}");
+
+        if (NoSample)
+        {
+            // Máy chưa có mẫu (GM=0000): không có gì để lưu, banner "Máy chưa có mẫu — cần Learn" lo phần còn lại.
+            RaiseChanged();
+            return;
+        }
+
+        var normalized = TesterNetlist.Normalize(golden.Nets) ?? golden.Nets;
+        _goldenNets[golden.GoldenCrc] = normalized;
+        if (!_goldenUploaded.Contains(golden.GoldenCrc))
+        {
+            _goldenUnuploaded[golden.GoldenCrc] = new TesterGoldenSave(golden.GoldenCrc, golden.Pins, normalized, Firmware, BootId);
+            StartGoldenUpload(golden.GoldenCrc, 1);
+        }
+
+        if (_wireNgGm is not null && string.Equals(_wireNgGm, golden.GoldenCrc, StringComparison.OrdinalIgnoreCase))
+        {
+            _wireNgText = TesterTexts.WireNgWithDefects(ComputeDefectText(_wireNgGm, _wireNgNets));
+        }
+
+        RaiseChanged();
+    }
+
+    private sealed class GoldenFetch
+    {
+        public GoldenFetch(string goldenCrc) => GoldenCrc = goldenCrc;
+
+        public string GoldenCrc { get; }
+
+        public int Attempts { get; set; } = 1;
+
+        public IDisposable? Timer { get; set; }
+    }
+
+    /// <summary>
+    /// US-34 AC3: gặp GM chưa biết (HELLO/RESULT) -> gửi <c>#GOLDEN?</c> (độc lập với lệnh chờ phản hồi <see cref="_pending"/>,
+    /// timeout <see cref="TesterOptions.CommandTimeoutMs"/>, tối đa <see cref="MaxAttempts"/> lần gửi = gửi đầu + thử lại 2 lần).
+    /// GM đã có mẫu trong bộ nhớ nhưng chưa đẩy được lên server thì đẩy lại, không hỏi máy.
+    /// </summary>
+    private void EnsureGolden(string? goldenCrc)
+    {
+        if (string.IsNullOrEmpty(goldenCrc) || IsEmptyGoldenCrc(goldenCrc) || NetsSupported == false || _state == TesterState.Stopped)
+        {
+            return;
+        }
+
+        if (_goldenNets.ContainsKey(goldenCrc))
+        {
+            GoldenUnavailable = false;
+            if (!_goldenUploaded.Contains(goldenCrc) && !_goldenUploading.Contains(goldenCrc) && _goldenUnuploaded.ContainsKey(goldenCrc))
+            {
+                StartGoldenUpload(goldenCrc, 1);
+            }
+
+            return;
+        }
+
+        if (_goldenFetch is not null)
+        {
+            return;
+        }
+
+        var fetch = new GoldenFetch(goldenCrc);
+        _goldenFetch = fetch;
+        _link.Send(TesterCommand.GoldenQuery(goldenCrc));
+        ArmGoldenTimer(fetch);
+    }
+
+    private void ArmGoldenTimer(GoldenFetch fetch)
+    {
+        fetch.Timer?.Dispose();
+        fetch.Timer = _scheduler.Schedule(TimeSpan.FromMilliseconds(_options.CommandTimeoutMs), () => OnGoldenTimeout(fetch));
+    }
+
+    private void OnGoldenTimeout(GoldenFetch fetch)
+    {
+        if (!ReferenceEquals(_goldenFetch, fetch))
+        {
+            return;
+        }
+
+        if (_state is TesterState.Stopped or TesterState.Disconnected)
+        {
+            CancelGoldenFetch();
+            return;
+        }
+
+        if (fetch.Attempts < MaxAttempts)
+        {
+            fetch.Attempts++;
+            _log.Warn($"#GOLDEN? không phản hồi — gửi lại lần {fetch.Attempts}/{MaxAttempts}.");
+            _link.Send(TesterCommand.GoldenQuery(fetch.GoldenCrc));
+            ArmGoldenTimer(fetch);
+            return;
+        }
+
+        _log.Warn($"#GOLDEN? không phản hồi sau {MaxAttempts} lần gửi.");
+        _goldenFetch = null;
+        GoldenUnavailable = true;
+        FlushDeferredLogs(fetch.GoldenCrc);
+        RaiseChanged();
+    }
+
+    private void CancelGoldenFetch()
+    {
+        _goldenFetch?.Timer?.Dispose();
+        _goldenFetch = null;
+    }
+
+    private void StartGoldenUpload(string goldenCrc, int attempt)
+    {
+        if (!_goldenUnuploaded.TryGetValue(goldenCrc, out var save))
+        {
+            return;
+        }
+
+        _goldenUploading.Add(goldenCrc);
+        _ = UploadGoldenAsync(save, attempt);
+    }
+
+    private async Task UploadGoldenAsync(TesterGoldenSave save, int attempt)
+    {
+        Exception? error = null;
+        try
+        {
+            await _api.SaveGoldenAsync(save, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+        }
+
+        _dispatcher.Post(() => OnGoldenUploaded(save, attempt, error));
+    }
+
+    private void OnGoldenUploaded(TesterGoldenSave save, int attempt, Exception? error)
+    {
+        _goldenUploading.Remove(save.GoldenCrc);
+        if (error is null)
+        {
+            _goldenUploaded.Add(save.GoldenCrc);
+            _goldenUnuploaded.Remove(save.GoldenCrc);
+            FlushDeferredLogs(save.GoldenCrc);
+            return;
+        }
+
+        _log.Warn($"Lưu mẫu chuẩn GM={save.GoldenCrc} lên server thất bại (lần {attempt}): {error.Message}");
+        if (attempt < MaxAttempts && !_disposed)
+        {
+            _goldenUploading.Add(save.GoldenCrc);
+            _scheduler.Schedule(TimeSpan.FromMilliseconds(_options.CommandTimeoutMs), () =>
+            {
+                _goldenUploading.Remove(save.GoldenCrc);
+                StartGoldenUpload(save.GoldenCrc, attempt + 1);
+            });
+            return;
+        }
+
+        // Hết số lần thử: vẫn gửi các log đang chờ (server sẽ không tính được cột Lỗi cho chúng); lần gặp GM sau sẽ đẩy lại mẫu.
+        FlushDeferredLogs(save.GoldenCrc);
+    }
+
+    /// <summary>
+    /// Gửi 1 dòng log NG/REJECTED lên server. Không có kế hoạch Running (<see cref="HasRunningPlan"/> = false) -> bỏ (AC5). Log
+    /// NG phải đợi mẫu chuẩn của GM lên server trước (server tự tính cột Lỗi từ mẫu trong DB).
+    /// </summary>
+    private void PostTestLog(TesterTestLogEntry entry)
+    {
+        if (HasRunningPlan?.Invoke() == false)
+        {
+            _log.Info($"Không ghi log thông điện SEQ={entry.Seq} ({entry.Result}): trạm chưa có kế hoạch Running.");
+            return;
+        }
+
+        if (entry.Result == TesterLogResult.Ng && NetsSupported == true && !string.IsNullOrEmpty(entry.GoldenCrc)
+            && !IsEmptyGoldenCrc(entry.GoldenCrc) && !_goldenUploaded.Contains(entry.GoldenCrc)
+            && (_goldenFetch is not null || _goldenUploading.Contains(entry.GoldenCrc) || _goldenUnuploaded.ContainsKey(entry.GoldenCrc)))
+        {
+            _deferredLogs.Add(entry);
+            return;
+        }
+
+        _ = SendTestLogAsync(entry, 1);
+    }
+
+    private void FlushDeferredLogs(string goldenCrc)
+    {
+        var ready = _deferredLogs.Where(e => string.Equals(e.GoldenCrc, goldenCrc, StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var entry in ready)
+        {
+            _deferredLogs.Remove(entry);
+            _ = SendTestLogAsync(entry, 1);
+        }
+    }
+
+    private async Task SendTestLogAsync(TesterTestLogEntry entry, int attempt)
+    {
+        Exception? error = null;
+        try
+        {
+            await _api.RecordTestLogAsync(entry, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+        }
+
+        if (error is null)
+        {
+            return;
+        }
+
+        _log.Warn($"Ghi log thông điện {entry.Result} SEQ={entry.Seq} lỗi (lần {attempt}/{MaxAttempts}): {error.Message}");
+        if (attempt < MaxAttempts && !_disposed)
+        {
+            _dispatcher.Post(() => _scheduler.Schedule(
+                TimeSpan.FromMilliseconds(_options.CommandTimeoutMs), () => _ = SendTestLogAsync(entry, attempt + 1)));
+        }
+    }
+
+    /// <summary>
+    /// US-34 AC2: kết quả OK kết thúc mà KHÔNG lưu được Scan -> đúng 1 dòng log <c>REJECTED</c> kèm lý do (và mã tem nếu đã quét).
+    /// Không ghi khi đã/đang lưu Scan (log OK do server ghi cùng giao dịch) hoặc đã ghi rồi.
+    /// </summary>
+    private void LogRejected(HeldResult held, string reason)
+    {
+        if (held.LogWritten || held.SuppressLog || held.DbSaved || held.SaveInFlight)
+        {
+            return;
+        }
+
+        held.LogWritten = true;
+        PostTestLog(new TesterTestLogEntry(
+            TesterLogResult.Rejected,
+            string.IsNullOrEmpty(held.BootId) ? BootId ?? string.Empty : held.BootId,
+            held.Seq,
+            held.GoldenCrc,
+            held.Nets,
+            Firmware,
+            held.TestStartedAt,
+            held.ReceivedAt,
+            held.TagCode,
+            reason));
+    }
+
+    /// <summary>US-34 AC5: OK mà trạm chưa có kế hoạch Running -> tự hủy kết quả trên máy, không log.</summary>
+    private void AutoDiscardWithoutPlan(HeldResult held)
+    {
+        _discardApprover = null;
+        _stateBeforeDiscard = TesterState.WaitScan;
+        SetState(TesterState.Discarding);
+        StartPending(PendingKind.Discard, TesterCommand.Discard(held.Seq), null);
+        Notice(TesterNoticeKind.NoActivePlan, TesterTexts.NoActivePlan);
     }
 
     private void HandleBindOk(BindOkMessage bindOk)
@@ -839,6 +1270,7 @@ public sealed class TesterStationController : IDisposable
             case BindFailReason.Removed:
                 // AC6: dây đã rút sát lúc BIND -> không lưu, về Ready.
                 ClearPending();
+                LogRejected(held, TesterRejectReasons.WireRemoved);
                 RecordEvent(new TesterEvent(TesterEventType.VoidRemoved, tag, held.Seq, $"BIND_FAIL {fail.RawReason}"));
                 _held = null;
                 SetState(TesterState.Ready);
@@ -903,19 +1335,31 @@ public sealed class TesterStationController : IDisposable
         switch (voided.Reason)
         {
             case VoidReason.Discard:
+                LogRejected(held, TesterRejectReasons.Discarded);
                 RecordEvent(new TesterEvent(TesterEventType.VoidDiscard, held.TagCode, held.Seq, "Tổ trưởng hủy kết quả.", _discardApprover));
                 _discardApprover = null;
                 ReturnToReady();
-                Notice(TesterNoticeKind.Discarded, TesterTexts.Discarded, held.TagCode);
+                if (held.SuppressLog)
+                {
+                    // US-34 AC5: tự hủy do chưa có kế hoạch — giữ thông báo "Chưa áp dụng kế hoạch", không báo "Đã hủy kết quả".
+                    Notice(TesterNoticeKind.NoActivePlan, TesterTexts.NoActivePlan);
+                }
+                else
+                {
+                    Notice(TesterNoticeKind.Discarded, TesterTexts.Discarded, held.TagCode);
+                }
+
                 break;
 
             case VoidReason.Removed:
+                LogRejected(held, TesterRejectReasons.WireRemoved);
                 RecordEvent(new TesterEvent(TesterEventType.VoidRemoved, held.TagCode, held.Seq, "Dây bị rút."));
                 ReturnToReady();
                 Notice(TesterNoticeKind.WireRemoved, TesterTexts.WireRemoved, held.TagCode);
                 break;
 
             default:
+                LogRejected(held, TesterRejectReasons.WireRemoved);
                 RecordEvent(new TesterEvent(TesterEventType.VoidRemoved, held.TagCode, held.Seq, $"VOID {voided.RawReason}"));
                 ReturnToReady();
                 Notice(TesterNoticeKind.WireRemoved, TesterTexts.WireRemoved, held.TagCode);
@@ -926,6 +1370,17 @@ public sealed class TesterStationController : IDisposable
     private void HandleError(ErrorMessage error)
     {
         _log.Warn($"ERR CODE={error.RawCode}");
+
+        if (error.Code == ErrorCode.BadCmd && _goldenFetch is not null)
+        {
+            // US-34 AC7: firmware cũ không biết #GOLDEN? -> không có NETS/GOLDEN. Không phải lỗi của lệnh đang chờ (BIND...).
+            _log.Warn("Máy trả BAD_CMD cho #GOLDEN? — firmware cũ, không hỗ trợ log chi tiết.");
+            CancelGoldenFetch();
+            NetsSupported = false;
+            GoldenUnavailable = false;
+            RaiseChanged();
+            return;
+        }
 
         var pending = _pending;
         if (pending is null)
@@ -974,6 +1429,11 @@ public sealed class TesterStationController : IDisposable
                 if (error.Code is ErrorCode.NoPending or ErrorCode.BadSeq)
                 {
                     ClearPending();
+                    if (_held is { } goneHeld)
+                    {
+                        LogRejected(goneHeld, TesterRejectReasons.ResultGone);
+                    }
+
                     _held = null;
                     _discardApprover = null;
                     ReturnToReady();
@@ -987,6 +1447,11 @@ public sealed class TesterStationController : IDisposable
                 {
                     // Máy không còn kết quả nào (vừa bị hủy/rút dây).
                     ClearPending();
+                    if (_held is { } lostHeld)
+                    {
+                        LogRejected(lostHeld, TesterRejectReasons.ResultGone);
+                    }
+
                     _held = null;
                     ReturnToReady();
                 }
@@ -1014,7 +1479,8 @@ public sealed class TesterStationController : IDisposable
         held.SaveFailed = false;
         var generation = _generation;
         var save = new TesterScanSave(
-            held.TagCode, string.IsNullOrEmpty(held.BootId) ? BootId ?? string.Empty : held.BootId, held.Seq, held.GoldenCrc, Firmware ?? string.Empty, held.ReceivedAt);
+            held.TagCode, string.IsNullOrEmpty(held.BootId) ? BootId ?? string.Empty : held.BootId, held.Seq, held.GoldenCrc, Firmware ?? string.Empty, held.ReceivedAt,
+            held.Nets, held.TestStartedAt);
 
         _ = RunSaveAsync(held, generation, save);
         RaiseChanged();
@@ -1039,13 +1505,20 @@ public sealed class TesterStationController : IDisposable
     private void OnSaveCompleted(HeldResult held, int generation, TesterSaveResult? result, Exception? error)
     {
         held.SaveInFlight = false;
+        var failed = error is not null || result is null || !result.Accepted;
         if (generation != _generation)
         {
             // Công tắc đã tắt/bật lại trong lúc lưu: kết quả lưu (nếu thành công) vẫn hợp lệ trên server, không còn gì để làm ở máy.
+            // Lưu hỏng thì kết quả này kết thúc không có Scan -> ghi REJECTED (US-34 AC2).
+            if (failed)
+            {
+                LogRejected(held, TesterRejectReasons.SaveFailed(error?.Message ?? result?.RejectionReason ?? "Server từ chối lưu."));
+            }
+
             return;
         }
 
-        if (error is not null || result is null || !result.Accepted)
+        if (failed)
         {
             var message = error?.Message ?? result?.RejectionReason ?? "Server từ chối lưu.";
             held.SaveFailed = true;
@@ -1057,13 +1530,18 @@ public sealed class TesterStationController : IDisposable
                 // AC13: KHÔNG gửi SAVED — máy vẫn khóa, dây còn trên jig. Nút "Thử lại" / Tổ trưởng "Hủy".
                 Notice(TesterNoticeKind.SaveFailed, $"Lưu lên server thất bại: {message}", held.TagCode);
             }
+            else
+            {
+                // Dây bị rút/máy reset trong lúc lưu rồi lưu lại hỏng: kết quả đã kết thúc mà không có Scan.
+                LogRejected(held, TesterRejectReasons.SaveFailed(message));
+            }
 
             return;
         }
 
         held.DbSaved = true;
         held.SaveFailed = false;
-        ScanSaved?.Invoke(held.TagCode ?? string.Empty, result.Payload);
+        ScanSaved?.Invoke(held.TagCode ?? string.Empty, result!.Payload);
 
         if (!ReferenceEquals(_held, held))
         {
@@ -1458,6 +1936,15 @@ public sealed class TesterStationController : IDisposable
         public DateTime ReceivedAt { get; }
 
         public string? TagCode { get; set; }
+
+        /// <summary>US-34: <c>NETS</c> đo được của kết quả OK này (null = firmware cũ).</summary>
+        public string? Nets { get; init; }
+
+        /// <summary>US-34: đã ghi (hoặc đã giao cho server ghi) dòng log của kết quả này — đảm bảo đúng 1 dòng/kết quả.</summary>
+        public bool LogWritten { get; set; }
+
+        /// <summary>US-34 AC5: không ghi log (trạm chưa có kế hoạch Running).</summary>
+        public bool SuppressLog { get; set; }
 
         public bool BindAcked { get; set; }
 

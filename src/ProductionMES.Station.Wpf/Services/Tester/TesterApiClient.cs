@@ -55,4 +55,22 @@ public class TesterApiClient : ApiClientBase, ITesterApiClient
         };
         await SendAsync(httpRequest, cancellationToken);
     }
+
+    public async Task SaveGoldenAsync(SaveTesterGoldenRequest request, CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/tester/golden")
+        {
+            Content = JsonContent.Create(request, options: JsonDefaults.Options),
+        };
+        await SendAsync(httpRequest, cancellationToken);
+    }
+
+    public async Task RecordTestLogAsync(RecordTesterTestLogRequest request, CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/tester/test-logs")
+        {
+            Content = JsonContent.Create(request, options: JsonDefaults.Options),
+        };
+        await SendAsync(httpRequest, cancellationToken);
+    }
 }

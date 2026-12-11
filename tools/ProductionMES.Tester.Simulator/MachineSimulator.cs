@@ -50,6 +50,15 @@ public sealed class MachineSimulator
     /// <summary>GM — "0000" = chưa có mẫu.</summary>
     public string GoldenCrc { get; set; } = "3A7F";
 
+    /// <summary>US-34: mẫu chuẩn trên máy (<c>NETS</c> dạng chuẩn hóa) — dùng cho <c>#GOLDEN</c> và làm kết quả đo mặc định khi PASS.</summary>
+    public string GoldenNets { get; set; } = "1-2;3-4;5-6;7-8";
+
+    /// <summary>
+    /// US-34: true = firmware v2 (gửi NETS trong RESULT, gửi RESULT cho cả NG, trả <c>#GOLDEN?</c>); false = firmware cũ (không NETS,
+    /// NG không gửi gì, <c>#GOLDEN?</c> trả <c>ERR,BAD_CMD</c>) — để kiểm thử tương thích ngược (AC7).
+    /// </summary>
+    public bool SupportsNets { get; set; } = true;
+
     public string BootId { get; private set; }
 
     /// <summary>false = máy vẫn nhận lệnh nhưng không trả PONG (giả lập treo).</summary>
@@ -118,7 +127,12 @@ public sealed class MachineSimulator
     }
 
     /// <summary>Kết thúc thông điện (Testing -> kết quả). OK + có App: khóa chờ quét QR + gửi RESULT; NG: không gửi gì, không khóa.</summary>
-    public void FinishTest(bool pass)
+    /// <param name="pass">PASS (OK) hay FAIL (NG).</param>
+    /// <param name="measuredNets">
+    /// US-34: <c>NETS</c> đo được gửi kèm (dạng chuẩn hóa, spec 4.5). null = PASS đo ra đúng mẫu; FAIL mặc định đo ra mẫu thiếu net
+    /// cuối (dây hở). Firmware cũ (<see cref="SupportsNets"/> = false) bỏ qua tham số này.
+    /// </param>
+    public void FinishTest(bool pass, string? measuredNets = null)
     {
         lock (_lock)
         {
@@ -127,6 +141,7 @@ public sealed class MachineSimulator
                 return;
             }
 
+            var nets = measuredNets ?? (pass ? GoldenNets : DefaultFailNets());
             if (pass)
             {
                 if (AppConnected())
@@ -134,7 +149,7 @@ public sealed class MachineSimulator
                     _seq++;
                     _pendingSeq = _seq;
                     _st = St.WaitBind;
-                    _lastResultLine = $"#RESULT,SEQ={_seq},R=OK,GM={GoldenCrc}";
+                    _lastResultLine = ResultLine(_seq, "OK", nets);
                     Emit(_lastResultLine);
                 }
                 else
@@ -146,9 +161,43 @@ public sealed class MachineSimulator
             {
                 _st = St.WaitRemove;
                 _lastFail = true;
+                if (SupportsNets && AppConnected())
+                {
+                    // US-34 (D5 mới): NG cũng gửi RESULT, SEQ tăng, KHÔNG khóa, PONG vẫn SEQ=0, RESULT? không gửi lại dòng NG.
+                    _seq++;
+                    Emit(ResultLine(_seq, "NG", nets));
+                }
             }
         }
     }
+
+    /// <summary>
+    /// US-34: Learn + Lưu mẫu mới trên máy — đổi mẫu chuẩn (GM mới) rồi, nếu App đang kết nối và là firmware v2, tự gửi <c>#GOLDEN</c> (D10).
+    /// </summary>
+    public void LearnAndSave(string newGoldenCrc, string newGoldenNets)
+    {
+        lock (_lock)
+        {
+            GoldenCrc = newGoldenCrc;
+            GoldenNets = newGoldenNets;
+            if (SupportsNets && AppConnected())
+            {
+                EmitGolden();
+            }
+        }
+    }
+
+    private string ResultLine(int seq, string r, string nets)
+        => SupportsNets ? $"#RESULT,SEQ={seq},R={r},GM={GoldenCrc},NETS={nets}" : $"#RESULT,SEQ={seq},R={r},GM={GoldenCrc}";
+
+    // Mẫu thiếu net cuối (dây hở) — đủ để App tính ra "HỞ: ..." trong demo bằng phím 'f'.
+    private string DefaultFailNets()
+    {
+        var parts = GoldenNets.Split(';', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length <= 1 ? string.Empty : string.Join(';', parts.Take(parts.Length - 1));
+    }
+
+    private void EmitGolden() => Emit($"#GOLDEN,GM={GoldenCrc},PINS={Pins},NETS={(GoldenCrc == "0000" ? string.Empty : GoldenNets)}");
 
     /// <summary>Rút dây ra khỏi jig. Đang khóa (WaitBind/WaitSaved) -> gửi <c>#VOID,REASON=REMOVED</c>.</summary>
     public void RemoveWire()
@@ -229,6 +278,18 @@ public sealed class MachineSimulator
                     break;
                 case "HELLO?":
                     EmitHello();
+                    break;
+                case "GOLDEN?":
+                    // US-34: mọi trạng thái đều trả mẫu hiện có trên máy (dù GM App gửi khác); firmware cũ không biết lệnh này.
+                    if (SupportsNets)
+                    {
+                        EmitGolden();
+                    }
+                    else
+                    {
+                        Emit("#ERR,CODE=BAD_CMD");
+                    }
+
                     break;
                 default:
                     Emit("#ERR,CODE=BAD_CMD");

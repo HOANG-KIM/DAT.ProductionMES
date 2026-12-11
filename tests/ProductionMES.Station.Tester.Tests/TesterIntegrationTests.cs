@@ -142,6 +142,74 @@ public sealed class TesterIntegrationTests : IDisposable
         Assert.True(WaitFor(() => Notices().Any(n => n.Kind == TesterNoticeKind.NotTested)));
     }
 
+    // US-34 — firmware v2 (simulator): HELLO -> #GOLDEN? -> #GOLDEN; dây NG gửi RESULT R=NG kèm NETS -> log NG + banner lỗi HỞ.
+    [Fact]
+    public void US34_DayNg_SimulatorV2_GhiLogNgKemLoiHoVaDayMauLenServer()
+    {
+        Connect();
+        Assert.True(WaitFor(() => _dispatcher.Invoke(() => _api.Goldens.Count) == 1));
+        Assert.Equal("1-2;3-4;5-6;7-8", _dispatcher.Invoke(() => _api.Goldens[0].Nets));
+
+        _machine.InsertWire();
+        _machine.FinishTest(pass: false); // mặc định: thiếu net cuối 7-8 -> HỞ: 7-8
+
+        Assert.True(WaitFor(() => _dispatcher.Invoke(() => _api.TestLogs.Count) == 1));
+        var log = _dispatcher.Invoke(() => _api.TestLogs[0]);
+        Assert.Equal(TesterLogResult.Ng, log.Result);
+        Assert.Equal("1-2;3-4;5-6", log.Nets);
+        Assert.Equal("DÂY NG — HỞ: 7-8", _dispatcher.Invoke(() => _controller.WireNgText));
+        Assert.Equal(TesterState.Ready, State);
+        Assert.Empty(Saves());
+
+        // Cắm lại, thông điện OK -> banner NG biến mất, vào WaitScan.
+        _machine.RemoveWire();
+        _machine.InsertWire();
+        _machine.FinishTest(pass: true);
+        Assert.True(WaitState(TesterState.WaitScan));
+        Assert.Null(_dispatcher.Invoke(() => _controller.WireNgText));
+    }
+
+    // US-34 AC3 — Learn + Lưu mẫu mới: máy tự gửi #GOLDEN, App lưu mẫu mới lên server.
+    [Fact]
+    public void US34_LearnLuuMauMoi_MayTuGuiGolden_AppDayMauMoiLenServer()
+    {
+        Connect();
+        Assert.True(WaitFor(() => _dispatcher.Invoke(() => _api.Goldens.Count) == 1));
+
+        _machine.LearnAndSave("91C2", "1-2;3-4;5-6;7-8;9-10");
+
+        Assert.True(WaitFor(() => _dispatcher.Invoke(() => _api.Goldens.Count) == 2));
+        Assert.Equal("91C2", _dispatcher.Invoke(() => _api.Goldens[1].GoldenCrc));
+        Assert.Equal("91C2", _dispatcher.Invoke(() => _controller.GoldenCrc));
+    }
+
+    // US-34 AC7 — firmware cũ: #GOLDEN? bị ERR BAD_CMD, RESULT không NETS, NG không gửi gì; luồng OK vẫn chạy, có cờ banner vàng.
+    [Fact]
+    public async Task US34_FirmwareCu_LuongOkVanChayNetsNullVaCoCoFirmwareCu()
+    {
+        _machine.SupportsNets = false;
+        Connect();
+        Assert.True(WaitFor(() => _dispatcher.Invoke(() => _controller.FirmwareLacksDetail)));
+        Assert.Empty(_dispatcher.Invoke(() => _api.Goldens.ToList()));
+
+        _machine.InsertWire();
+        _machine.FinishTest(pass: false);
+        Thread.Sleep(80);
+        Assert.Empty(_dispatcher.Invoke(() => _api.TestLogs.ToList())); // firmware cũ không gửi NG
+
+        _machine.RemoveWire();
+        _machine.InsertWire();
+        _machine.FinishTest(pass: true);
+        Assert.True(WaitState(TesterState.WaitScan));
+        await ScanAsync("TAG-OLD");
+        Assert.True(WaitState(TesterState.Ready));
+
+        var save = Assert.Single(Saves());
+        Assert.Equal("TAG-OLD", save.TagCode);
+        Assert.Null(save.Nets);
+        Assert.True(_dispatcher.Invoke(() => _controller.FirmwareLacksDetail));
+    }
+
     // S3d / S5 — đang thông điện / chưa thông điện.
     [Fact]
     public async Task S3d_QuetKhiMayDangThongDien_BaoDangThongDien()

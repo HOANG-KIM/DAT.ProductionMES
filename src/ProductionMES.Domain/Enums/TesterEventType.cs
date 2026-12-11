@@ -47,4 +47,7 @@ public enum TesterEventType
 
     /// <summary>LABEL_MANUAL_PRINT — in tem bằng tay ở Bypass (US-29 AC17).</summary>
     LabelManualPrint = 13,
+
+    /// <summary>NETS_MISMATCH — máy báo OK nhưng NETS đo được khác mẫu chuẩn (US-34 AC2): chỉ cảnh báo để kiểm tra firmware, không chặn.</summary>
+    NetsMismatch = 14,
 }

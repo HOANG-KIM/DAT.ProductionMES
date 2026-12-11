@@ -9,6 +9,7 @@ using ProductionMES.Application.Services.Testers;
 using ProductionMES.Domain.Entities;
 using ProductionMES.Domain.Enums;
 using ProductionMES.Domain.Exceptions;
+using ProductionMES.Shared.Testers;
 
 namespace ProductionMES.Application.Services.Scans;
 
@@ -316,7 +317,21 @@ public class ScanService : IScanService
             return checkedResult;
         }
 
-        var result = await SaveAndReturnAsync(okScan, cancellationToken);
+        ScanResultDto result;
+        if (tester is not null)
+        {
+            // US-34 AC2: dòng log thông điện OK ghi TRONG CÙNG giao dịch với Scan (cần Scan.Id nên lưu 2 lần trong 1 transaction).
+            result = await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                var saved = await SaveAndReturnAsync(okScan, cancellationToken);
+                await WriteOkTesterLogAsync(workStation, activeProductionPlan, okScan, tester, cancellationToken);
+                return saved;
+            }, cancellationToken);
+        }
+        else
+        {
+            result = await SaveAndReturnAsync(okScan, cancellationToken);
+        }
 
         // US-29 AC12/AC18: quét đúng mã tem vừa in và đã lưu Scan OK -> tem Chờ dán chuyển Đã xác nhận.
         if (_testerLabelService is not null && workStation.UseArduino)
@@ -632,6 +647,61 @@ public class ScanService : IScanService
         }
 
         return dto;
+    }
+
+    /// <summary>
+    /// US-34 AC2/AC4: ghi dòng log thông điện <c>OK</c> (gắn <c>ScanId</c> + <c>TagCode</c>). Nếu trạm đã ghi trước 1 dòng cùng
+    /// (BOOT, SEQ) (vd REJECTED rồi sau đó vẫn lưu được) thì nâng dòng đó lên OK thay vì ghi trùng. NETS khác mẫu chuẩn dù máy
+    /// báo OK -> chỉ ghi event <c>NetsMismatch</c> để kiểm tra firmware, KHÔNG chặn.
+    /// </summary>
+    private async Task WriteOkTesterLogAsync(
+        WorkStation workStation, ProductionPlan plan, Scan okScan, CreateTesterScanRequest tester, CancellationToken cancellationToken)
+    {
+        var logs = _unitOfWork.Repository<TesterTestLog>();
+        var bootId = tester.TesterBootId.Trim().ToUpperInvariant();
+
+        var fresh = TesterLogSupport.Build(
+            workStation, plan, TesterTestResult.Ok, bootId, tester.TesterSeq, tester.GoldenCrc, tester.Nets, tester.FirmwareVersion,
+            tester.StartedAt, tester.TestedAt, okScan.TagCode, rejectReason: null, defectText: null);
+        fresh.ScanId = okScan.Id;
+
+        var existing = (await logs.FindAsync(
+                l => l.WorkStationId == workStation.Id && l.TesterBootId == bootId && l.TesterSeq == tester.TesterSeq, cancellationToken))
+            .FirstOrDefault();
+
+        if (existing is null)
+        {
+            await logs.AddAsync(fresh, cancellationToken);
+        }
+        else
+        {
+            existing.Result = TesterTestResult.Ok;
+            existing.TagCode = fresh.TagCode;
+            existing.ScanId = fresh.ScanId;
+            existing.RejectReason = null;
+            existing.DefectText = null;
+            existing.Nets = fresh.Nets;
+            existing.StartedAtUtc = fresh.StartedAtUtc;
+            existing.EndedAtUtc = fresh.EndedAtUtc;
+            logs.Update(existing);
+        }
+
+        var golden = await TesterLogSupport.FindGoldenAsync(_unitOfWork, tester.GoldenCrc, cancellationToken);
+        if (golden is not null && tester.Nets is not null && !TesterNetlist.AreEquivalent(golden.Nets, tester.Nets))
+        {
+            var detail = $"GM={golden.GoldenCrc} mẫu=[{golden.Nets}] đo=[{tester.Nets}] tem={okScan.TagCode}";
+            await _unitOfWork.Repository<TesterEventLog>().AddAsync(new TesterEventLog
+            {
+                WorkStationId = workStation.Id,
+                OccurredAtUtc = DateTime.Now,
+                EventType = TesterEventType.NetsMismatch,
+                TagCode = okScan.TagCode,
+                TesterSeq = tester.TesterSeq,
+                Detail = detail.Length > 500 ? detail[..500] : detail,
+            }, cancellationToken);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     private static Scan BuildScan(

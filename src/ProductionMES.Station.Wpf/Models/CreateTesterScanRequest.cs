@@ -19,4 +19,10 @@ public class CreateTesterScanRequest
     public string FirmwareVersion { get; set; } = string.Empty;
 
     public DateTime TestedAt { get; set; }
+
+    /// <summary>US-34: NETS đo được của kết quả OK (null = firmware cũ).</summary>
+    public string? Nets { get; set; }
+
+    /// <summary>US-34: lúc thấy máy TESTING (null = server tính theo takt time).</summary>
+    public DateTime? StartedAt { get; set; }
 }

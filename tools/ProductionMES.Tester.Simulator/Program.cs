@@ -11,6 +11,7 @@ using ProductionMES.Tester.Simulator;
 //   i  đặt dây lên jig (bắt đầu thông điện)      p  kết quả PASS (OK)       f  kết quả FAIL (NG)
 //   r  rút dây khỏi jig                           m  bật/tắt trả PONG (giả lập máy treo)
 //   b  reset máy (EN): BOOT mới, SEQ về 0         g  bật/tắt "chưa có mẫu" (GM=0000)
+//   l  Learn + Lưu mẫu mới (gửi #GOLDEN)         o  bật/tắt chế độ firmware CŨ (không NETS/GOLDEN)
 //   s  in trạng thái                              q  thoát
 if (args.Length < 1)
 {
@@ -119,7 +120,7 @@ var ticker = new Thread(() =>
 };
 ticker.Start();
 
-Console.WriteLine($"Giả lập máy thông điện trên {portName} @ {baud}. BOOT={machine.BootId}. Phím: i p f r m b g s q");
+Console.WriteLine($"Giả lập máy thông điện trên {portName} @ {baud}. BOOT={machine.BootId}. Phím: i p f r m b g l o s q");
 machine.Boot(machine.BootId);
 
 while (true)
@@ -137,7 +138,7 @@ while (true)
             break;
         case 'f':
             machine.FinishTest(pass: false);
-            Console.WriteLine("[FAIL] -> WAIT_REMOVE (không gửi gì)");
+            Console.WriteLine(machine.SupportsNets ? "[FAIL] -> WAIT_REMOVE (gửi RESULT R=NG kèm NETS)" : "[FAIL] -> WAIT_REMOVE (firmware cũ: không gửi gì)");
             break;
         case 'r':
             machine.RemoveWire();
@@ -154,6 +155,14 @@ while (true)
         case 'g':
             machine.GoldenCrc = machine.GoldenCrc == "0000" ? "3A7F" : "0000";
             Console.WriteLine($"[GM] = {machine.GoldenCrc}");
+            break;
+        case 'l':
+            machine.LearnAndSave("91C2", "1-2;3-4;5-6;7-8;9-10");
+            Console.WriteLine("[Learn + Lưu] GM=91C2, mẫu mới 1-2;3-4;5-6;7-8;9-10");
+            break;
+        case 'o':
+            machine.SupportsNets = !machine.SupportsNets;
+            Console.WriteLine($"[firmware v2 (NETS/GOLDEN)] = {machine.SupportsNets}");
             break;
         case 's':
             Console.WriteLine($"state={machine.StateName} seq={machine.PendingSeq} boot={machine.BootId} appKetNoi={machine.IsAppConnected}");

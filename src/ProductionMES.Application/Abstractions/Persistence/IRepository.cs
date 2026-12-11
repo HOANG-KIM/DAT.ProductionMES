@@ -23,6 +23,17 @@ public interface IRepository<TEntity> where TEntity : class
 
     Task<IReadOnlyList<TEntity>> FindAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Lọc + sắp xếp + phân trang NGAY TẠI DB (<c>WHERE</c> + <c>ORDER BY</c> + <c>LIMIT/OFFSET</c>), kèm tổng số bản ghi khớp bộ lọc —
+    /// dùng cho bảng lớn (vd log thông điện US-34) để không kéo toàn bộ về bộ nhớ. <paramref name="page"/> bắt đầu từ 1.
+    /// </summary>
+    Task<(IReadOnlyList<TEntity> Items, int TotalCount)> FindPagedAsync(
+        Expression<Func<TEntity, bool>> predicate,
+        Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> orderBy,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(TEntity entity, CancellationToken cancellationToken = default);
 
     void Update(TEntity entity);

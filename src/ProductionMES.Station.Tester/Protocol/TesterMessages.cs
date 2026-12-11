@@ -53,8 +53,30 @@ public sealed record HelloMessage(string Firmware, int Pins, string GoldenCrc, s
 /// <summary><c>#PONG,ST=..,SEQ=..</c> — <c>Seq</c> là SEQ đang chờ, 0 nếu không có.</summary>
 public sealed record PongMessage(MachineState State, int Seq, string RawState) : TesterMessage;
 
-/// <summary><c>#RESULT,SEQ=n,R=OK,GM=..</c> — chỉ gửi khi thông điện OK.</summary>
-public sealed record ResultMessage(int Seq, string Result, string GoldenCrc) : TesterMessage;
+/// <summary>Kết luận <c>R</c> của <c>#RESULT</c> (US-34: firmware v2 gửi cả NG).</summary>
+public enum TesterResultKind
+{
+    Unknown = 0,
+    Ok,
+    Ng,
+}
+
+/// <summary>
+/// <c>#RESULT,SEQ=n,R=OK|NG,GM=..[,NETS=..]</c>. <see cref="Nets"/> = kết quả đo thực tế dạng chuẩn hóa (spec 4.5): rỗng khi
+/// không pin nào thông nhau, <c>null</c> khi firmware cũ không gửi <c>NETS</c> (US-34 AC7).
+/// </summary>
+public sealed record ResultMessage(int Seq, string Result, string GoldenCrc, string? Nets = null) : TesterMessage
+{
+    public TesterResultKind Kind => Result.ToUpperInvariant() switch
+    {
+        "OK" => TesterResultKind.Ok,
+        "NG" => TesterResultKind.Ng,
+        _ => TesterResultKind.Unknown,
+    };
+}
+
+/// <summary><c>#GOLDEN,GM=..,PINS=..,NETS=..</c> — mẫu chuẩn đang có trên máy (trả lời <c>#GOLDEN?</c> hoặc tự gửi sau khi Lưu mẫu). <c>GM=0000</c> = chưa có mẫu.</summary>
+public sealed record GoldenMessage(string GoldenCrc, int Pins, string Nets) : TesterMessage;
 
 /// <summary><c>#BIND_OK,SEQ=n</c>.</summary>
 public sealed record BindOkMessage(int Seq) : TesterMessage;
@@ -80,10 +102,13 @@ public enum TesterCommandKind
     Discard,
     ResultQuery,
     HelloQuery,
+
+    /// <summary><c>#GOLDEN?[,GM=..]</c> — xin mẫu chuẩn hiện tại của máy (US-34 AC3).</summary>
+    GoldenQuery,
 }
 
 /// <summary>Lệnh App -> máy (mục 4.2). <see cref="Seq"/> chỉ có nghĩa với Bind/Saved/Discard.</summary>
-public readonly record struct TesterCommand(TesterCommandKind Kind, int Seq = 0)
+public readonly record struct TesterCommand(TesterCommandKind Kind, int Seq = 0, string? Gm = null)
 {
     public static TesterCommand Ping() => new(TesterCommandKind.Ping);
 
@@ -97,6 +122,9 @@ public readonly record struct TesterCommand(TesterCommandKind Kind, int Seq = 0)
 
     public static TesterCommand HelloQuery() => new(TesterCommandKind.HelloQuery);
 
+    /// <summary><paramref name="gm"/> chỉ để máy đối chiếu, có thể bỏ (spec 4.2) — máy luôn trả mẫu đang có.</summary>
+    public static TesterCommand GoldenQuery(string? gm = null) => new(TesterCommandKind.GoldenQuery, 0, gm);
+
     /// <summary>Dòng gửi xuống máy, KHÔNG gồm ký tự xuống dòng.</summary>
     public string ToLine() => Kind switch
     {
@@ -106,6 +134,7 @@ public readonly record struct TesterCommand(TesterCommandKind Kind, int Seq = 0)
         TesterCommandKind.Discard => $"#DISCARD,SEQ={Seq}",
         TesterCommandKind.ResultQuery => "#RESULT?",
         TesterCommandKind.HelloQuery => "#HELLO?",
+        TesterCommandKind.GoldenQuery => string.IsNullOrEmpty(Gm) ? "#GOLDEN?" : $"#GOLDEN?,GM={Gm}",
         _ => throw new InvalidOperationException($"Lệnh không hợp lệ: {Kind}"),
     };
 }

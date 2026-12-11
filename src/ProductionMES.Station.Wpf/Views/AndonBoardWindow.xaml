@@ -131,6 +131,27 @@
                 <TextBlock Text="Máy chưa có mẫu — cần Learn" FontSize="22" FontWeight="Bold"
                            Foreground="#FFC107" HorizontalAlignment="Center"/>
             </Border>
+
+            <!-- US-34 AC1: máy báo NG — banner đỏ "DÂY NG — <lỗi HỞ/CHẬP>", giữ tới kết quả kế tiếp. -->
+            <Border Background="#B71C1C" BorderBrush="#FF6B63" BorderThickness="0,0,0,2" Padding="12,10"
+                    Visibility="{Binding IsTesterWireNg, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding TesterWireNgText}" FontSize="34" FontWeight="Bold" Foreground="White"
+                           HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+            </Border>
+
+            <!-- US-34 AC3: không đọc được mẫu chuẩn từ máy (đã thử đủ số lần) — khóa quét, tự thử lại khi có HELLO/RESULT kế tiếp. -->
+            <Border Background="#B71C1C" Padding="12,8"
+                    Visibility="{Binding TesterGoldenUnavailable, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Không đọc được mẫu chuẩn từ máy" FontSize="26" FontWeight="Bold" Foreground="White"
+                           HorizontalAlignment="Center"/>
+            </Border>
+
+            <!-- US-34 AC7: firmware cũ chưa gửi NETS — vẫn chạy luồng OK, log không có chi tiết pin. -->
+            <Border Background="#6B4E00" BorderBrush="#FFC107" BorderThickness="0,0,0,2" Padding="12,6"
+                    Visibility="{Binding TesterFirmwareLegacy, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding TesterFirmwareLegacyText}" FontSize="20" FontWeight="Bold"
+                           Foreground="#FFC107" HorizontalAlignment="Center"/>
+            </Border>
         </StackPanel>
 
         <!-- Vùng "số liệu chính" (AC5): tên trạm/công đoạn + số lượng đã scan OK — banner KHÔNG được che vùng này. -->
@@ -197,7 +218,7 @@
                     </StackPanel>
 
                     <!-- US-18 AC1: nút "NG" đỏ, lớn, luôn hiển thị ở trạm có màn hình cảm ứng/chuột — kích hoạt Chế độ Scan NG. -->
-                    <Button Content="NG" Command="{Binding ActivateNgModeCommand}"
+                    <Button Content="NG" Command="{Binding ActivateNgModeCommand}" Visibility="{Binding IsScanNgButtonVisible, Converter={StaticResource BoolToVisibility}}"
                             Margin="0,16,0,0" Padding="32,10" FontSize="24" FontWeight="Bold"
                             Background="#E53935" Foreground="White" BorderBrush="#E53935" HorizontalAlignment="Right"/>
 

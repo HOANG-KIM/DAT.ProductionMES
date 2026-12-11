@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ProductionMES.Api.Authentication;
 using ProductionMES.Api.Authorization;
+using ProductionMES.Application.DTOs.Common;
 using ProductionMES.Application.DTOs.Testers;
 using ProductionMES.Application.Services.Testers;
+using ProductionMES.Domain.Enums;
 
 namespace ProductionMES.Api.Controllers;
 
@@ -19,10 +21,12 @@ namespace ProductionMES.Api.Controllers;
 public class TesterController : ControllerBase
 {
     private readonly ITesterStationService _testerStationService;
+    private readonly ITesterLogService _testerLogService;
 
-    public TesterController(ITesterStationService testerStationService)
+    public TesterController(ITesterStationService testerStationService, ITesterLogService testerLogService)
     {
         _testerStationService = testerStationService;
+        _testerLogService = testerLogService;
     }
 
     /// <summary>
@@ -59,6 +63,84 @@ public class TesterController : ControllerBase
         await _testerStationService.RecordEventAsync(workStationId, request, cancellationToken);
         return NoContent();
     }
+
+    /// <summary>
+    /// US-34 AC3: trạm đẩy mẫu chuẩn lấy từ máy (<c>#GOLDEN</c>) lên server — chỉ lưu nếu GM chưa có (idempotent). WorkStationId
+    /// lấy từ claim API key.
+    /// </summary>
+    [HttpPost("golden")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<IActionResult> SaveGolden([FromBody] SaveTesterGoldenRequest request, CancellationToken cancellationToken)
+    {
+        var workStationIdClaim = User.FindFirst(StationApiKeyDefaults.WorkStationIdClaimType)?.Value;
+        if (!int.TryParse(workStationIdClaim, out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        await _testerLogService.SaveGoldenAsync(workStationId, request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// US-34 AC1/AC2: trạm ghi 1 dòng log thông điện NG / REJECTED (idempotent theo BOOT + SEQ). Không có kế hoạch Running -> 409,
+    /// không ghi (AC5). Dòng OK do server tự ghi cùng giao dịch lưu Scan (<c>POST api/v1/scans/tester</c>).
+    /// </summary>
+    [HttpPost("test-logs")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<TesterTestLogDto>> RecordTestLog([FromBody] RecordTesterTestLogRequest request, CancellationToken cancellationToken)
+    {
+        var workStationIdClaim = User.FindFirst(StationApiKeyDefaults.WorkStationIdClaimType)?.Value;
+        if (!int.TryParse(workStationIdClaim, out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        var dto = await _testerLogService.RecordTestLogAsync(workStationId, request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, dto);
+    }
+
+    /// <summary>
+    /// US-34 AC6: tra cứu log thông điện (web-admin, <c>TesterLog.View</c>) — lọc theo Lot, Model, khoảng ngày (<c>from</c>/<c>to</c>
+    /// trên thời điểm kết thúc), trạm, lần thông điện, kết quả, mã tem; phân trang theo API-Conventions mục 9, mới nhất trước.
+    /// </summary>
+    [HttpGet("test-logs")]
+    [Authorize(Policy = PermissionPolicies.TesterLogView)]
+    public async Task<ActionResult<PagedResult<TesterTestLogDto>>> GetTestLogs(
+        [FromQuery] string? lot,
+        [FromQuery] string? model,
+        [FromQuery] int? workStationId,
+        [FromQuery] int? testRound,
+        [FromQuery] TesterTestResult? result,
+        [FromQuery] string? tagCode,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new TesterTestLogQuery
+        {
+            Lot = lot,
+            Model = model,
+            WorkStationId = workStationId,
+            TestRound = testRound,
+            Result = result,
+            TagCode = tagCode,
+            FromUtc = from,
+            ToUtc = to,
+            Page = page,
+            PageSize = pageSize,
+        };
+
+        return Ok(await _testerLogService.GetPagedAsync(query, cancellationToken));
+    }
+
+    /// <summary>US-34 AC6: chi tiết 1 dòng log — kèm NETS mẫu chuẩn để so với NETS đo được.</summary>
+    [HttpGet("test-logs/{id:int}")]
+    [Authorize(Policy = PermissionPolicies.TesterLogView)]
+    public async Task<ActionResult<TesterTestLogDetailDto>> GetTestLog(int id, CancellationToken cancellationToken)
+        => Ok(await _testerLogService.GetDetailAsync(id, cancellationToken));
 
     /// <summary>
     /// US-11 AC4/AC5: đổi công tắc "Đang sử dụng máy thông điện" — người duyệt lấy từ claim Bearer (không tin body).
