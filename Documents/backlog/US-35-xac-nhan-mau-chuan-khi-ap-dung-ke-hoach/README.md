@@ -52,7 +52,7 @@
 
 ## Lịch sử triển khai
 
-#### 2026-12-11 (dev, xác nhận mẫu chuẩn khi áp dụng kế hoạch — commit `US35HASH` trên nhánh `feature/thong-dien-2-lan-log`)
+#### 2026-12-11 (dev, xác nhận mẫu chuẩn khi áp dụng kế hoạch — commit `9ffb017` trên nhánh `feature/thong-dien-2-lan-log`)
 - **Domain:** entity `TesterGoldenConfirmation` (trạm, kế hoạch, Model/Revision snapshot, GM, người xác nhận, thời điểm); `ProductionPlanStage.AppliedAtUtc` (mốc Áp dụng gần nhất); `PermissionResource.TesterGolden` + `PermissionAction.Confirm`; `TesterEventType.GoldenChanged`.
 - **Application:** `ITesterGoldenService`/`TesterGoldenService` — `ConfirmAsync` (chỉ trạm có máy, bắt buộc kế hoạch Running, từ chối GM `0000`, người xác nhận từ claim) và `GetStateAsync` (xác nhận còn hiệu lực = lưu SAU lần Áp dụng gần nhất, nên áp dụng lại kế hoạch đã Paused phải xác nhận lại); `ProductionPlanStageService.ApplyAsync` ghi `AppliedAtUtc`; validator.
 - **Infrastructure/Api:** migration `AddTesterGoldenConfirmation` (bảng mới + cột `AppliedAtUtc`, chưa chạy DB thật); seed `TesterGolden.Confirm` cho Admin/Supervisor/Manager; `GET api/v1/tester/golden-confirmation` (StationApiKey), `POST api/v1/tester/golden-confirmations` (Bearer + `TesterGolden.Confirm`, token của lần đăng nhập này).
