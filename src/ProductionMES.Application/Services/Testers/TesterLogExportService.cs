@@ -14,27 +14,49 @@ namespace ProductionMES.Application.Services.Testers;
 /// Mốc thời gian của log đã là giờ local nhà máy (UTC+7, API-Conventions mục 10 / BUG-01) nên in nguyên văn, không quy đổi.
 /// Cột Defect tính lại bằng tiếng Anh (<see cref="NetlistDefectLanguage.English"/>) từ NETS đo + mẫu chuẩn thay vì dùng
 /// <c>DefectText</c> tiếng Việt đã lưu. Query lọc ngay tại DB qua repository (WHERE), nạp 1 lần, ghi file bằng ClosedXML.
+/// Mỗi sheet Summary/Test Log có khối tiêu đề (6 dòng + 1 dòng trống) rồi tới header bảng tại <see cref="HeaderRow"/>;
+/// sheet cuối "Legend" giải thích cột/ký hiệu cho khách.
 /// </remarks>
 public class TesterLogExportService : ITesterLogExportService
 {
     private const string DateTimeFormat = "yyyy-MM-dd HH:mm:ss";
+    private const string ReportTitle = "CIRCUIT TEST LOG DATA";
 
-    private static readonly string[] TestLogHeaders =
+    /// <summary>Dòng chứa header bảng ở sheet Summary/Test Log (dưới khối tiêu đề 6 dòng + 1 dòng trống).</summary>
+    public const int HeaderRow = 8;
+
+    /// <summary>Dòng dữ liệu đầu tiên của Summary/Test Log.</summary>
+    public const int FirstDataRow = HeaderRow + 1;
+
+    public const string SummarySheetName = "Summary";
+    public const string TestLogSheetName = "Test Log";
+    public const string LegendSheetName = "Legend";
+
+    private static readonly XLColor HeaderFill = XLColor.FromHtml("#1F4E78");
+    private static readonly XLColor BandFill = XLColor.FromHtml("#F2F6FA");
+    private static readonly XLColor NgFill = XLColor.FromHtml("#FDE2E1");
+    private static readonly XLColor NgFont = XLColor.FromHtml("#B00020");
+    private static readonly XLColor OkFont = XLColor.FromHtml("#1B5E20");
+    private static readonly XLColor BorderColor = XLColor.FromHtml("#A6A6A6");
+
+    public static readonly string[] TestLogHeaders =
     {
         "Label (QR)", "Start", "End", "Station", "Test Round", "Operator", "Model", "Lot", "Rev", "Result",
         "Measured Nets", "Defect", "Reference Nets", "First Seen", "Note",
     };
 
-    private static readonly string[] SummaryHeaders =
+    public static readonly string[] SummaryHeaders =
     {
         "Model", "Lot", "Rev", "1st Test OK", "1st Test NG", "2nd Test OK", "2nd Test NG",
     };
 
     private readonly IUnitOfWork _unitOfWork;
+    private readonly TimeProvider _timeProvider;
 
-    public TesterLogExportService(IUnitOfWork unitOfWork)
+    public TesterLogExportService(IUnitOfWork unitOfWork, TimeProvider? timeProvider = null)
     {
         _unitOfWork = unitOfWork;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<TesterLogExportResult> ExportAsync(
@@ -73,9 +95,14 @@ public class TesterLogExportService : ITesterLogExportService
             : (await _unitOfWork.Repository<WorkStation>().FindAsync(w => stationIds.Contains(w.Id), cancellationToken))
                 .ToDictionary(w => w.Id, w => w.Name);
 
+        var info = BuildInfo(logs, lotList, from, to, _timeProvider.GetUtcNow().UtcDateTime.AddHours(7));
+
         using var workbook = new XLWorkbook();
-        BuildSummarySheet(workbook, logs);
-        BuildTestLogSheet(workbook, logs, goldens, stationNames);
+        workbook.Properties.Title = "Circuit Test Log Data";
+        workbook.Properties.Subject = "Lot: " + (info.Lots.Length == 0 ? "-" : info.Lots);
+        BuildSummarySheet(workbook, logs, info);
+        BuildTestLogSheet(workbook, logs, goldens, stationNames, info);
+        BuildLegendSheet(workbook);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
@@ -106,46 +133,209 @@ public class TesterLogExportService : ITesterLogExportService
         return $"CircuitTestLog_{key}.xlsx";
     }
 
-    private static void BuildSummarySheet(XLWorkbook workbook, IReadOnlyList<TesterTestLog> logs)
+    private sealed record ReportInfo(string Customer, string Lots, string Period, string Generated, int TotalRecords);
+
+    private static ReportInfo BuildInfo(
+        IReadOnlyList<TesterTestLog> logs, IReadOnlyList<string> selectedLots, DateTime? from, DateTime? to, DateTime generatedLocal)
     {
-        var sheet = workbook.Worksheets.Add("Summary");
+        var customers = logs.Select(l => l.Customer).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.Ordinal).OrderBy(c => c, StringComparer.Ordinal);
+        var lots = logs.Count > 0
+            ? logs.Select(l => l.Lot).Where(l => !string.IsNullOrWhiteSpace(l)).Distinct(StringComparer.Ordinal).OrderBy(l => l, StringComparer.Ordinal).ToList()
+            : selectedLots.ToList();
+
+        string period;
+        if (from is not null || to is not null)
+        {
+            period = (from, to) switch
+            {
+                ({ } f, { } t) => $"{f:yyyy-MM-dd} to {t:yyyy-MM-dd}",
+                ({ } f, null) => $"from {f:yyyy-MM-dd}",
+                _ => $"up to {to!.Value:yyyy-MM-dd}",
+            };
+        }
+        else if (logs.Count > 0)
+        {
+            period = $"{logs.Min(l => l.EndedAtUtc).ToString(DateTimeFormat, CultureInfo.InvariantCulture)} to " +
+                     $"{logs.Max(l => l.EndedAtUtc).ToString(DateTimeFormat, CultureInfo.InvariantCulture)}";
+        }
+        else
+        {
+            period = "-";
+        }
+
+        return new ReportInfo(
+            string.Join(", ", customers), string.Join(", ", lots), period,
+            generatedLocal.ToString(DateTimeFormat, CultureInfo.InvariantCulture) + " (UTC+7)", logs.Count);
+    }
+
+    /// <summary>Khối tiêu đề 6 dòng (title + Customer/Lot(s)/Period/Generated/Total records); dòng 7 để trống.</summary>
+    private static void WriteTitleBlock(IXLWorksheet sheet, int columnCount, ReportInfo? info, int valueLastColumn)
+    {
+        var title = sheet.Range(1, 1, 1, columnCount).Merge();
+        title.Value = ReportTitle;
+        title.Style.Font.Bold = true;
+        title.Style.Font.FontSize = 16;
+        title.Style.Font.FontColor = HeaderFill;
+        title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        title.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        sheet.Row(1).Height = 28;
+
+        if (info is null)
+        {
+            return;
+        }
+
+        var rows = new (string Label, string Value)[]
+        {
+            ("Customer", info.Customer),
+            ("Lot(s)", info.Lots),
+            ("Period", info.Period),
+            ("Generated", info.Generated),
+            ("Total records", info.TotalRecords.ToString(CultureInfo.InvariantCulture)),
+        };
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var r = 2 + i;
+            sheet.Cell(r, 1).Value = rows[i].Label;
+            sheet.Cell(r, 1).Style.Font.Bold = true;
+            var value = sheet.Range(r, 2, r, valueLastColumn).Merge();
+            value.Value = rows[i].Value;
+            value.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+        }
+    }
+
+    private static void WriteHeader(IXLWorksheet sheet, string[] headers)
+    {
+        for (var i = 0; i < headers.Length; i++)
+        {
+            sheet.Cell(HeaderRow, i + 1).Value = headers[i];
+        }
+
+        var range = sheet.Range(HeaderRow, 1, HeaderRow, headers.Length);
+        range.Style.Font.Bold = true;
+        range.Style.Font.FontColor = XLColor.White;
+        range.Style.Fill.BackgroundColor = HeaderFill;
+        range.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        range.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        range.Style.Alignment.WrapText = true;
+        range.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        range.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        range.Style.Border.OutsideBorderColor = BorderColor;
+        range.Style.Border.InsideBorderColor = BorderColor;
+        sheet.Row(HeaderRow).Height = 30;
+    }
+
+    private static void ApplyPageSetup(IXLWorksheet sheet, bool repeatHeader)
+    {
+        var setup = sheet.PageSetup;
+        setup.PaperSize = XLPaperSize.A4Paper;
+        setup.PageOrientation = XLPageOrientation.Landscape;
+        setup.PagesWide = 1;
+        setup.PagesTall = 0;
+        if (repeatHeader)
+        {
+            setup.SetRowsToRepeatAtTop(HeaderRow, HeaderRow);
+        }
+
+        setup.Header.Center.AddText("Circuit Test Log Data");
+        setup.Footer.Left.AddText("Circuit Test Log Data - " + sheet.Name);
+        setup.Footer.Right.AddText("Page ");
+        setup.Footer.Right.AddText(XLHFPredefinedText.PageNumber);
+        setup.Footer.Right.AddText(" of ");
+        setup.Footer.Right.AddText(XLHFPredefinedText.NumberOfPages);
+    }
+
+    private static void StyleTableBody(IXLRange body)
+    {
+        body.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        body.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        body.Style.Border.OutsideBorderColor = BorderColor;
+        body.Style.Border.InsideBorderColor = BorderColor;
+        body.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+    }
+
+    private static void BuildSummarySheet(XLWorkbook workbook, IReadOnlyList<TesterTestLog> logs, ReportInfo info)
+    {
+        var sheet = workbook.Worksheets.Add(SummarySheetName);
+        var columns = SummaryHeaders.Length;
+        WriteTitleBlock(sheet, columns, info, columns);
         WriteHeader(sheet, SummaryHeaders);
 
         var groups = logs
             .GroupBy(l => (l.Model, l.Lot, Revision: l.Revision ?? string.Empty))
             .OrderBy(g => g.Key.Model, StringComparer.Ordinal).ThenBy(g => g.Key.Lot, StringComparer.Ordinal).ThenBy(g => g.Key.Revision, StringComparer.Ordinal);
 
-        var row = 2;
+        var row = FirstDataRow;
+        var totals = new int[4];
         foreach (var group in groups)
         {
             int Count(int round, TesterTestResult result) => group.Count(l => l.TestRound == round && l.Result == result);
             sheet.Cell(row, 1).Value = group.Key.Model;
             sheet.Cell(row, 2).Value = group.Key.Lot;
             sheet.Cell(row, 3).Value = group.Key.Revision;
-            sheet.Cell(row, 4).Value = Count(1, TesterTestResult.Ok);
-            sheet.Cell(row, 5).Value = Count(1, TesterTestResult.Ng);
-            sheet.Cell(row, 6).Value = Count(2, TesterTestResult.Ok);
-            sheet.Cell(row, 7).Value = Count(2, TesterTestResult.Ng);
+            var counts = new[] { Count(1, TesterTestResult.Ok), Count(1, TesterTestResult.Ng), Count(2, TesterTestResult.Ok), Count(2, TesterTestResult.Ng) };
+            for (var i = 0; i < 4; i++)
+            {
+                sheet.Cell(row, 4 + i).Value = counts[i];
+                totals[i] += counts[i];
+            }
+
+            if ((row - FirstDataRow) % 2 == 1)
+            {
+                sheet.Range(row, 1, row, columns).Style.Fill.BackgroundColor = BandFill;
+            }
+
             row++;
         }
 
-        sheet.Columns().AdjustToContents();
+        var lastDataRow = row - 1;
+
+        // Dòng tổng cộng (không phải cột mới).
+        sheet.Cell(row, 1).Value = "Total";
+        for (var i = 0; i < 4; i++)
+        {
+            sheet.Cell(row, 4 + i).Value = totals[i];
+        }
+
+        var totalRange = sheet.Range(row, 1, row, columns);
+        totalRange.Style.Font.Bold = true;
+        totalRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#DDEBF7");
+
+        StyleTableBody(sheet.Range(FirstDataRow, 1, row, columns));
+        sheet.Range(FirstDataRow, 4, row, columns).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+        sheet.Range(HeaderRow, 1, lastDataRow, columns).SetAutoFilter();
+        sheet.SheetView.FreezeRows(HeaderRow);
+
+        sheet.Column(1).Width = 20;
+        sheet.Column(2).Width = 16;
+        sheet.Column(3).Width = 12;
+        for (var c = 4; c <= columns; c++)
+        {
+            sheet.Column(c).Width = 14;
+        }
+
+        ApplyPageSetup(sheet, repeatHeader: true);
     }
 
     private static void BuildTestLogSheet(
         XLWorkbook workbook, IReadOnlyList<TesterTestLog> logs, IReadOnlyDictionary<string, TesterGoldenSample> goldens,
-        IReadOnlyDictionary<int, string> stationNames)
+        IReadOnlyDictionary<int, string> stationNames, ReportInfo info)
     {
-        var sheet = workbook.Worksheets.Add("Test Log");
+        var sheet = workbook.Worksheets.Add(TestLogSheetName);
+        var columns = TestLogHeaders.Length;
+        WriteTitleBlock(sheet, columns, info, 7);
         WriteHeader(sheet, TestLogHeaders);
 
-        var row = 2;
+        var row = FirstDataRow;
         foreach (var log in logs)
         {
             goldens.TryGetValue(log.GoldenCrc, out var golden);
+            var isNg = log.Result == TesterTestResult.Ng;
             sheet.Cell(row, 1).Value = log.TagCode ?? string.Empty;
-            sheet.Cell(row, 2).Value = log.StartedAtUtc.ToString(DateTimeFormat, CultureInfo.InvariantCulture);
-            sheet.Cell(row, 3).Value = log.EndedAtUtc.ToString(DateTimeFormat, CultureInfo.InvariantCulture);
+            // Kiểu DateTime thật của Excel, hiển thị đúng "yyyy-MM-dd HH:mm:ss" nhờ NumberFormat (giá trị hiển thị như cũ).
+            sheet.Cell(row, 2).Value = TruncateToSecond(log.StartedAtUtc);
+            sheet.Cell(row, 3).Value = TruncateToSecond(log.EndedAtUtc);
             sheet.Cell(row, 4).Value = stationNames.GetValueOrDefault(log.WorkStationId, string.Empty);
             sheet.Cell(row, 5).Value = log.TestRound == 2 ? "2nd" : "1st";
             sheet.Cell(row, 6).Value = RemoveDiacritics(log.OperatorNames);
@@ -154,29 +344,175 @@ public class TesterLogExportService : ITesterLogExportService
             sheet.Cell(row, 9).Value = log.Revision ?? string.Empty;
             sheet.Cell(row, 10).Value = log.Result == TesterTestResult.Ok ? "OK" : "NG";
             sheet.Cell(row, 11).Value = log.Nets ?? string.Empty;
-            sheet.Cell(row, 12).Value = log.Result == TesterTestResult.Ng ? EnglishDefect(golden, log.Nets) : string.Empty;
+            sheet.Cell(row, 12).Value = isNg ? EnglishDefect(golden, log.Nets) : string.Empty;
             sheet.Cell(row, 13).Value = golden?.Nets ?? string.Empty;
             sheet.Cell(row, 14).Value = golden is null ? string.Empty : golden.FirstSeenAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
             sheet.Cell(row, 15).Value = NoTagNote(log);
+
+            var rowRange = sheet.Range(row, 1, row, columns);
+            if (isNg)
+            {
+                rowRange.Style.Fill.BackgroundColor = NgFill;
+                var result = sheet.Cell(row, 10).Style;
+                result.Font.Bold = true;
+                result.Font.FontColor = NgFont;
+            }
+            else
+            {
+                if ((row - FirstDataRow) % 2 == 1)
+                {
+                    rowRange.Style.Fill.BackgroundColor = BandFill;
+                }
+
+                if (log.Result == TesterTestResult.Ok)
+                {
+                    var result = sheet.Cell(row, 10).Style;
+                    result.Font.Bold = true;
+                    result.Font.FontColor = OkFont;
+                }
+            }
+
             row++;
         }
 
-        sheet.SheetView.FreezeRows(1);
+        var lastRow = Math.Max(row - 1, HeaderRow);
         if (logs.Count > 0)
         {
-            // Với file lớn (20.000 dòng) AdjustToContents chậm — đặt độ rộng cố định cho các cột chữ dài.
-            sheet.Column(1).Width = 44;
-            sheet.Column(2).Width = 20;
-            sheet.Column(3).Width = 20;
-            sheet.Column(4).Width = 14;
-            sheet.Column(6).Width = 22;
-            sheet.Column(7).Width = 16;
-            sheet.Column(11).Width = 30;
-            sheet.Column(12).Width = 30;
-            sheet.Column(13).Width = 30;
-            sheet.Column(14).Width = 18;
-            sheet.Column(15).Width = 40;
+            StyleTableBody(sheet.Range(FirstDataRow, 1, lastRow, columns));
+            sheet.Range(FirstDataRow, 2, lastRow, 3).Style.DateFormat.Format = DateTimeFormat;
+            sheet.Range(FirstDataRow, 2, lastRow, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+            sheet.Range(FirstDataRow, 5, lastRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            sheet.Range(FirstDataRow, 10, lastRow, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            foreach (var wrapColumn in new[] { 11, 12, 13, 15 })
+            {
+                sheet.Range(FirstDataRow, wrapColumn, lastRow, wrapColumn).Style.Alignment.WrapText = true;
+            }
         }
+
+        sheet.Range(HeaderRow, 1, lastRow, columns).SetAutoFilter();
+        sheet.SheetView.FreezeRows(HeaderRow);
+
+        // Với file lớn (20.000 dòng) AdjustToContents chậm — đặt độ rộng cố định cho mọi cột.
+        var widths = new[] { 44, 20, 20, 14, 10, 22, 16, 12, 8, 9, 32, 32, 32, 18, 40 };
+        for (var c = 0; c < widths.Length; c++)
+        {
+            sheet.Column(c + 1).Width = widths[c];
+        }
+
+        ApplyPageSetup(sheet, repeatHeader: true);
+    }
+
+    private static DateTime TruncateToSecond(DateTime value) => new(value.Ticks - value.Ticks % TimeSpan.TicksPerSecond, value.Kind);
+
+    private static void BuildLegendSheet(XLWorkbook workbook)
+    {
+        var sheet = workbook.Worksheets.Add(LegendSheetName);
+        WriteTitleBlock(sheet, 2, null, 2);
+        sheet.Cell(1, 1).Value = ReportTitle + " - LEGEND";
+
+        var row = 3;
+
+        void Section(string title, string[] headers, (string, string)[] lines)
+        {
+            var heading = sheet.Cell(row, 1);
+            heading.Value = title;
+            heading.Style.Font.Bold = true;
+            heading.Style.Font.FontSize = 12;
+            heading.Style.Font.FontColor = HeaderFill;
+            row++;
+
+            var first = row;
+            sheet.Cell(row, 1).Value = headers[0];
+            sheet.Cell(row, 2).Value = headers[1];
+            var head = sheet.Range(row, 1, row, 2);
+            head.Style.Font.Bold = true;
+            head.Style.Font.FontColor = XLColor.White;
+            head.Style.Fill.BackgroundColor = HeaderFill;
+            head.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            row++;
+
+            foreach (var (name, description) in lines)
+            {
+                sheet.Cell(row, 1).Value = name;
+                sheet.Cell(row, 1).Style.Font.Bold = true;
+                sheet.Cell(row, 2).Value = description;
+                row++;
+            }
+
+            var table = sheet.Range(first, 1, row - 1, 2);
+            StyleTableBody(table);
+            table.Style.Alignment.WrapText = true;
+            row++;
+        }
+
+        Section("Column descriptions - sheet \"Test Log\"", new[] { "Column", "Description" }, new (string, string)[]
+        {
+            ("Label (QR)", "QR label code of the wire harness. Empty for an NG result that has no label (see Note)."),
+            ("Start", "Time the tester started measuring. If the tester did not report it, it is End minus the takt time of the production plan."),
+            ("End", "Time the tester finished measuring and reported the result."),
+            ("Station", "Work station (tester) that performed the test."),
+            ("Test Round", "1st = first circuit test (before the QR label is printed). 2nd = re-inspection circuit test of labelled harnesses."),
+            ("Operator", "Operator name(s) assigned to the production plan when the test was recorded (Vietnamese diacritics removed)."),
+            ("Model", "Product model of the production plan."),
+            ("Lot", "Production lot of the production plan."),
+            ("Rev", "Revision of the model."),
+            ("Result", "OK = measured nets match the reference nets. NG = they differ."),
+            ("Measured Nets", "Nets (electrical connections) measured by the tester in this test. See \"Net notation\"."),
+            ("Defect", "Differences between Measured Nets and Reference Nets (NG only; empty when OK). See \"Defect codes\"."),
+            ("Reference Nets", "Reference (golden) sample nets that this test was compared against."),
+            ("First Seen", "Date and time (to the minute) the system first saw this reference (golden) sample."),
+            ("Note", "Explains why an NG row has no label. Empty for other rows. See \"Result and Note\"."),
+        });
+
+        Section("Column descriptions - sheet \"Summary\"", new[] { "Column", "Description" }, new (string, string)[]
+        {
+            ("Model", "Product model. One row per Model / Lot / Rev combination, plus a Total row."),
+            ("Lot", "Production lot."),
+            ("Rev", "Revision of the model."),
+            ("1st Test OK", "Number of 1st-round tests with result OK."),
+            ("1st Test NG", "Number of 1st-round tests with result NG."),
+            ("2nd Test OK", "Number of 2nd-round (re-inspection) tests with result OK."),
+            ("2nd Test NG", "Number of 2nd-round (re-inspection) tests with result NG."),
+            ("Counting rule", "Counts are per test (every tester run counts once, including repeated tests of the same harness). Rejected scans are not exported and not counted."),
+        });
+
+        Section("Net notation", new[] { "Item", "Meaning" }, new (string, string)[]
+        {
+            ("1-17-33", "Pins 1, 17 and 33 are electrically connected to each other (one net)."),
+            (";", "Separates nets. Example: 1-2;3-4;5-6;7-8 = four nets (1-2), (3-4), (5-6) and (7-8)."),
+            ("Pins not listed", "Pins that do not appear in any net are electrically isolated."),
+        });
+
+        Section("Defect codes", new[] { "Code", "Meaning" }, new (string, string)[]
+        {
+            ("OPEN", "A connection that exists in the Reference Nets is missing in the measurement. The open net of the reference is listed. Example: OPEN: 5-6 (reference net 5-6 is not connected)."),
+            ("SHORT", "Two reference nets (or pins) that should be separate are connected together. Shown with <->. Example: SHORT: (1-2)<->(3-4) (nets 1-2 and 3-4 are shorted together)."),
+            ("Multiple defects", "Several defects of the same kind are separated by commas, e.g. OPEN: 5-6, 7-8. A single pin is shown without brackets, e.g. SHORT: 7<->(5-6). When both kinds occur they are joined with a middle dot, e.g. OPEN: 5-6 · SHORT: (1-2)<->(3-4)."),
+        });
+
+        Section("Test Round", new[] { "Value", "Meaning" }, new (string, string)[]
+        {
+            ("1st", "First circuit test, performed before the QR label is printed. An NG result at the 1st test has no label."),
+            ("2nd", "Re-inspection circuit test of harnesses that already have a label."),
+        });
+
+        Section("Result and Note", new[] { "Value", "Meaning" }, new (string, string)[]
+        {
+            ("OK", "Measured nets match the reference nets."),
+            ("NG", "Measured nets differ from the reference nets. NG rows are highlighted in red."),
+            ("1st test - wire has no label yet", "Note: NG at the 1st test; the harness has no label yet."),
+            ("Label scan skipped by supervisor (<name>)", "Note: NG at the 2nd test; the supervisor (name shown) approved skipping the label scan."),
+            ("Connection lost / machine reset while waiting for label scan", "Note: NG at the 2nd test; the connection to the tester was lost or the machine was reset while waiting for the label scan."),
+        });
+
+        Section("Time zone", new[] { "Item", "Meaning" }, new (string, string)[]
+        {
+            ("All times", "All times in this file are factory local time (UTC+7)."),
+        });
+
+        sheet.Column(1).Width = 42;
+        sheet.Column(2).Width = 110;
+        ApplyPageSetup(sheet, repeatHeader: false);
     }
 
     /// <summary>US-37 AC10: dòng NG không có mã tem -> cột Label để trống, lý do (tiếng Anh) ở cột Note; dòng khác để trống.</summary>
@@ -206,18 +542,6 @@ public class TesterLogExportService : ITesterLogExportService
 
         var diff = TesterNetlist.Compare(golden.Nets, nets);
         return diff is null || diff.IsMatch ? string.Empty : diff.ToText(NetlistDefectLanguage.English);
-    }
-
-    private static void WriteHeader(IXLWorksheet sheet, string[] headers)
-    {
-        for (var i = 0; i < headers.Length; i++)
-        {
-            sheet.Cell(1, i + 1).Value = headers[i];
-        }
-
-        var range = sheet.Range(1, 1, 1, headers.Length);
-        range.Style.Font.Bold = true;
-        range.Style.Fill.BackgroundColor = XLColor.FromHtml("#E6F4FF");
     }
 
     /// <summary>Bỏ dấu tiếng Việt (kể cả đ/Đ): "Nguyễn Văn An" -> "Nguyen Van An".</summary>
