@@ -8,7 +8,7 @@ import type { TesterTestLog, TesterTestLogQuery, TesterTestResult } from '../../
 import { useAuthStore } from '../../store/authStore';
 import { TesterLogDetailDrawer } from './TesterLogDetailDrawer';
 import { TesterLogExportModal } from './TesterLogExportModal';
-import { RESULT_COLOR, RESULT_LABEL } from './testerLogLabels';
+import { noTagReasonText, RESULT_COLOR, RESULT_LABEL } from './testerLogLabels';
 import { useTesterLogs } from './useTesterLogs';
 
 const DATE_FORMAT = 'DD/MM/YYYY HH:mm:ss';
@@ -80,7 +80,11 @@ export function TesterLogPage() {
     {
       title: 'Lỗi / Lý do',
       key: 'detail',
-      render: (_, record) => record.defectText ?? record.rejectReason ?? '—',
+      render: (_, record) => {
+        const noTag = noTagReasonText(record);
+        const parts = [record.defectText ?? record.rejectReason, noTag].filter((part): part is string => Boolean(part));
+        return parts.length > 0 ? parts.join(' · ') : '—';
+      },
     },
   ];
 

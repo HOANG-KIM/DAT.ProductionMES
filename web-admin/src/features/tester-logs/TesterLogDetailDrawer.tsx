@@ -1,7 +1,7 @@
 import { Alert, Col, Descriptions, Drawer, Row, Spin, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useTesterLogDetail } from './useTesterLogs';
-import { RESULT_COLOR, RESULT_LABEL } from './testerLogLabels';
+import { noTagReasonText, RESULT_COLOR, RESULT_LABEL } from './testerLogLabels';
 
 const DATE_FORMAT = 'DD/MM/YYYY HH:mm:ss';
 
@@ -60,6 +60,11 @@ export function TesterLogDetailDrawer({ logId, onClose }: TesterLogDetailDrawerP
             </Descriptions.Item>
             <Descriptions.Item label="Lot">{log.lot}</Descriptions.Item>
             <Descriptions.Item label="Nhân viên">{log.operatorNames || '—'}</Descriptions.Item>
+            {noTagReasonText(log) && (
+              <Descriptions.Item label="Không có mã tem" span={2}>
+                {noTagReasonText(log)}
+              </Descriptions.Item>
+            )}
             {log.result === 'Rejected' && (
               <Descriptions.Item label="Lý do" span={2}>
                 {log.rejectReason ?? '—'}

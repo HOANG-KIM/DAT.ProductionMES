@@ -6,6 +6,9 @@
 /** Khớp enum `TesterTestResult` (serialize dạng chuỗi). */
 export type TesterTestResult = 'Ok' | 'Ng' | 'Rejected';
 
+/** Khớp enum `TesterNoTagReason` (US-37) — lý do dòng NG không có mã tem. */
+export type TesterNoTagReason = 'FirstRoundNoLabel' | 'SkippedBySupervisor' | 'LinkLostOrReset';
+
 /** Khớp `TesterTestLogDto`. */
 export interface TesterTestLog {
   id: number;
@@ -25,6 +28,10 @@ export interface TesterTestLog {
   result: TesterTestResult;
   /** Lý do — chỉ có khi `result` = 'Rejected'. */
   rejectReason: string | null;
+  /** US-37 AC10: lý do NG không có mã tem; `null` với OK/REJECTED/NG có tem/NG cũ ở TĐ2. */
+  noTagReason: TesterNoTagReason | null;
+  /** US-37 AC6: người duyệt "Bỏ qua quét tem". */
+  noTagApprovedByUserName: string | null;
   goldenCrc: string;
   /** NETS đo được; `null` = firmware cũ không gửi (US-34 AC7). */
   nets: string | null;
