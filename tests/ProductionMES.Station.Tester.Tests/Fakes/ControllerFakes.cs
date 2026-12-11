@@ -131,6 +131,16 @@ public sealed class FakeServerApi : ITesterServerApi
 
     public Func<TesterTestLogEntry, Task> OnTestLog { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>Mặc định: trạm chưa có kế hoạch Running -> không cần xác nhận mẫu (US-35 không ảnh hưởng các test cũ).</summary>
+    public Func<Task<TesterGoldenConfirmationState>> OnGetConfirmation { get; set; } =
+        () => Task.FromResult(new TesterGoldenConfirmationState(false, null, string.Empty, null, null, null));
+
+    public Func<string, string, Task> OnConfirmGolden { get; set; } = (_, _) => Task.CompletedTask;
+
+    public int ConfirmationFetches { get; private set; }
+
+    public List<(string Token, string Gm)> ConfirmCalls { get; } = new();
+
     public List<string> Checks { get; } = new();
 
     public List<TesterScanSave> Saves { get; } = new();
@@ -169,5 +179,17 @@ public sealed class FakeServerApi : ITesterServerApi
     {
         TestLogs.Add(entry);
         return OnTestLog(entry);
+    }
+
+    public Task<TesterGoldenConfirmationState> GetGoldenConfirmationAsync(CancellationToken cancellationToken)
+    {
+        ConfirmationFetches++;
+        return OnGetConfirmation();
+    }
+
+    public Task ConfirmGoldenAsync(string supervisorAccessToken, string goldenCrc, CancellationToken cancellationToken)
+    {
+        ConfirmCalls.Add((supervisorAccessToken, goldenCrc));
+        return OnConfirmGolden(supervisorAccessToken, goldenCrc);
     }
 }

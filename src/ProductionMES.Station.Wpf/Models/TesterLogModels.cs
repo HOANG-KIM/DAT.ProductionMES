@@ -46,3 +46,29 @@ public class RecordTesterTestLogRequest
 
     public string? RejectReason { get; set; }
 }
+
+/// <summary>Mirror JSON của <c>TesterGoldenConfirmationStateDto</c> phía backend (US-35) — <c>GET api/v1/tester/golden-confirmation</c>.</summary>
+public class TesterGoldenConfirmationStateDto
+{
+    public bool HasRunningPlan { get; set; }
+
+    public int? ProductionPlanId { get; set; }
+
+    public string Model { get; set; } = string.Empty;
+
+    public string? Revision { get; set; }
+
+    public string? ConfirmedGoldenCrc { get; set; }
+
+    public string? ConfirmedByUserName { get; set; }
+
+    public DateTime? ConfirmedAtUtc { get; set; }
+}
+
+/// <summary>Mirror JSON của <c>ConfirmTesterGoldenRequest</c> phía backend (US-35 AC1) — <c>POST api/v1/tester/golden-confirmations</c>.</summary>
+public class ConfirmTesterGoldenRequest
+{
+    public int WorkStationId { get; set; }
+
+    public string GoldenCrc { get; set; } = string.Empty;
+}

@@ -41,6 +41,13 @@ public sealed record TesterTestLogEntry(
 /// <summary>Mẫu chuẩn lấy từ máy (<c>#GOLDEN</c>) để lưu 1 lần cho mỗi GM trên server (US-34 AC3).</summary>
 public sealed record TesterGoldenSave(string GoldenCrc, int Pins, string Nets, string? FirmwareVersion, string? BootId);
 
+/// <summary>Trạng thái xác nhận mẫu chuẩn của trạm (US-35): <see cref="ConfirmedGoldenCrc"/> null = chưa xác nhận cho lần Áp dụng này.</summary>
+public sealed record TesterGoldenConfirmationState(
+    bool HasRunningPlan, int? ProductionPlanId, string Model, string? Revision, string? ConfirmedGoldenCrc, string? ConfirmedBy);
+
+/// <summary>Kết quả bấm "ĐÃ CÀI ĐÚNG — ĐĂNG NHẬP ĐỂ LƯU" (US-35 AC1).</summary>
+public sealed record TesterGoldenConfirmOutcome(bool Success, string Message = "");
+
 /// <summary>Lý do <c>REJECTED</c> ghi vào log thông điện (US-34 quyết định 6).</summary>
 public static class TesterRejectReasons
 {
@@ -70,6 +77,9 @@ public enum TesterEventType
     ScanOnNg,
     DbError,
 
+    /// <summary>GOLDEN_CHANGED — mẫu trên máy khác mẫu đã xác nhận (US-35 AC3), Detail = "từ -> đến".</summary>
+    GoldenChanged,
+
     /// <summary>LABEL_MISMATCH — quét sai tem so với tem vừa in (US-29 AC12).</summary>
     LabelMismatch,
 }
@@ -96,6 +106,15 @@ public interface ITesterServerApi
 
     /// <summary>US-34 AC1/AC2: ghi 1 dòng log thông điện NG / REJECTED. Idempotent theo (trạm, BootId, Seq).</summary>
     Task RecordTestLogAsync(TesterTestLogEntry entry, CancellationToken cancellationToken);
+
+    /// <summary>US-35 AC2-AC4: xác nhận mẫu chuẩn còn hiệu lực của trạm cho kế hoạch đang Running (kèm Model/Revision).</summary>
+    Task<TesterGoldenConfirmationState> GetGoldenConfirmationAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// US-35 AC1: lưu xác nhận mẫu chuẩn — BẮT BUỘC token Tổ trưởng của lần đăng nhập này (<paramref name="supervisorAccessToken"/>, permission
+    /// <c>TesterGolden.Confirm</c>).
+    /// </summary>
+    Task ConfirmGoldenAsync(string supervisorAccessToken, string goldenCrc, CancellationToken cancellationToken);
 }
 
 /// <summary>Trạng thái App đối với máy thông điện (spec-app 7.1).</summary>
@@ -219,6 +238,9 @@ public enum TesterNoticeKind
 
     /// <summary>US-34 AC5: máy báo OK nhưng trạm chưa có kế hoạch Running — App tự hủy kết quả, không ghi log.</summary>
     NoActivePlan,
+
+    /// <summary>US-35 AC2: máy gửi kết quả OK khi Tổ trưởng chưa xác nhận mẫu chuẩn — App tự hủy, không ghi log.</summary>
+    GoldenConfirmRequired,
 }
 
 public sealed record TesterNotice(TesterNoticeKind Kind, string Message, string? TagCode = null);
@@ -257,6 +279,16 @@ public static class TesterTexts
     public static string WireNgWithDefects(string? defects) => string.IsNullOrEmpty(defects) ? "DÂY NG" : $"DÂY NG — {defects}";
 
     public const string NoActivePlan = "Chưa áp dụng kế hoạch";
+
+    /// <summary>US-35 AC2: chữ trạng thái khi chờ Tổ trưởng xác nhận mẫu chuẩn.</summary>
+    public const string AwaitGoldenConfirm = "CHỜ TỔ TRƯỞNG XÁC NHẬN MẪU CHUẨN";
+
+    /// <summary>US-35 AC3: dòng phụ trên banner khi GM trên máy khác lần đã xác nhận.</summary>
+    public const string GoldenChangedSubline = "Mẫu trên máy vừa thay đổi — xác nhận lại";
+
+    /// <summary>US-35 AC1: câu hỏi trên banner — KHÔNG hiển thị GM.</summary>
+    public static string GoldenConfirmQuestion(string? model, string? revision)
+        => $"ĐÃ CÀI MẪU CHUẨN ĐÚNG CHO MODEL {model} / REV {(string.IsNullOrEmpty(revision) ? "-" : revision)} CHƯA?";
 
     /// <summary>US-34 AC3: không lấy được mẫu chuẩn từ máy sau 2 lần thử — khóa quét.</summary>
     public const string GoldenUnavailable = "Không đọc được mẫu chuẩn từ máy";

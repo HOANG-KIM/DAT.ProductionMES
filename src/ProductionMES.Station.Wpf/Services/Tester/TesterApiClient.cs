@@ -73,4 +73,29 @@ public class TesterApiClient : ApiClientBase, ITesterApiClient
         };
         await SendAsync(httpRequest, cancellationToken);
     }
+
+    public async Task<TesterGoldenConfirmationStateDto> GetGoldenConfirmationAsync(CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, "api/v1/tester/golden-confirmation");
+        return await SendAsync<TesterGoldenConfirmationStateDto>(httpRequest, cancellationToken);
+    }
+
+    public async Task ConfirmGoldenAsync(string goldenCrc, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var request = new ConfirmTesterGoldenRequest { WorkStationId = _options.WorkStationId, GoldenCrc = goldenCrc };
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/tester/golden-confirmations")
+        {
+            Content = JsonContent.Create(request, options: JsonDefaults.Options),
+        };
+        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+
+        try
+        {
+            await SendAsync(httpRequest, cancellationToken);
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new ApiException(ex.StatusCode, "Phiên đăng nhập Tổ trưởng dùng để xác nhận mẫu chuẩn đã hết hạn — vui lòng bấm lại để đăng nhập lại.");
+        }
+    }
 }

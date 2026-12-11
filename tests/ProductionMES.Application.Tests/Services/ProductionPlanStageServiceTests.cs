@@ -151,6 +151,7 @@ public class ProductionPlanStageServiceTests
 
         Assert.Equal(PlanStatus.Running, result.PlanStatus);
         Assert.Equal(PlanStatus.Running, item.PlanStatus);
+        Assert.NotNull(item.AppliedAtUtc); // US-35: ghi mốc áp dụng để xác nhận mẫu chuẩn cũ hết hiệu lực
         _repositoryMock.Verify(r => r.Update(item), Times.Once);
     }
 

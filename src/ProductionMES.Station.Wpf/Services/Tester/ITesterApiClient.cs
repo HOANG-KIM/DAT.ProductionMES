@@ -25,4 +25,10 @@ public interface ITesterApiClient
 
     /// <summary>US-34 AC1/AC2: ghi 1 dòng log thông điện NG/REJECTED (API Key trạm).</summary>
     Task RecordTestLogAsync(RecordTesterTestLogRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>US-35: xác nhận mẫu chuẩn còn hiệu lực của trạm cho kế hoạch đang Running (API Key trạm).</summary>
+    Task<TesterGoldenConfirmationStateDto> GetGoldenConfirmationAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>US-35 AC1: lưu xác nhận mẫu chuẩn — Bearer Tổ trưởng của lần đăng nhập này (permission <c>TesterGolden.Confirm</c>).</summary>
+    Task ConfirmGoldenAsync(string goldenCrc, string supervisorAccessToken, CancellationToken cancellationToken = default);
 }

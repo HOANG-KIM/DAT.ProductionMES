@@ -55,6 +55,10 @@ public sealed class TesterStationController : IDisposable
     private string? _wireNgGm;
     private string? _wireNgNets;
     private (string Boot, int Seq)? _lastNgKey;
+    private TesterGoldenConfirmationState? _goldenConfirm;
+    private bool _confirmFetching;
+    private bool _confirmRefetch;
+    private string? _lastGoldenChangedKey;
 
     public TesterStationController(
         ITesterLink link,
@@ -128,6 +132,30 @@ public sealed class TesterStationController : IDisposable
     /// </summary>
     public Func<bool>? HasRunningPlan { get; set; }
 
+    /// <summary>
+    /// US-35 AC2: chờ Tổ trưởng xác nhận mẫu chuẩn cho kế hoạch đang Running — chưa có xác nhận còn hiệu lực với GM hiện trên máy
+    /// (sau Áp dụng kế hoạch, lần kết nối đầu, GM đổi giữa ca, bật lại công tắc). Trong lúc này: OK tự <c>#DISCARD</c>, NG bỏ
+    /// qua, KHÔNG ghi log, KHÔNG cho quét. Chỉ xét khi máy đã kết nối (mất kết nối đã có banner riêng). Chưa đọc được trạng thái
+    /// xác nhận từ server (<c>_goldenConfirm == null</c>) coi như chưa xác nhận (an toàn) và tự thử đọc lại.
+    /// </summary>
+    public bool AwaitingGoldenConfirmation
+        => _state is not (TesterState.Stopped or TesterState.Disconnected)
+           && GoldenCrc is not null
+           && (_goldenConfirm is null || (_goldenConfirm.HasRunningPlan && !GoldenMatchesConfirmation()));
+
+    /// <summary>US-35 AC2: máy chưa có mẫu (<c>GM=0000</c>) thì không cho Lưu — chỉ banner "Máy chưa có mẫu — cần Learn".</summary>
+    public bool CanConfirmGolden => AwaitingGoldenConfirmation && !NoSample;
+
+    /// <summary>US-35 AC3: GM trên máy khác GM đã xác nhận -> banner thêm dòng "Mẫu trên máy vừa thay đổi — xác nhận lại".</summary>
+    public bool GoldenChangedSinceConfirmation
+        => AwaitingGoldenConfirmation && _goldenConfirm?.ConfirmedGoldenCrc is { Length: > 0 } && !GoldenMatchesConfirmation();
+
+    /// <summary>US-35 AC1: Model của kế hoạch đang Running (từ server) để hiển thị câu hỏi trên banner.</summary>
+    public string? GoldenPlanModel => _goldenConfirm?.Model;
+
+    /// <summary>US-35 AC1: Revision của kế hoạch đang Running (từ server).</summary>
+    public string? GoldenPlanRevision => _goldenConfirm?.Revision;
+
     /// <summary>SEQ của kết quả OK đang giữ — null nếu không giữ kết quả nào.</summary>
     public int? HeldSeq => _held?.Seq;
 
@@ -139,6 +167,7 @@ public sealed class TesterStationController : IDisposable
     {
         TesterState.Stopped => string.Empty,
         TesterState.Disconnected => TesterTexts.Disconnected,
+        TesterState.Ready when AwaitingGoldenConfirmation => TesterTexts.AwaitGoldenConfirm,
         TesterState.Ready when _wireNgText is not null => _wireNgText,
         TesterState.Ready => TesterTexts.Ready,
         TesterState.Printing => _held switch
@@ -227,6 +256,10 @@ public sealed class TesterStationController : IDisposable
         CancelGoldenFetch();
         ClearWireNg();
         _lastNgKey = null;
+        _goldenConfirm = null;
+        _confirmFetching = false;
+        _confirmRefetch = false;
+        _lastGoldenChangedKey = null;
         GoldenUnavailable = false;
         _awaitingFirstPong = true;
         _awaitBusyPong = false;
@@ -235,6 +268,7 @@ public sealed class TesterStationController : IDisposable
         _testingSince = null;
         SetState(TesterState.Disconnected);
         _link.Start();
+        RefreshGoldenConfirmation();
     }
 
     /// <summary>Tắt chế độ dùng máy (công tắc TẮT): đóng cổng COM, ngừng PING (US-11 AC7). Kết quả đang giữ coi như bỏ. Idempotent.</summary>
@@ -248,6 +282,7 @@ public sealed class TesterStationController : IDisposable
         _generation++;
         _link.Stop();
         ClearPending();
+        _goldenConfirm = null;
         CancelGoldenFetch();
         ClearWireNg();
         if (_held is { } stoppedHeld)
@@ -302,6 +337,12 @@ public sealed class TesterStationController : IDisposable
         {
             // US-34 AC3: chưa có mẫu chuẩn thì không chắc kết quả/log đúng — khóa quét tới khi đọc được (tự thử lại khi có HELLO/RESULT).
             return new TesterScanOutcome(TesterScanOutcomeKind.Blocked, TesterTexts.GoldenUnavailable);
+        }
+
+        if (AwaitingGoldenConfirmation)
+        {
+            // US-35 AC2: chưa được Tổ trưởng xác nhận mẫu chuẩn thì không cho quét.
+            return new TesterScanOutcome(TesterScanOutcomeKind.Blocked, TesterTexts.AwaitGoldenConfirm);
         }
 
         if (_scanBusy || _pending is not null)
@@ -535,8 +576,7 @@ public sealed class TesterStationController : IDisposable
         Firmware = hello.Firmware;
         Pins = hello.Pins;
         BootId = hello.BootId;
-        GoldenCrc = hello.GoldenCrc;
-        NoSample = IsEmptyGoldenCrc(hello.GoldenCrc);
+        UpdateMachineGolden(hello.GoldenCrc);
         _log.Info($"HELLO: FW={hello.Firmware} PINS={hello.Pins} GM={hello.GoldenCrc} BOOT={hello.BootId}");
 
         if (previousBoot is not null && !string.Equals(previousBoot, hello.BootId, StringComparison.OrdinalIgnoreCase))
@@ -592,6 +632,12 @@ public sealed class TesterStationController : IDisposable
             return;
         }
 
+        if (AwaitingGoldenConfirmation && _held is null && pong.State == MachineState.WaitBind && pong.Seq > 0)
+        {
+            // US-35 AC2: máy còn giữ 1 kết quả OK chưa bị hủy (DISCARD trước đó có thể rơi mất) — hủy lại.
+            _link.Send(TesterCommand.Discard(pong.Seq));
+        }
+
         RaiseChanged();
     }
 
@@ -621,6 +667,7 @@ public sealed class TesterStationController : IDisposable
     /// <summary>Đồng bộ lại theo PONG đầu tiên sau khi (tái) kết nối — bảng spec-app 7.3 / US-14 AC5.</summary>
     private void SyncAfterConnect(PongMessage pong)
     {
+        RefreshGoldenConfirmation();
         if (_linkLostLogged)
         {
             _linkLostLogged = false;
@@ -758,8 +805,22 @@ public sealed class TesterStationController : IDisposable
         }
 
         _lastResultGoldenCrc = result.GoldenCrc;
-        GoldenCrc = result.GoldenCrc;
-        NoSample = IsEmptyGoldenCrc(result.GoldenCrc);
+        UpdateMachineGolden(result.GoldenCrc);
+
+        if (AwaitingGoldenConfirmation && _held is null)
+        {
+            // US-35 AC2: chưa xác nhận mẫu chuẩn -> tự #DISCARD kết quả OK, không giữ, không ghi log, không cho quét.
+            if (_pending?.Kind == PendingKind.ResultQuery)
+            {
+                ClearPending();
+            }
+
+            _log.Info($"RESULT OK SEQ={result.Seq} khi chờ xác nhận mẫu chuẩn — tự #DISCARD.");
+            _link.Send(TesterCommand.Discard(result.Seq));
+            Notice(TesterNoticeKind.GoldenConfirmRequired, TesterTexts.AwaitGoldenConfirm);
+            RaiseChanged();
+            return;
+        }
 
         switch (_state)
         {
@@ -857,8 +918,13 @@ public sealed class TesterStationController : IDisposable
             NetsSupported = true;
         }
 
-        GoldenCrc = result.GoldenCrc;
-        NoSample = IsEmptyGoldenCrc(result.GoldenCrc);
+        UpdateMachineGolden(result.GoldenCrc);
+        if (AwaitingGoldenConfirmation)
+        {
+            // US-35 AC2: chưa xác nhận mẫu chuẩn -> bỏ qua kết quả NG, không ghi log, không banner.
+            return;
+        }
+
         EnsureGolden(result.GoldenCrc);
 
         var received = _now();
@@ -904,8 +970,7 @@ public sealed class TesterStationController : IDisposable
         NetsSupported = true;
         CancelGoldenFetch();
         GoldenUnavailable = false;
-        GoldenCrc = golden.GoldenCrc;
-        NoSample = IsEmptyGoldenCrc(golden.GoldenCrc);
+        UpdateMachineGolden(golden.GoldenCrc);
         _log.Info($"GOLDEN: GM={golden.GoldenCrc} PINS={golden.Pins} NETS={golden.Nets}");
 
         if (NoSample)
@@ -1155,12 +1220,157 @@ public sealed class TesterStationController : IDisposable
 
     /// <summary>US-34 AC5: OK mà trạm chưa có kế hoạch Running -> tự hủy kết quả trên máy, không log.</summary>
     private void AutoDiscardWithoutPlan(HeldResult held)
+        => AutoDiscardHeld(held, TesterNoticeKind.NoActivePlan, TesterTexts.NoActivePlan);
+
+    /// <summary>Tự #DISCARD kết quả OK đang giữ (không cần Tổ trưởng), không ghi log; thông báo <paramref name="kind"/> thay cho "Đã hủy kết quả".</summary>
+    private void AutoDiscardHeld(HeldResult held, TesterNoticeKind kind, string text)
     {
+        held.SuppressLog = true;
+        held.SuppressKind = kind;
+        held.SuppressText = text;
         _discardApprover = null;
         _stateBeforeDiscard = TesterState.WaitScan;
         SetState(TesterState.Discarding);
         StartPending(PendingKind.Discard, TesterCommand.Discard(held.Seq), null);
-        Notice(TesterNoticeKind.NoActivePlan, TesterTexts.NoActivePlan);
+        Notice(kind, text);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch
+    // ---------------------------------------------------------------------------------------------------------
+
+    private bool GoldenMatchesConfirmation()
+        => _goldenConfirm?.ConfirmedGoldenCrc is { Length: > 0 } confirmed
+           && GoldenCrc is not null
+           && string.Equals(confirmed, GoldenCrc, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Cập nhật GM trên máy (HELLO/RESULT/#GOLDEN). GM đổi so với mẫu đã xác nhận -> ghi event <c>GOLDEN_CHANGED</c> và tự hủy
+    /// kết quả OK đang giữ (US-35 AC3).
+    /// </summary>
+    private void UpdateMachineGolden(string goldenCrc)
+    {
+        GoldenCrc = goldenCrc;
+        NoSample = IsEmptyGoldenCrc(goldenCrc);
+        OnConfirmationInputsChanged();
+    }
+
+    private void OnConfirmationInputsChanged()
+    {
+        if (_goldenConfirm?.ConfirmedGoldenCrc is { Length: > 0 } confirmed && GoldenCrc is not null
+            && _state is not (TesterState.Stopped) && !string.Equals(confirmed, GoldenCrc, StringComparison.OrdinalIgnoreCase))
+        {
+            var key = $"{confirmed}>{GoldenCrc}";
+            if (!string.Equals(_lastGoldenChangedKey, key, StringComparison.Ordinal))
+            {
+                _lastGoldenChangedKey = key;
+                RecordEvent(new TesterEvent(TesterEventType.GoldenChanged, Detail: $"{confirmed} -> {GoldenCrc}"));
+            }
+        }
+
+        if (AwaitingGoldenConfirmation && _held is { SuppressLog: false } held && _pending is null
+            && _state is TesterState.WaitScan or TesterState.Printing)
+        {
+            AutoDiscardHeld(held, TesterNoticeKind.GoldenConfirmRequired, TesterTexts.AwaitGoldenConfirm);
+        }
+    }
+
+    /// <summary>
+    /// US-35: đọc lại xác nhận mẫu chuẩn từ server (Andon gọi khi kế hoạch đổi / sau khi quay lại từ màn hình Tổ trưởng; controller tự
+    /// gọi lúc Start và khi đồng bộ lại). Idempotent — gọi chồng thì chạy lại 1 lần sau khi lần hiện tại xong; lỗi mạng tự thử lại sau 5 giây.
+    /// </summary>
+    public void RefreshGoldenConfirmation()
+    {
+        if (_disposed || _state == TesterState.Stopped)
+        {
+            return;
+        }
+
+        if (_confirmFetching)
+        {
+            _confirmRefetch = true;
+            return;
+        }
+
+        _confirmFetching = true;
+        _ = FetchGoldenConfirmationAsync(_generation);
+    }
+
+    private async Task FetchGoldenConfirmationAsync(int generation)
+    {
+        TesterGoldenConfirmationState? state = null;
+        Exception? error = null;
+        try
+        {
+            state = await _api.GetGoldenConfirmationAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+        }
+
+        _dispatcher.Post(() => OnGoldenConfirmationFetched(generation, state, error));
+    }
+
+    private void OnGoldenConfirmationFetched(int generation, TesterGoldenConfirmationState? state, Exception? error)
+    {
+        if (generation != _generation)
+        {
+            return;
+        }
+
+        _confirmFetching = false;
+        if (error is not null || state is null)
+        {
+            _log.Warn($"Không đọc được xác nhận mẫu chuẩn từ server: {error?.Message} — tự thử lại sau 5 giây.");
+            _scheduler.Schedule(TimeSpan.FromSeconds(5), RefreshGoldenConfirmation);
+            RaiseChanged();
+            return;
+        }
+
+        _goldenConfirm = state;
+        OnConfirmationInputsChanged();
+        RaiseChanged();
+
+        if (_confirmRefetch)
+        {
+            _confirmRefetch = false;
+            RefreshGoldenConfirmation();
+        }
+    }
+
+    /// <summary>
+    /// US-35 AC1: Tổ trưởng bấm "ĐÃ CÀI ĐÚNG — ĐĂNG NHẬP ĐỂ LƯU" và đã đăng nhập (token CỦA LẦN NÀY, permission <c>TesterGolden.Confirm</c>):
+    /// lưu xác nhận cho GM hiện trên máy. Lỗi -> banner giữ nguyên.
+    /// </summary>
+    public async Task<TesterGoldenConfirmOutcome> ConfirmGoldenAsync(string supervisorAccessToken)
+    {
+        if (!CanConfirmGolden || GoldenCrc is null)
+        {
+            return new TesterGoldenConfirmOutcome(false, "Lúc này không xác nhận được mẫu chuẩn.");
+        }
+
+        var goldenCrc = GoldenCrc;
+        var generation = _generation;
+        try
+        {
+            await _api.ConfirmGoldenAsync(supervisorAccessToken, goldenCrc, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Xác nhận mẫu chuẩn GM={goldenCrc} thất bại: {ex.Message}");
+            return new TesterGoldenConfirmOutcome(false, ex.Message);
+        }
+
+        if (generation == _generation && _goldenConfirm is { } current)
+        {
+            _goldenConfirm = current with { ConfirmedGoldenCrc = goldenCrc };
+            _lastGoldenChangedKey = null;
+            RaiseChanged();
+            RefreshGoldenConfirmation(); // lấy lại bản chuẩn từ server (người xác nhận, thời điểm).
+        }
+
+        return new TesterGoldenConfirmOutcome(true);
     }
 
     private void HandleBindOk(BindOkMessage bindOk)
@@ -1341,8 +1551,8 @@ public sealed class TesterStationController : IDisposable
                 ReturnToReady();
                 if (held.SuppressLog)
                 {
-                    // US-34 AC5: tự hủy do chưa có kế hoạch — giữ thông báo "Chưa áp dụng kế hoạch", không báo "Đã hủy kết quả".
-                    Notice(TesterNoticeKind.NoActivePlan, TesterTexts.NoActivePlan);
+                    // US-34 AC5 / US-35 AC2: tự hủy (chưa có kế hoạch / chưa xác nhận mẫu) — giữ thông báo đúng lý do, không báo "Đã hủy kết quả".
+                    Notice(held.SuppressKind ?? TesterNoticeKind.NoActivePlan, held.SuppressText ?? TesterTexts.NoActivePlan);
                 }
                 else
                 {
@@ -1945,6 +2155,10 @@ public sealed class TesterStationController : IDisposable
 
         /// <summary>US-34 AC5: không ghi log (trạm chưa có kế hoạch Running).</summary>
         public bool SuppressLog { get; set; }
+
+        public TesterNoticeKind? SuppressKind { get; set; }
+
+        public string? SuppressText { get; set; }
 
         public bool BindAcked { get; set; }
 

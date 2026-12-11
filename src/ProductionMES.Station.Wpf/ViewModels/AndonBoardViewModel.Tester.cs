@@ -114,7 +114,15 @@ public partial class AndonBoardViewModel
     private bool isWindowInactive;
 
     /// <summary>Gọi từ <c>AndonBoardWindow</c> khi Activated/Deactivated.</summary>
-    public void SetWindowActive(bool active) => IsWindowInactive = !active;
+    public void SetWindowActive(bool active)
+    {
+        IsWindowInactive = !active;
+        if (active)
+        {
+            // US-35: quay lại Andon từ màn hình Tổ trưởng (có thể vừa Áp dụng lại kế hoạch) -> đọc lại xác nhận mẫu chuẩn.
+            _tester.RefreshGoldenConfirmation();
+        }
+    }
 
     // ---------------------------------------------------------------------------------------------------------
     // Trạng thái máy phản chiếu từ TesterStationController (US-12/US-14 AC9)
@@ -136,6 +144,25 @@ public partial class AndonBoardViewModel
     /// <summary>Banner "Máy chưa có mẫu — cần Learn" (US-14 AC8) — không chặn cổng.</summary>
     [ObservableProperty]
     private bool testerNoSample;
+
+    /// <summary>Permission xác nhận mẫu chuẩn — literal khớp <c>PermissionPolicies.TesterGoldenConfirm</c> phía server.</summary>
+    internal const string TesterGoldenConfirmPermission = "TesterGolden.Confirm";
+
+    /// <summary>US-35 AC1/AC2: banner chặn "ĐÃ CÀI MẪU CHUẨN ĐÚNG CHO MODEL ... CHƯA?" (không hiện GM).</summary>
+    [ObservableProperty]
+    private bool testerGoldenConfirmRequired;
+
+    [ObservableProperty]
+    private string testerGoldenQuestion = string.Empty;
+
+    /// <summary>US-35 AC3: dòng phụ "Mẫu trên máy vừa thay đổi — xác nhận lại".</summary>
+    [ObservableProperty]
+    private bool testerGoldenChanged;
+
+    /// <summary>US-35 AC2: máy chưa có mẫu (GM=0000) thì không cho Lưu.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmTesterGoldenCommand))]
+    private bool canConfirmTesterGolden;
 
     /// <summary>US-34 AC1: banner đỏ "DÂY NG — &lt;lỗi&gt;" (máy báo NG), giữ tới kết quả kế tiếp.</summary>
     [ObservableProperty]
@@ -343,6 +370,10 @@ public partial class AndonBoardViewModel
         IsTesterConnected = active && _tester.IsConnected;
         IsTesterLinkLost = active && _tester.State == TesterState.Disconnected;
         TesterNoSample = active && _tester.IsConnected && _tester.NoSample;
+        TesterGoldenConfirmRequired = active && _tester.AwaitingGoldenConfirmation;
+        TesterGoldenQuestion = TesterGoldenConfirmRequired ? TesterTexts.GoldenConfirmQuestion(_tester.GoldenPlanModel, _tester.GoldenPlanRevision) : string.Empty;
+        TesterGoldenChanged = active && _tester.GoldenChangedSinceConfirmation;
+        CanConfirmTesterGolden = active && _tester.CanConfirmGolden;
         TesterWireNgText = active && _tester.State == TesterState.Ready ? _tester.WireNgText ?? string.Empty : string.Empty;
         TesterGoldenUnavailable = active && _tester.IsConnected && _tester.GoldenUnavailable;
         TesterFirmwareLegacy = active && _tester.IsConnected && _tester.FirmwareLacksDetail;
@@ -416,6 +447,7 @@ public partial class AndonBoardViewModel
 
             case TesterNoticeKind.WireNg:
             case TesterNoticeKind.NoActivePlan:
+            case TesterNoticeKind.GoldenConfirmRequired:
             case TesterNoticeKind.NoResponse:
             case TesterNoticeKind.MachineError:
             case TesterNoticeKind.SaveFailed:
@@ -540,6 +572,40 @@ public partial class AndonBoardViewModel
         if (!_tester.Discard(approver))
         {
             ShowTesterNotice(TesterNoticeSeverity.Error, "Lúc này không hủy được kết quả (trạng thái máy đã thay đổi).");
+        }
+    }
+
+    /// <summary>
+    /// US-35 AC1: "ĐÃ CÀI ĐÚNG — ĐĂNG NHẬP ĐỂ LƯU" — LUÔN mở hộp đăng nhập Tổ trưởng (permission <c>TesterGolden.Confirm</c>), không dùng lại
+    /// phiên của bước Áp dụng; hủy đăng nhập/sai quyền -> banner giữ nguyên.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanConfirmTesterGolden))]
+    private async Task ConfirmTesterGoldenAsync()
+    {
+        if (!_tester.CanConfirmGolden)
+        {
+            return;
+        }
+
+        var dialog = _serviceProvider.GetRequiredService<Views.LoginDialog>();
+        dialog.ViewModel.RequiredPermission = TesterGoldenConfirmPermission;
+        dialog.Owner = Application.Current?.MainWindow;
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var token = dialog.ViewModel.NgConfirmationLoginResult?.AccessToken;
+        if (string.IsNullOrEmpty(token))
+        {
+            return;
+        }
+
+        var outcome = await _tester.ConfirmGoldenAsync(token);
+        if (!outcome.Success)
+        {
+            ShowTesterNotice(TesterNoticeSeverity.Error, $"Không lưu được xác nhận mẫu chuẩn: {outcome.Message}");
         }
     }
 

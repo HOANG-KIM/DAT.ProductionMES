@@ -111,6 +111,20 @@ public class TesterServerApiAdapter : ITesterServerApi
         });
     }
 
+    public async Task<TesterGoldenConfirmationState> GetGoldenConfirmationAsync(CancellationToken cancellationToken)
+    {
+        var dto = await WrapAsync(() => _testerApiClient.GetGoldenConfirmationAsync(cancellationToken));
+        return new TesterGoldenConfirmationState(
+            dto.HasRunningPlan, dto.ProductionPlanId, dto.Model, dto.Revision, dto.ConfirmedGoldenCrc, dto.ConfirmedByUserName);
+    }
+
+    public Task ConfirmGoldenAsync(string supervisorAccessToken, string goldenCrc, CancellationToken cancellationToken)
+        => WrapAsync(async () =>
+        {
+            await _testerApiClient.ConfirmGoldenAsync(goldenCrc, supervisorAccessToken, cancellationToken);
+            return true;
+        });
+
     internal static async Task<T> WrapAsync<T>(Func<Task<T>> call)
     {
         try

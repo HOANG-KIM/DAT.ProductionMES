@@ -132,6 +132,21 @@
                            Foreground="#FFC107" HorizontalAlignment="Center"/>
             </Border>
 
+            <!-- US-35 AC1-AC3: chờ Tổ trưởng xác nhận mẫu chuẩn — banner chặn, KHÔNG hiện mã mẫu (GM). -->
+            <Border Background="#6B4E00" BorderBrush="#FFC107" BorderThickness="0,0,0,3" Padding="16,12"
+                    Visibility="{Binding TesterGoldenConfirmRequired, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding TesterGoldenQuestion}" FontSize="30" FontWeight="Bold" Foreground="#FFC107"
+                               TextWrapping="Wrap" TextAlignment="Center"/>
+                    <TextBlock Text="Mẫu trên máy vừa thay đổi — xác nhận lại" FontSize="20" Foreground="#FFE08A"
+                               HorizontalAlignment="Center" Margin="0,4,0,0"
+                               Visibility="{Binding TesterGoldenChanged, Converter={StaticResource BoolToVisibility}}"/>
+                    <Button Content="ĐÃ CÀI ĐÚNG — ĐĂNG NHẬP ĐỂ LƯU" Command="{Binding ConfirmTesterGoldenCommand}"
+                            Margin="0,10,0,0" Padding="28,10" FontSize="22" FontWeight="Bold"
+                            Background="#4CAF50" Foreground="White" BorderBrush="#4CAF50" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
             <!-- US-34 AC1: máy báo NG — banner đỏ "DÂY NG — <lỗi HỞ/CHẬP>", giữ tới kết quả kế tiếp. -->
             <Border Background="#B71C1C" BorderBrush="#FF6B63" BorderThickness="0,0,0,2" Padding="12,10"
                     Visibility="{Binding IsTesterWireNg, Converter={StaticResource BoolToVisibility}}">

@@ -22,11 +22,13 @@ public class TesterController : ControllerBase
 {
     private readonly ITesterStationService _testerStationService;
     private readonly ITesterLogService _testerLogService;
+    private readonly ITesterGoldenService _testerGoldenService;
 
-    public TesterController(ITesterStationService testerStationService, ITesterLogService testerLogService)
+    public TesterController(ITesterStationService testerStationService, ITesterLogService testerLogService, ITesterGoldenService testerGoldenService)
     {
         _testerStationService = testerStationService;
         _testerLogService = testerLogService;
+        _testerGoldenService = testerGoldenService;
     }
 
     /// <summary>
@@ -142,6 +144,47 @@ public class TesterController : ControllerBase
     public async Task<ActionResult<TesterTestLogDetailDto>> GetTestLog(int id, CancellationToken cancellationToken)
         => Ok(await _testerLogService.GetDetailAsync(id, cancellationToken));
 
+
+    /// <summary>
+    /// US-35 AC2-AC4: trạm đọc xác nhận mẫu chuẩn CÒN HIỆU LỰC cho kế hoạch đang Running của chính nó (kèm Model/Revision để hiển thị
+    /// banner). WorkStationId lấy từ claim API key.
+    /// </summary>
+    [HttpGet("golden-confirmation")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<TesterGoldenConfirmationStateDto>> GetGoldenConfirmation(CancellationToken cancellationToken)
+    {
+        var workStationIdClaim = User.FindFirst(StationApiKeyDefaults.WorkStationIdClaimType)?.Value;
+        if (!int.TryParse(workStationIdClaim, out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await _testerGoldenService.GetStateAsync(workStationId, cancellationToken));
+    }
+
+    /// <summary>
+    /// US-35 AC1/AC4: Tổ trưởng xác nhận đã cài mẫu chuẩn đúng — BẮT BUỘC token Tổ trưởng của lần đăng nhập này (Bearer +
+    /// <c>TesterGolden.Confirm</c>), người xác nhận lấy từ claim, không tin body.
+    /// </summary>
+    [HttpPost("golden-confirmations")]
+    [Authorize(Policy = PermissionPolicies.TesterGoldenConfirm)]
+    public async Task<ActionResult<TesterGoldenConfirmationStateDto>> ConfirmGolden([FromBody] ConfirmTesterGoldenRequest request, CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var userName = User.FindFirst(ClaimTypes.Name)?.Value;
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            return Unauthorized();
+        }
+
+        var state = await _testerGoldenService.ConfirmAsync(request.WorkStationId, request.GoldenCrc, userId, userName, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, state);
+    }
     /// <summary>
     /// US-11 AC4/AC5: đổi công tắc "Đang sử dụng máy thông điện" — người duyệt lấy từ claim Bearer (không tin body).
     /// Trạm không có máy / thiếu lý do -> 409 / 400, công tắc giữ nguyên, không ghi log.

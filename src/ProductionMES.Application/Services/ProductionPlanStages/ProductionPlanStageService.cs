@@ -113,6 +113,7 @@ public class ProductionPlanStageService : IProductionPlanStageService
         }
 
         item.PlanStatus = PlanStatus.Running;
+        item.AppliedAtUtc = DateTime.Now; // US-35: giờ local, xem remarks ở entity
         repository.Update(item);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

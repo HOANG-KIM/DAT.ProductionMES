@@ -49,3 +49,20 @@ public class TesterTestLogConfiguration : IEntityTypeConfiguration<TesterTestLog
         builder.HasIndex(e => e.EndedAtUtc);
     }
 }
+
+/// <summary>Fluent API cho <see cref="TesterGoldenConfirmation"/> (US-35 AC4).</summary>
+public class TesterGoldenConfirmationConfiguration : IEntityTypeConfiguration<TesterGoldenConfirmation>
+{
+    public void Configure(EntityTypeBuilder<TesterGoldenConfirmation> builder)
+    {
+        builder.ToTable("TesterGoldenConfirmation");
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Model).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.Revision).HasMaxLength(50);
+        builder.Property(e => e.GoldenCrc).IsRequired().HasMaxLength(8);
+        builder.Property(e => e.ConfirmedByUserName).IsRequired().HasMaxLength(100);
+
+        builder.HasIndex(e => new { e.WorkStationId, e.ProductionPlanId, e.ConfirmedAtUtc });
+    }
+}

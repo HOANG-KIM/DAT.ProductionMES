@@ -25,6 +25,7 @@ const RESOURCE_LABELS: Record<PermissionResource, string> = {
   TesterLabel: 'Tem QR thông điện',
   QrLabelConfig: 'Cấu hình tem QR',
   TesterLog: 'Log thông điện',
+  TesterGolden: 'Mẫu chuẩn máy thông điện',
 };
 
 const ACTION_LABELS: Record<PermissionAction, string> = {
@@ -39,6 +40,7 @@ const ACTION_LABELS: Record<PermissionAction, string> = {
   ManualPrint: 'Duyệt in tay',
   Design: 'Thiết kế bố cục tem',
   Calibrate: 'Chỉnh lệch tem theo trạm',
+  Confirm: 'Xác nhận mẫu chuẩn',
 };
 
 interface RoleRow {

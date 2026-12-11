@@ -50,4 +50,7 @@ public enum TesterEventType
 
     /// <summary>NETS_MISMATCH — máy báo OK nhưng NETS đo được khác mẫu chuẩn (US-34 AC2): chỉ cảnh báo để kiểm tra firmware, không chặn.</summary>
     NetsMismatch = 14,
+
+    /// <summary>GOLDEN_CHANGED — mẫu trên máy khác mẫu đã xác nhận (US-35 AC3), Detail = "từ -> đến".</summary>
+    GoldenChanged = 15,
 }

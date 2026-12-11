@@ -52,4 +52,13 @@
 
 ## Lịch sử triển khai
 
-*(Chưa triển khai.)*
+#### 2026-12-11 (dev, xác nhận mẫu chuẩn khi áp dụng kế hoạch — commit `US35HASH` trên nhánh `feature/thong-dien-2-lan-log`)
+- **Domain:** entity `TesterGoldenConfirmation` (trạm, kế hoạch, Model/Revision snapshot, GM, người xác nhận, thời điểm); `ProductionPlanStage.AppliedAtUtc` (mốc Áp dụng gần nhất); `PermissionResource.TesterGolden` + `PermissionAction.Confirm`; `TesterEventType.GoldenChanged`.
+- **Application:** `ITesterGoldenService`/`TesterGoldenService` — `ConfirmAsync` (chỉ trạm có máy, bắt buộc kế hoạch Running, từ chối GM `0000`, người xác nhận từ claim) và `GetStateAsync` (xác nhận còn hiệu lực = lưu SAU lần Áp dụng gần nhất, nên áp dụng lại kế hoạch đã Paused phải xác nhận lại); `ProductionPlanStageService.ApplyAsync` ghi `AppliedAtUtc`; validator.
+- **Infrastructure/Api:** migration `AddTesterGoldenConfirmation` (bảng mới + cột `AppliedAtUtc`, chưa chạy DB thật); seed `TesterGolden.Confirm` cho Admin/Supervisor/Manager; `GET api/v1/tester/golden-confirmation` (StationApiKey), `POST api/v1/tester/golden-confirmations` (Bearer + `TesterGolden.Confirm`, token của lần đăng nhập này).
+- **Station.Tester:** `TesterStationController` — `AwaitingGoldenConfirmation` (chưa có xác nhận hợp lệ với GM trên máy; chưa đọc được server coi như chưa xác nhận): OK tự `#DISCARD` (và gửi lại khi PONG vẫn WAIT_BIND), NG bỏ qua, không log, không cho quét, chữ "CHỜ TỔ TRƯỞNG XÁC NHẬN MẪU CHUẨN"; GM đổi qua HELLO/RESULT/`#GOLDEN` -> event `GOLDEN_CHANGED` (từ -> đến, mỗi cặp 1 lần) + tự hủy kết quả OK đang giữ; `ConfirmGoldenAsync(token)`; `RefreshGoldenConfirmation()` (Start, đồng bộ lại, Andon gọi; lỗi mạng tự thử lại 5s); Bypass (Stop) không hỏi, bật lại đọc lại từ server. Không ảnh hưởng luật US-34 ngoài việc không ghi log khi chưa xác nhận (đã đúng yêu cầu "chỉ ghi log khi mẫu đã xác nhận").
+- **Station.Wpf:** API client/adapter; Andon banner "ĐÃ CÀI MẪU CHUẨN ĐÚNG CHO MODEL <Model> / REV <Revision> CHƯA?" (không hiện GM) + dòng phụ "Mẫu trên máy vừa thay đổi — xác nhận lại" + nút "ĐÃ CÀI ĐÚNG — ĐĂNG NHẬP ĐỂ LƯU" (luôn mở LoginDialog permission `TesterGolden.Confirm`, vô hiệu khi `GM=0000`); đọc lại trạng thái khi kế hoạch đổi hoặc Andon được chọn lại.
+- **web-admin:** thêm nhãn permission `TesterGolden.Confirm` ở trang quản lý phân quyền.
+- **Test:** +30 test mới — `ProductionMES.Application.Tests` 576/576 pass (+13 `TesterGoldenServiceTests`, +1 assert `AppliedAtUtc`); `ProductionMES.Station.Tester.Tests` 285/285 pass (+17 `TesterGoldenConfirmationTests`).
+- **Build:** `dotnet build ProductionMES.sln` 0 lỗi 0 cảnh báo; `npm run build` + `npm run lint` OK.
+- **Còn thiếu / lý do giữ 🟡:** chưa test với firmware mới/máy thật; migration chưa chạy lên DB thật; chưa test tay UI WPF (banner, LoginDialog); trạm TĐ2 (US-33) chưa có nhưng logic áp dụng cho mọi trạm có máy nên không cần sửa thêm.

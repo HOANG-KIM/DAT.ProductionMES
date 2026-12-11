@@ -90,4 +90,7 @@ public enum PermissionResource
 
     /// <summary>US-34 AC6: xem log thông điện (web-admin trang "Log thông điện") — Admin/Manager/Supervisor.</summary>
     TesterLog = 15,
+
+    /// <summary>US-35: xác nhận mẫu chuẩn trên máy thông điện khi áp dụng kế hoạch (<c>Confirm</c>) — Supervisor/Admin/Manager.</summary>
+    TesterGolden = 16,
 }

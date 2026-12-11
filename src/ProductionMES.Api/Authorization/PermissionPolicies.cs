@@ -101,4 +101,7 @@ public static class PermissionPolicies
 
     // US-34 AC6: xem log thông điện (web-admin) — Admin/Manager/Supervisor.
     public const string TesterLogView = "TesterLog.View";
+
+    // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch — Supervisor/Admin/Manager.
+    public const string TesterGoldenConfirm = "TesterGolden.Confirm";
 }

@@ -72,4 +72,7 @@ public enum PermissionAction
 
     /// <summary>US-31 AC6: chỉnh lệch in tem theo trạm — chỉ có ở <see cref="PermissionResource.TesterLabel"/>.</summary>
     Calibrate = 19,
+
+    /// <summary>US-35: Tổ trưởng xác nhận mẫu chuẩn đã cài đúng cho Model của kế hoạch — chỉ có ở <see cref="PermissionResource.TesterGolden"/>.</summary>
+    Confirm = 20,
 }

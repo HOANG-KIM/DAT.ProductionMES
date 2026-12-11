@@ -540,6 +540,9 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AppliedAtUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("LineId")
                         .HasColumnType("int");
 
@@ -1010,6 +1013,52 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                     b.HasIndex("WorkStationId", "OccurredAtUtc");
 
                     b.ToTable("TesterEventLog", (string)null);
+                });
+
+            modelBuilder.Entity("ProductionMES.Domain.Entities.TesterGoldenConfirmation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ConfirmedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("ConfirmedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ConfirmedByUserName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("GoldenCrc")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("ProductionPlanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Revision")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<int>("WorkStationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkStationId", "ProductionPlanId", "ConfirmedAtUtc");
+
+                    b.ToTable("TesterGoldenConfirmation", (string)null);
                 });
 
             modelBuilder.Entity("ProductionMES.Domain.Entities.TesterGoldenSample", b =>
