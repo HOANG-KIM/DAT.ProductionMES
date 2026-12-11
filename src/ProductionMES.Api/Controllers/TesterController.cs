@@ -105,6 +105,44 @@ public class TesterController : ControllerBase
     }
 
     /// <summary>
+    /// US-37 AC6: Tổ trưởng "Bỏ qua quét tem NG" ở trạm Lần 2 — BẮT BUỘC token Tổ trưởng của lần đăng nhập này (Bearer + <c>Scan.ConfirmReject</c>,
+    /// cùng cơ chế duyệt US-27); người duyệt lấy từ claim. Ghi dòng NG không tem (idempotent theo BOOT + SEQ).
+    /// </summary>
+    [HttpPost("test-logs/ng-skip")]
+    [Authorize(Policy = PermissionPolicies.ScanConfirmReject)]
+    public async Task<ActionResult<TesterTestLogDto>> SkipNgTag([FromBody] RecordTesterTestLogRequest request, CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var userName = User.FindFirst(ClaimTypes.Name)?.Value;
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            return Unauthorized();
+        }
+
+        var dto = await _testerLogService.RecordNgSkippedAsync(request.WorkStationId, request, userId, userName, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, dto);
+    }
+
+    /// <summary>US-37 AC8: trạm hỏi đã có dòng log cho (BOOT, SEQ) chưa (API Key trạm; WorkStationId từ claim).</summary>
+    [HttpGet("test-logs/lookup")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<TesterTestLogLookupDto>> LookupTestLog([FromQuery] string bootId, [FromQuery] int seq, CancellationToken cancellationToken)
+    {
+        var workStationIdClaim = User.FindFirst(StationApiKeyDefaults.WorkStationIdClaimType)?.Value;
+        if (!int.TryParse(workStationIdClaim, out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await _testerLogService.LookupAsync(workStationId, bootId, seq, cancellationToken));
+    }
+
+    /// <summary>
     /// US-34 AC6: tra cứu log thông điện (web-admin, <c>TesterLog.View</c>) — lọc theo Lot, Model, khoảng ngày (<c>from</c>/<c>to</c>
     /// trên thời điểm kết thúc), trạm, lần thông điện, kết quả, mã tem; phân trang theo API-Conventions mục 9, mới nhất trước.
     /// </summary>

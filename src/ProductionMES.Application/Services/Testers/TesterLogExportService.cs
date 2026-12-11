@@ -22,7 +22,7 @@ public class TesterLogExportService : ITesterLogExportService
     private static readonly string[] TestLogHeaders =
     {
         "Label (QR)", "Start", "End", "Station", "Test Round", "Operator", "Model", "Lot", "Rev", "Result",
-        "Measured Nets", "Defect", "Reference Nets", "First Seen",
+        "Measured Nets", "Defect", "Reference Nets", "First Seen", "Note",
     };
 
     private static readonly string[] SummaryHeaders =
@@ -157,6 +157,7 @@ public class TesterLogExportService : ITesterLogExportService
             sheet.Cell(row, 12).Value = log.Result == TesterTestResult.Ng ? EnglishDefect(golden, log.Nets) : string.Empty;
             sheet.Cell(row, 13).Value = golden?.Nets ?? string.Empty;
             sheet.Cell(row, 14).Value = golden is null ? string.Empty : golden.FirstSeenAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            sheet.Cell(row, 15).Value = NoTagNote(log);
             row++;
         }
 
@@ -174,7 +175,26 @@ public class TesterLogExportService : ITesterLogExportService
             sheet.Column(12).Width = 30;
             sheet.Column(13).Width = 30;
             sheet.Column(14).Width = 18;
+            sheet.Column(15).Width = 40;
         }
+    }
+
+    /// <summary>US-37 AC10: dòng NG không có mã tem -> cột Label để trống, lý do (tiếng Anh) ở cột Note; dòng khác để trống.</summary>
+    private static string NoTagNote(TesterTestLog log)
+    {
+        if (log.Result != TesterTestResult.Ng || !string.IsNullOrEmpty(log.TagCode))
+        {
+            return string.Empty;
+        }
+
+        return log.NoTagReason switch
+        {
+            TesterNoTagReason.FirstRoundNoLabel => "1st test - wire has no label yet",
+            TesterNoTagReason.SkippedBySupervisor => "Label scan skipped by supervisor" +
+                (string.IsNullOrWhiteSpace(log.NoTagApprovedByUserName) ? string.Empty : $" ({RemoveDiacritics(log.NoTagApprovedByUserName)})"),
+            TesterNoTagReason.LinkLostOrReset => "Connection lost / machine reset while waiting for label scan",
+            _ => log.TestRound == 1 ? "1st test - wire has no label yet" : string.Empty,
+        };
     }
 
     private static string EnglishDefect(TesterGoldenSample? golden, string? nets)

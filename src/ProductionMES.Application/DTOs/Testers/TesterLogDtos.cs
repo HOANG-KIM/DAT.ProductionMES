@@ -59,6 +59,28 @@ public class RecordTesterTestLogRequest
 
     /// <summary>Lý do — bắt buộc với REJECTED.</summary>
     public string? RejectReason { get; set; }
+
+    /// <summary>
+    /// US-37 AC10: lý do NG không có mã tem. Trạm chỉ gửi <see cref="TesterNoTagReason.LinkLostOrReset"/> (hoặc bỏ trống — server tự đặt
+    /// <see cref="TesterNoTagReason.FirstRoundNoLabel"/> cho trạm Lần 1); <see cref="TesterNoTagReason.SkippedBySupervisor"/> chỉ đi qua
+    /// endpoint Tổ trưởng (<c>POST api/v1/tester/test-logs/ng-skip</c>).
+    /// </summary>
+    public TesterNoTagReason? NoTagReason { get; set; }
+}
+
+/// <summary>
+/// US-37 AC8: trạm hỏi dòng log NG đã có cho (BOOT, SEQ) chưa — trước khi mở lại popup "Chờ quét tem NG" cho kết quả máy gửi lại
+/// (<c>GET api/v1/tester/test-logs/lookup</c>).
+/// </summary>
+public class TesterTestLogLookupDto
+{
+    public bool Exists { get; set; }
+
+    public TesterTestResult? Result { get; set; }
+
+    public string? TagCode { get; set; }
+
+    public TesterNoTagReason? NoTagReason { get; set; }
 }
 
 /// <summary>1 dòng log thông điện (danh sách + chi tiết) — US-34 AC6.</summary>
@@ -93,6 +115,12 @@ public class TesterTestLogDto
     public TesterTestResult Result { get; set; }
 
     public string? RejectReason { get; set; }
+
+    /// <summary>US-37 AC10: lý do NG không có mã tem (null nếu có tem / không phải NG / NG từ firmware cũ ở TĐ2).</summary>
+    public TesterNoTagReason? NoTagReason { get; set; }
+
+    /// <summary>US-37 AC6: người duyệt "Bỏ qua quét tem".</summary>
+    public string? NoTagApprovedByUserName { get; set; }
 
     public string GoldenCrc { get; set; } = string.Empty;
 

@@ -59,7 +59,44 @@ public class TesterLogService : ITesterLogService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<TesterTestLogDto> RecordTestLogAsync(int workStationId, RecordTesterTestLogRequest request, CancellationToken cancellationToken = default)
+    public Task<TesterTestLogDto> RecordTestLogAsync(int workStationId, RecordTesterTestLogRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.NoTagReason == TesterNoTagReason.SkippedBySupervisor)
+        {
+            throw new BusinessRuleException("Lý do 'Bỏ qua quét tem' chỉ ghi được qua thao tác của Tổ trưởng đã đăng nhập.");
+        }
+
+        return RecordCoreAsync(workStationId, request, approvedByUserId: null, approvedByUserName: null, cancellationToken);
+    }
+
+    public async Task<TesterTestLogDto> RecordNgSkippedAsync(
+        int workStationId, RecordTesterTestLogRequest request, int approvedByUserId, string approvedByUserName, CancellationToken cancellationToken = default)
+    {
+        if (approvedByUserId <= 0 || string.IsNullOrWhiteSpace(approvedByUserName))
+        {
+            throw new BusinessRuleException("Thiếu thông tin người duyệt 'Bỏ qua quét tem' (yêu cầu đăng nhập Tổ trưởng hợp lệ).");
+        }
+
+        request.Result = TesterTestResult.Ng;
+        request.TagCode = null;
+        request.NoTagReason = TesterNoTagReason.SkippedBySupervisor;
+        return await RecordCoreAsync(workStationId, request, approvedByUserId, approvedByUserName.Trim(), cancellationToken);
+    }
+
+    public async Task<TesterTestLogLookupDto> LookupAsync(int workStationId, string bootId, int seq, CancellationToken cancellationToken = default)
+    {
+        var boot = (bootId ?? string.Empty).Trim().ToUpperInvariant();
+        var log = (await _unitOfWork.Repository<TesterTestLog>().FindAsync(
+                l => l.WorkStationId == workStationId && l.TesterBootId == boot && l.TesterSeq == seq, cancellationToken))
+            .FirstOrDefault();
+
+        return log is null
+            ? new TesterTestLogLookupDto { Exists = false }
+            : new TesterTestLogLookupDto { Exists = true, Result = log.Result, TagCode = log.TagCode, NoTagReason = log.NoTagReason };
+    }
+
+    private async Task<TesterTestLogDto> RecordCoreAsync(
+        int workStationId, RecordTesterTestLogRequest request, int? approvedByUserId, string? approvedByUserName, CancellationToken cancellationToken)
     {
         if (request.Result is not (TesterTestResult.Ng or TesterTestResult.Rejected))
         {
@@ -80,6 +117,11 @@ public class TesterLogService : ITesterLogService
         if (!workStation.TesterEnabled)
         {
             throw new BusinessRuleException("Công tắc máy thông điện của trạm đang TẮT (Bypass) — lượt Bypass không ghi log thông điện.");
+        }
+
+        if (request.NoTagReason == TesterNoTagReason.SkippedBySupervisor && workStation.TesterRound != TesterRound.Second)
+        {
+            throw new BusinessRuleException("Chỉ trạm Thông điện lần 2 mới có 'Bỏ qua quét tem NG'.");
         }
 
         var logs = _unitOfWork.Repository<TesterTestLog>();
@@ -113,10 +155,21 @@ public class TesterLogService : ITesterLogService
             defectText = TesterLogSupport.ComputeDefectText(golden, request.Nets);
         }
 
+        var tagCode = string.IsNullOrWhiteSpace(request.TagCode) ? null : request.TagCode.Trim();
+
+        // US-37 AC10: NG không tem luôn có lý do — trạm Lần 1 (dây chưa có tem) tự suy ra, trạm Lần 2 do trạm báo (Tổ trưởng bỏ qua / mất link).
+        TesterNoTagReason? noTagReason = null;
+        if (request.Result == TesterTestResult.Ng && tagCode is null)
+        {
+            noTagReason = request.NoTagReason ?? (workStation.TesterRound == TesterRound.First ? TesterNoTagReason.FirstRoundNoLabel : null);
+        }
+
         var log = TesterLogSupport.Build(
             workStation, plan, request.Result, bootId, request.TesterSeq, request.GoldenCrc, request.Nets, request.FirmwareVersion,
-            request.StartedAt, request.EndedAt, string.IsNullOrWhiteSpace(request.TagCode) ? null : request.TagCode.Trim(),
-            request.Result == TesterTestResult.Rejected ? request.RejectReason!.Trim() : null, defectText);
+            request.StartedAt, request.EndedAt, tagCode,
+            request.Result == TesterTestResult.Rejected ? request.RejectReason!.Trim() : null, defectText,
+            noTagReason, noTagReason == TesterNoTagReason.SkippedBySupervisor ? approvedByUserId : null,
+            noTagReason == TesterNoTagReason.SkippedBySupervisor ? approvedByUserName : null);
 
         await logs.AddAsync(log, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -209,6 +262,8 @@ public class TesterLogService : ITesterLogService
         dto.TagCode = log.TagCode;
         dto.Result = log.Result;
         dto.RejectReason = log.RejectReason;
+        dto.NoTagReason = log.NoTagReason;
+        dto.NoTagApprovedByUserName = log.NoTagApprovedByUserName;
         dto.GoldenCrc = log.GoldenCrc;
         dto.Nets = log.Nets;
         dto.DefectText = log.DefectText;

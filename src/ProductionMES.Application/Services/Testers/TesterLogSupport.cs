@@ -28,7 +28,8 @@ internal static class TesterLogSupport
 
     public static TesterTestLog Build(
         WorkStation workStation, ProductionPlan plan, TesterTestResult result, string bootId, int seq, string goldenCrc, string? nets,
-        string? firmware, DateTime? startedAt, DateTime endedAt, string? tagCode, string? rejectReason, string? defectText)
+        string? firmware, DateTime? startedAt, DateTime endedAt, string? tagCode, string? rejectReason, string? defectText,
+        TesterNoTagReason? noTagReason = null, int? noTagApprovedByUserId = null, string? noTagApprovedByUserName = null)
     {
         // Cùng quy tắc US-29: không có/không hợp lý thì bắt đầu = kết thúc - takt time của kế hoạch.
         var started = startedAt is { } s && s <= endedAt ? s : endedAt - TimeSpan.FromSeconds((double)plan.TaktTimeSeconds);
@@ -50,6 +51,9 @@ internal static class TesterLogSupport
             GoldenCrc = goldenCrc.Trim().ToUpperInvariant(),
             Nets = NormalizeNets(nets),
             DefectText = defectText,
+            NoTagReason = noTagReason,
+            NoTagApprovedByUserId = noTagApprovedByUserId,
+            NoTagApprovedByUserName = noTagApprovedByUserName,
             FirmwareVersion = firmware,
             TesterBootId = bootId,
             TesterSeq = seq,

@@ -98,6 +98,125 @@ public class TesterLogServiceTests
             _sut.SaveGoldenAsync(WorkStationId, new SaveTesterGoldenRequest { GoldenCrc = "91C2", Pins = 16, Nets = "1-x" }));
     }
 
+    // ----- US-37: lý do NG không tem, Tổ trưởng bỏ qua, tra cứu -----
+
+    [Fact]
+    public async Task RecordTestLogAsync_NgTramLan1_TuDatLyDoKhongInTem()
+    {
+        await _sut.RecordTestLogAsync(WorkStationId, NgRequest());
+
+        var log = Assert.Single(_logs);
+        Assert.Equal(TesterNoTagReason.FirstRoundNoLabel, log.NoTagReason);
+        Assert.Null(log.TagCode);
+    }
+
+    [Fact]
+    public async Task RecordTestLogAsync_NgTramLan2_MatKetNoi_GhiLyDoLinkLostOrReset()
+    {
+        _stations[0].TesterRound = TesterRound.Second;
+        var request = NgRequest();
+        request.NoTagReason = TesterNoTagReason.LinkLostOrReset;
+
+        await _sut.RecordTestLogAsync(WorkStationId, request);
+
+        var log = Assert.Single(_logs);
+        Assert.Equal(TesterNoTagReason.LinkLostOrReset, log.NoTagReason);
+        Assert.Equal(2, log.TestRound);
+    }
+
+    [Fact]
+    public async Task RecordTestLogAsync_NgTramLan2_FirmwareCuKhongLyDo_NoTagReasonNull()
+    {
+        _stations[0].TesterRound = TesterRound.Second;
+
+        await _sut.RecordTestLogAsync(WorkStationId, NgRequest());
+
+        Assert.Null(Assert.Single(_logs).NoTagReason);
+    }
+
+    [Fact]
+    public async Task RecordTestLogAsync_TramGuiLyDoBoQuaQuetTem_BiTuChoi()
+    {
+        _stations[0].TesterRound = TesterRound.Second;
+        var request = NgRequest();
+        request.NoTagReason = TesterNoTagReason.SkippedBySupervisor;
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.RecordTestLogAsync(WorkStationId, request));
+        Assert.Empty(_logs);
+    }
+
+    [Fact]
+    public async Task RecordNgSkippedAsync_TramLan2_GhiNgKhongTemKemNguoiDuyet()
+    {
+        _stations[0].TesterRound = TesterRound.Second;
+
+        var dto = await _sut.RecordNgSkippedAsync(WorkStationId, NgRequest(), 15, "to_truong");
+
+        var log = Assert.Single(_logs);
+        Assert.Equal(TesterTestResult.Ng, log.Result);
+        Assert.Null(log.TagCode);
+        Assert.Equal(TesterNoTagReason.SkippedBySupervisor, log.NoTagReason);
+        Assert.Equal(15, log.NoTagApprovedByUserId);
+        Assert.Equal("to_truong", log.NoTagApprovedByUserName);
+        Assert.Equal("to_truong", dto.NoTagApprovedByUserName);
+        Assert.Equal(TesterNoTagReason.SkippedBySupervisor, dto.NoTagReason);
+    }
+
+    [Fact]
+    public async Task RecordNgSkippedAsync_TramLan1_BiTuChoi()
+    {
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.RecordNgSkippedAsync(WorkStationId, NgRequest(), 15, "to_truong"));
+    }
+
+    [Fact]
+    public async Task RecordNgSkippedAsync_DaCoDongLogCungBootSeq_GiuNguyenKhongGhiDe()
+    {
+        _stations[0].TesterRound = TesterRound.Second;
+        var first = NgRequest();
+        first.NoTagReason = TesterNoTagReason.LinkLostOrReset;
+        await _sut.RecordTestLogAsync(WorkStationId, first);
+
+        await _sut.RecordNgSkippedAsync(WorkStationId, NgRequest(), 15, "to_truong");
+
+        var log = Assert.Single(_logs);
+        Assert.Equal(TesterNoTagReason.LinkLostOrReset, log.NoTagReason);
+        Assert.Null(log.NoTagApprovedByUserName);
+    }
+
+    [Fact]
+    public async Task RecordNgSkippedAsync_ThieuNguoiDuyet_NemBusinessRuleException()
+    {
+        _stations[0].TesterRound = TesterRound.Second;
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.RecordNgSkippedAsync(WorkStationId, NgRequest(), 0, ""));
+    }
+
+    [Fact]
+    public async Task LookupAsync_CoVaKhongCoDongLog()
+    {
+        await _sut.RecordTestLogAsync(WorkStationId, NgRequest(seq: 3));
+
+        var found = await _sut.LookupAsync(WorkStationId, "8f21c04d", 3);
+        var missing = await _sut.LookupAsync(WorkStationId, "8F21C04D", 4);
+
+        Assert.True(found.Exists);
+        Assert.Equal(TesterTestResult.Ng, found.Result);
+        Assert.Equal(TesterNoTagReason.FirstRoundNoLabel, found.NoTagReason);
+        Assert.False(missing.Exists);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_LocTheoMaTem_KhopDungApDungMoiKetQua()
+    {
+        _logs.Add(new TesterTestLog { Id = 1, TagCode = "TAG-A", Result = TesterTestResult.Ng, EndedAtUtc = new DateTime(2026, 12, 11, 8, 0, 0) });
+        _logs.Add(new TesterTestLog { Id = 2, TagCode = "TAG-A", Result = TesterTestResult.Ok, EndedAtUtc = new DateTime(2026, 12, 11, 9, 0, 0) });
+        _logs.Add(new TesterTestLog { Id = 3, TagCode = "TAG-B", Result = TesterTestResult.Ng, EndedAtUtc = new DateTime(2026, 12, 11, 10, 0, 0) });
+
+        var page = await _sut.GetPagedAsync(new TesterTestLogQuery { TagCode = " TAG-A " });
+
+        Assert.Equal(new[] { 2, 1 }, page.Items.Select(i => i.Id).ToArray());
+    }
+
     // ----- Ghi log NG / REJECTED -----
 
     [Fact]

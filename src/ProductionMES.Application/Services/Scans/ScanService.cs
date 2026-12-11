@@ -169,6 +169,96 @@ public class ScanService : IScanService
         return await EvaluateAndMaybeSaveAsync(workStation, request.TagCode, TesterMode.Tester, request, commit: true, cancellationToken);
     }
 
+    public async Task<ScanResultDto> CreateTesterNgScanAsync(
+        int workStationId, CreateTesterScanRequest request, CancellationToken cancellationToken = default)
+    {
+        var workStation = await GetWorkStationAsync(workStationId, cancellationToken);
+
+        if (!workStation.UseArduino)
+        {
+            throw new BusinessRuleException("Trạm này không có máy thông điện — không thể lưu kết quả NG theo máy.");
+        }
+
+        if (!workStation.TesterEnabled)
+        {
+            throw new BusinessRuleException(
+                "Công tắc máy thông điện của trạm đang TẮT (Bypass) — không lưu kết quả NG theo máy. Hãy đồng bộ lại chế độ tại trạm.");
+        }
+
+        if (workStation.TesterRound != TesterRound.Second)
+        {
+            throw new BusinessRuleException("Chỉ trạm Thông điện lần 2 mới lưu NG kèm mã tem (lần 1: dây chưa có tem).");
+        }
+
+        var bootId = request.TesterBootId.Trim().ToUpperInvariant();
+
+        // AC8: cùng (trạm, BOOT, SEQ) đã có Scan NG -> trả bản ghi cũ như thành công (cùng tem); đã có dòng log KHÔNG tem (bỏ qua/mất link)
+        // thì KHÔNG bổ sung tem sau, không ghi đè.
+        var existingScan = (await _unitOfWork.Repository<Scan>().FindAsync(
+                s => s.WorkStationId == workStation.Id && s.TesterBootId == bootId && s.TesterSeq == request.TesterSeq, cancellationToken))
+            .FirstOrDefault();
+        if (existingScan is not null)
+        {
+            if (!string.Equals(existingScan.TagCode, request.TagCode, StringComparison.Ordinal))
+            {
+                throw new BusinessRuleException(
+                    $"Kết quả máy (BOOT {bootId}, SEQ {request.TesterSeq}) đã được lưu cho tem khác ('{existingScan.TagCode}') — không thể gắn cho tem '{request.TagCode}'.");
+            }
+
+            var existingResult = ToDto(existingScan);
+            existingResult.IsPackingStage = false;
+            return existingResult;
+        }
+
+        var existingLog = (await _unitOfWork.Repository<TesterTestLog>().FindAsync(
+                l => l.WorkStationId == workStation.Id && l.TesterBootId == bootId && l.TesterSeq == request.TesterSeq, cancellationToken))
+            .FirstOrDefault();
+        if (existingLog is not null)
+        {
+            throw new BusinessRuleException(
+                $"Kết quả NG của máy (BOOT {bootId}, SEQ {request.TesterSeq}) đã được ghi nhận không kèm mã tem — không bổ sung tem sau.");
+        }
+
+        // AC4/AC5: kiểm tra tem đúng logic FR-08/US-19 (dùng chung lõi, không nhân bản rule), KHÔNG lưu.
+        var check = await EvaluateAndMaybeSaveAsync(workStation, request.TagCode, TesterMode.Tester, tester: null, commit: false, cancellationToken);
+        if (check.Result != ScanResult.Ok)
+        {
+            return check;
+        }
+
+        var runningPlanStage = (await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
+                x => x.LineId == workStation.LineId && x.StageId == workStation.StageId && x.PlanStatus == PlanStatus.Running, cancellationToken))
+            .First();
+        var plan = await _unitOfWork.Repository<ProductionPlan>().GetByIdAsync(runningPlanStage.ProductionPlanId, cancellationToken)
+            ?? throw new EntityNotFoundException($"Không tìm thấy kế hoạch sản xuất với Id = {runningPlanStage.ProductionPlanId}.");
+
+        var golden = await TesterLogSupport.FindGoldenAsync(_unitOfWork, request.GoldenCrc, cancellationToken);
+        var defectText = TesterLogSupport.ComputeDefectText(golden, request.Nets);
+
+        var ngScan = BuildScan(
+            request.TagCode, workStation, plan, ScanResult.Ng, defectText ?? "Thông điện lần 2 NG", DateTime.Now);
+        ngScan.TesterMode = TesterMode.Tester;
+        ngScan.TesterBootId = bootId;
+        ngScan.TesterSeq = request.TesterSeq;
+        ngScan.GoldenCrc = request.GoldenCrc;
+        ngScan.FirmwareVersion = request.FirmwareVersion;
+        ngScan.TestedAtUtc = request.TestedAt;
+
+        // AC4: lịch sử scan NG + dòng log NG kèm tem trong CÙNG giao dịch (cần Scan.Id nên lưu 2 lần trong 1 transaction).
+        return await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var saved = await SaveAndReturnAsync(ngScan, cancellationToken);
+
+            var log = TesterLogSupport.Build(
+                workStation, plan, TesterTestResult.Ng, bootId, request.TesterSeq, request.GoldenCrc, request.Nets, request.FirmwareVersion,
+                request.StartedAt, request.TestedAt, ngScan.TagCode, rejectReason: null, defectText);
+            log.ScanId = ngScan.Id;
+            await _unitOfWork.Repository<TesterTestLog>().AddAsync(log, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return saved;
+        }, cancellationToken);
+    }
+
     private async Task<WorkStation> GetWorkStationAsync(int workStationId, CancellationToken cancellationToken)
         => await _unitOfWork.Repository<WorkStation>().GetByIdAsync(workStationId, cancellationToken)
             ?? throw new EntityNotFoundException($"Không tìm thấy trạm làm việc với Id = {workStationId}.");

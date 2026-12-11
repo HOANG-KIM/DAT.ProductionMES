@@ -53,4 +53,10 @@ public enum TesterEventType
 
     /// <summary>GOLDEN_CHANGED — mẫu trên máy khác mẫu đã xác nhận (US-35 AC3), Detail = "từ -> đến".</summary>
     GoldenChanged = 15,
+
+    /// <summary>NG_TAG_REJECTED — thông điện lần 2 đang chờ quét tem NG nhưng tem quét không hợp lệ (US-37 AC5), Detail = lý do.</summary>
+    NgTagRejected = 16,
+
+    /// <summary>NG_TAG_SKIPPED — Tổ trưởng "Bỏ qua quét tem" NG ở thông điện lần 2 (US-37 AC6), kèm người duyệt.</summary>
+    NgTagSkipped = 17,
 }

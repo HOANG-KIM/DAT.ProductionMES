@@ -150,6 +150,35 @@ public class TesterLogExportServiceTests
         Assert.Equal(expected, TesterLogExportService.RemoveDiacritics(input));
     }
 
+    // US-37 AC10: NG TĐ2 có tem hiện mã tem (Note trống); NG không tem để trống mã tem và ghi lý do ở cột Note; Summary không đổi cách tính.
+    [Fact]
+    public async Task Export_NgTd2_HienMaTemVaLyDoKhongTem()
+    {
+        var withTag = Log(1, "2026-12-11 09:00:00", "2026-12-11 09:00:07", 2, 2, "A", TesterTestResult.Ng, "1-2;3-4;7-8", tag: "TAG-NG-1");
+        var skipped = Log(2, "2026-12-11 09:10:00", "2026-12-11 09:10:07", 2, 2, "A", TesterTestResult.Ng, "1-2;3-4;7-8");
+        skipped.NoTagReason = TesterNoTagReason.SkippedBySupervisor;
+        skipped.NoTagApprovedByUserName = "tổ trưởng";
+        var lost = Log(3, "2026-12-11 09:20:00", "2026-12-11 09:20:07", 2, 2, "A", TesterTestResult.Ng, "1-2;3-4;7-8");
+        lost.NoTagReason = TesterNoTagReason.LinkLostOrReset;
+        var first = Log(4, "2026-12-11 09:30:00", "2026-12-11 09:30:07", 1, 1, "A", TesterTestResult.Ng, "1-2;3-4;7-8");
+        first.NoTagReason = TesterNoTagReason.FirstRoundNoLabel;
+        _logs.AddRange(new[] { withTag, skipped, lost, first });
+
+        using var workbook = Open(await _sut.ExportAsync(new[] { "B" }, null, null));
+        var sheet = workbook.Worksheet("Test Log");
+
+        Assert.Equal("Note", sheet.Cell(1, 15).GetString());
+        Assert.Equal("TAG-NG-1", sheet.Cell(2, 1).GetString());
+        Assert.Equal(string.Empty, sheet.Cell(2, 15).GetString());
+        Assert.Equal(string.Empty, sheet.Cell(3, 1).GetString());
+        Assert.Equal("Label scan skipped by supervisor (to truong)", sheet.Cell(3, 15).GetString());
+        Assert.Equal(string.Empty, sheet.Cell(4, 1).GetString());
+        Assert.Equal("Connection lost / machine reset while waiting for label scan", sheet.Cell(4, 15).GetString());
+        Assert.Equal("1st test - wire has no label yet", sheet.Cell(5, 15).GetString());
+        var summary = workbook.Worksheet("Summary");
+        Assert.Equal(new[] { "LQDA9601506", "B", "A165", "0", "1", "0", "3" }, Enumerable.Range(1, 7).Select(c => summary.Cell(2, c).GetString()).ToArray());
+    }
+
     [Fact]
     public async Task Export_KhongCoDuLieu_VanRaFileHaiSheetChiCoTieuDe()
     {

@@ -18,6 +18,16 @@ public interface ITesterLogService
     /// </summary>
     Task<TesterTestLogDto> RecordTestLogAsync(int workStationId, RecordTesterTestLogRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// US-37 AC6: Tổ trưởng "Bỏ qua quét tem NG" ở trạm Lần 2 — ghi dòng NG KHÔNG tem, lý do <c>SkippedBySupervisor</c>, kèm người duyệt
+    /// (lấy từ claim, không tin body). Idempotent theo (trạm, BootId, Seq): đã có dòng thì giữ nguyên (AC8).
+    /// </summary>
+    Task<TesterTestLogDto> RecordNgSkippedAsync(
+        int workStationId, RecordTesterTestLogRequest request, int approvedByUserId, string approvedByUserName, CancellationToken cancellationToken = default);
+
+    /// <summary>US-37 AC8: đã có dòng log cho (trạm, BootId, Seq) chưa — trạm dùng để không mở lại popup cho NG đã xử lý.</summary>
+    Task<TesterTestLogLookupDto> LookupAsync(int workStationId, string bootId, int seq, CancellationToken cancellationToken = default);
+
     /// <summary>US-34 AC6: danh sách log (lọc + phân trang), mới nhất trước.</summary>
     Task<PagedResult<TesterTestLogDto>> GetPagedAsync(TesterTestLogQuery query, CancellationToken cancellationToken = default);
 

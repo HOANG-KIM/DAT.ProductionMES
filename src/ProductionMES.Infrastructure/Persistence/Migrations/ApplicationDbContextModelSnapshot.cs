@@ -1372,6 +1372,17 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("varchar(400)");
 
+                    b.Property<int?>("NoTagApprovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NoTagApprovedByUserName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("NoTagReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
                     b.Property<string>("OperatorNames")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -1425,6 +1436,8 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                     b.HasIndex("EndedAtUtc");
 
                     b.HasIndex("Lot");
+
+                    b.HasIndex("TagCode");
 
                     b.HasIndex("WorkStationId", "TesterBootId", "TesterSeq")
                         .IsUnique();

@@ -43,8 +43,12 @@ public class TesterTestLogConfiguration : IEntityTypeConfiguration<TesterTestLog
         builder.Property(e => e.DefectText).HasMaxLength(500);
         builder.Property(e => e.FirmwareVersion).HasMaxLength(50);
         builder.Property(e => e.TesterBootId).IsRequired().HasMaxLength(16);
+        // US-37 AC10: lý do NG không có tem (lưu chuỗi) + người duyệt "Bỏ qua quét tem".
+        builder.Property(e => e.NoTagReason).HasConversion<string>().HasMaxLength(30);
+        builder.Property(e => e.NoTagApprovedByUserName).HasMaxLength(100);
 
         builder.HasIndex(e => new { e.WorkStationId, e.TesterBootId, e.TesterSeq }).IsUnique();
+        builder.HasIndex(e => e.TagCode);
         builder.HasIndex(e => e.Lot);
         builder.HasIndex(e => e.EndedAtUtc);
     }

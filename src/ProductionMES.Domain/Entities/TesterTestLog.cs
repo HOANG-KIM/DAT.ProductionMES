@@ -37,7 +37,10 @@ public class TesterTestLog
     /// <summary>Snapshot <c>ProductionPlan.OperatorNames</c> (cùng cách <c>Scan.OperatorNames</c>).</summary>
     public string OperatorNames { get; set; } = string.Empty;
 
-    /// <summary>Mã tem — chỉ có khi OK, hoặc REJECTED sau khi đã quét; NG luôn null.</summary>
+    /// <summary>
+    /// Mã tem — có khi OK, REJECTED sau khi đã quét, hoặc NG ở thông điện lần 2 đã quét tem dây lỗi (US-37 AC4); NG khác
+    /// (TĐ1, bỏ qua quét tem, mất kết nối) null và có <see cref="NoTagReason"/>.
+    /// </summary>
     public string? TagCode { get; set; }
 
     public TesterTestResult Result { get; set; }
@@ -67,6 +70,14 @@ public class TesterTestLog
     /// <summary>Lúc nhận <c>#RESULT</c> — giờ local PC trạm.</summary>
     public DateTime EndedAtUtc { get; set; }
 
-    /// <summary>Id <see cref="Scan"/> khi <see cref="Result"/> = Ok.</summary>
+    /// <summary>Id <see cref="Scan"/> khi <see cref="Result"/> = Ok, hoặc NG đã lưu kèm tem (Scan <c>Result = Ng</c>, US-37 AC4).</summary>
     public int? ScanId { get; set; }
+
+    /// <summary>US-37 AC10: lý do NG không có mã tem; null với OK/REJECTED/NG có tem/NG từ firmware cũ ở TĐ2.</summary>
+    public TesterNoTagReason? NoTagReason { get; set; }
+
+    /// <summary>US-37 AC6: người duyệt "Bỏ qua quét tem" (chỉ với <see cref="TesterNoTagReason.SkippedBySupervisor"/>).</summary>
+    public int? NoTagApprovedByUserId { get; set; }
+
+    public string? NoTagApprovedByUserName { get; set; }
 }
