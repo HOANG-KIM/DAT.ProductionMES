@@ -133,6 +133,14 @@ public sealed class TesterStationController : IDisposable
     public Func<bool>? HasRunningPlan { get; set; }
 
     /// <summary>
+    /// US-33: trạm Lần 2 — KHÔNG cấp/in tem (OK vào thẳng chờ quét "THÔNG ĐIỆN LẦN 2 OK — QUÉT TEM TRÊN DÂY"); quét tem bị FR-08 từ chối thì
+    /// KHÔNG banner Lưu/Thoát, ghi REJECTED kèm mã tem + lý do và tự <c>#DISCARD</c>. Đặt trước <see cref="Start"/> (UI đọc từ server).
+    /// </summary>
+    public bool SecondRound { get; set; }
+
+    private bool UseLabels => _labels is not null && !SecondRound;
+
+    /// <summary>
     /// US-35 AC2: chờ Tổ trưởng xác nhận mẫu chuẩn cho kế hoạch đang Running — chưa có xác nhận còn hiệu lực với GM hiện trên máy
     /// (sau Áp dụng kế hoạch, lần kết nối đầu, GM đổi giữa ca, bật lại công tắc). Trong lúc này: OK tự <c>#DISCARD</c>, NG bỏ
     /// qua, KHÔNG ghi log, KHÔNG cho quét. Chỉ xét khi máy đã kết nối (mất kết nối đã có banner riêng). Chưa đọc được trạng thái
@@ -177,7 +185,8 @@ public sealed class TesterStationController : IDisposable
             { PrintFailed: true } => TesterTexts.LabelPrintFailed,
             _ => TesterTexts.Printing,
         },
-        TesterState.WaitScan when _labels is not null && _held?.Label is { } label => label.IsReused && label.PrintCount > 0
+        TesterState.WaitScan when SecondRound => TesterTexts.SecondRoundWaitScan,
+        TesterState.WaitScan when UseLabels && _held?.Label is { } label => label.IsReused && label.PrintCount > 0
             ? TesterTexts.ReuseLabel(label.SequenceDisplay)
             : TesterTexts.StickAndScan(label.SequenceDisplay),
         TesterState.WaitScan => TesterTexts.WaitScan,
@@ -205,17 +214,17 @@ public sealed class TesterStationController : IDisposable
             || (_state == TesterState.Saving && h.SaveFailed && !h.DbSaved && !h.SaveInFlight));
 
     /// <summary>true khi controller chạy luồng in tem QR (US-29) — có <see cref="ITesterLabelGateway"/>.</summary>
-    public bool LabelMode => _labels is not null;
+    public bool LabelMode => UseLabels;
 
     /// <summary>Tem QR của kết quả đang giữ (đã xin được mã) — null nếu chưa có.</summary>
     public TesterLabel? CurrentLabel => _held?.Label;
 
     /// <summary>"Thử lại" xin mã tem (AC11): đang Printing mà xin mã lỗi.</summary>
-    public bool CanRetryLabel => _labels is not null && _state == TesterState.Printing && _pending is null
+    public bool CanRetryLabel => UseLabels && _state == TesterState.Printing && _pending is null
         && _held is { Label: null, LabelInFlight: false };
 
     /// <summary>"In lại" (AC11/AC13): có tem, đang chờ dán hoặc in lỗi, không có thao tác nào đang chạy.</summary>
-    public bool CanReprint => _labels is not null && _pending is null
+    public bool CanReprint => UseLabels && _pending is null
         && _held is { Label: not null, LabelInFlight: false }
         && (_state == TesterState.WaitScan || (_state == TesterState.Printing && _held.PrintFailed));
 
@@ -357,7 +366,7 @@ public sealed class TesterStationController : IDisposable
                 StartPending(PendingKind.BindAtReady, TesterCommand.Bind(0), tagCode);
                 return new TesterScanOutcome(TesterScanOutcomeKind.SentToMachine);
 
-            case TesterState.WaitScan when _labels is not null:
+            case TesterState.WaitScan when UseLabels:
                 return HandleLabelScan(tagCode);
 
             case TesterState.WaitScan:
@@ -466,6 +475,18 @@ public sealed class TesterStationController : IDisposable
 
         if (!check.Accepted)
         {
+            if (SecondRound)
+            {
+                // US-33 AC4/AC5: TĐ2 — mọi lý do từ chối của FR-08: không BIND, không lưu Scan, không Lưu/Thoát (US-27); ghi REJECTED
+                // (mã tem + lý do) rồi tự #DISCARD để máy mở khóa, người vận hành mang dây về TĐ1.
+                held.TagCode = tagCode;
+                var reason = string.IsNullOrWhiteSpace(check.RejectionReason) ? "Scan bị từ chối." : check.RejectionReason;
+                LogRejected(held, reason);
+                var text = TesterTexts.SecondRoundRejected(reason);
+                AutoDiscardHeld(held, TesterNoticeKind.TagRejected, text);
+                return new TesterScanOutcome(TesterScanOutcomeKind.RejectedAutoDiscarded, text);
+            }
+
             return new TesterScanOutcome(TesterScanOutcomeKind.Rejected, check.RejectionReason ?? string.Empty, check.Payload);
         }
 
@@ -859,7 +880,7 @@ public sealed class TesterStationController : IDisposable
                     }
                 }
 
-                if (_labels is null)
+                if (!UseLabels)
                 {
                     SetState(TesterState.WaitScan);
                 }
@@ -1805,7 +1826,7 @@ public sealed class TesterStationController : IDisposable
     /// </summary>
     private void ResumeLabelState(HeldResult held)
     {
-        if (_labels is null || (held.Label is not null && !held.PrintFailed))
+        if (!UseLabels || (held.Label is not null && !held.PrintFailed))
         {
             SetState(TesterState.WaitScan);
             return;
@@ -1832,7 +1853,7 @@ public sealed class TesterStationController : IDisposable
 
     private void StartLabelFlow(HeldResult held)
     {
-        if (_labels is null || held.LabelInFlight)
+        if (!UseLabels || held.LabelInFlight)
         {
             return;
         }

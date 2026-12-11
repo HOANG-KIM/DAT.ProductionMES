@@ -171,6 +171,9 @@ public enum TesterScanOutcomeKind
     /// <summary>Trạng thái đổi trong lúc chờ server (rút dây, mất kết nối...) — không gửi BIND.</summary>
     Aborted,
 
+    /// <summary>US-33 AC4/AC5: trạm Lần 2 — tem bị FR-08 từ chối: đã ghi REJECTED + tự #DISCARD, KHÔNG banner Lưu/Thoát; <see cref="TesterScanOutcome.Message"/> là chữ banner đỏ.</summary>
+    RejectedAutoDiscarded,
+
     /// <summary>Tem hợp lệ, đã gửi BIND; phần còn lại (BIND_OK -> lưu -> SAVED -> UNLOCKED) chạy bất đồng bộ.</summary>
     Bound,
 }
@@ -239,6 +242,9 @@ public enum TesterNoticeKind
     /// <summary>US-34 AC5: máy báo OK nhưng trạm chưa có kế hoạch Running — App tự hủy kết quả, không ghi log.</summary>
     NoActivePlan,
 
+    /// <summary>US-33 AC4/AC5: trạm Lần 2 từ chối tem — banner đỏ, đã tự #DISCARD.</summary>
+    TagRejected,
+
     /// <summary>US-35 AC2: máy gửi kết quả OK khi Tổ trưởng chưa xác nhận mẫu chuẩn — App tự hủy, không ghi log.</summary>
     GoldenConfirmRequired,
 }
@@ -279,6 +285,21 @@ public static class TesterTexts
     public static string WireNgWithDefects(string? defects) => string.IsNullOrEmpty(defects) ? "DÂY NG" : $"DÂY NG — {defects}";
 
     public const string NoActivePlan = "Chưa áp dụng kế hoạch";
+
+    /// <summary>US-33 AC2: chữ lớn ở trạm Lần 2 sau khi máy báo OK.</summary>
+    public const string SecondRoundWaitScan = "THÔNG ĐIỆN LẦN 2 OK — QUÉT TEM TRÊN DÂY";
+
+    /// <summary>
+    /// US-33 AC4: banner đỏ khi trạm Lần 2 từ chối tem. Lý do "CHƯA THÔNG ĐIỆN LẦN n" kèm hướng dẫn "Mang dây về Thông điện n"; lý do khác
+    /// (trùng tem, khóa rework...) hiện đúng lý do.
+    /// </summary>
+    public static string SecondRoundRejected(string reason)
+    {
+        const string prefix = "CHƯA THÔNG ĐIỆN LẦN ";
+        return reason.StartsWith(prefix, StringComparison.Ordinal) && reason.Length > prefix.Length
+            ? $"{reason} — Mang dây về Thông điện {reason[prefix.Length..].Trim()}"
+            : reason;
+    }
 
     /// <summary>US-35 AC2: chữ trạng thái khi chờ Tổ trưởng xác nhận mẫu chuẩn.</summary>
     public const string AwaitGoldenConfirm = "CHỜ TỔ TRƯỞNG XÁC NHẬN MẪU CHUẨN";

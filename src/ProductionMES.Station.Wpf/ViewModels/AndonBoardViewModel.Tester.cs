@@ -97,6 +97,13 @@ public partial class AndonBoardViewModel
     /// <summary>US-33 AC8: nút "NG" (Chế độ Scan NG, US-18) chỉ hiện ở trạm KHÔNG có máy thông điện.</summary>
     public bool IsScanNgButtonVisible => !HasTesterMachine;
 
+    /// <summary>US-33: trạm Thông điện Lần 2 — không in tem (ẩn IN TEM/In lại/Hủy tem), quét tem đã in ở TĐ1.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFirstRoundTesterBypass))]
+    private bool isTesterSecondRound;
+
+    public bool IsFirstRoundTesterBypass => TesterModeKind == TesterModeKind.Bypass && !IsTesterSecondRound;
+
     public string TesterSwitchLabel => IsTesterActive ? "MÁY THÔNG ĐIỆN: BẬT" : "MÁY THÔNG ĐIỆN: TẮT";
 
     /// <summary>Lý do không xác định được chế độ (US-11 AC11) — hiển thị ở banner chặn quét.</summary>
@@ -283,6 +290,12 @@ public partial class AndonBoardViewModel
         try
         {
             var state = await _testerApiClient.GetStationStateAsync();
+            if (!IsTesterActive || _tester.CanChangeMode)
+            {
+                IsTesterSecondRound = state.UseArduino && string.Equals(state.TesterRound, "Second", StringComparison.OrdinalIgnoreCase);
+                _tester.SecondRound = IsTesterSecondRound;
+            }
+
             ApplyTesterModeState(state.UseArduino, state.TesterEnabled);
             TesterModeError = string.Empty;
             if (HasTesterMachine && !IsTesterActive)
@@ -526,6 +539,10 @@ public partial class AndonBoardViewModel
                 case TesterScanOutcomeKind.LabelMismatch:
                     // US-29 AC12: SAI TEM — không BIND, máy vẫn khóa (controller đã ghi event LABEL_MISMATCH).
                     ShowTesterNotice(TesterNoticeSeverity.Error, outcome.Message);
+                    break;
+
+                case TesterScanOutcomeKind.RejectedAutoDiscarded:
+                    // US-33 AC4/AC5: TĐ2 từ chối tem — controller đã ghi REJECTED, tự #DISCARD và báo (notice đỏ); KHÔNG banner Lưu/Thoát.
                     break;
 
                 case TesterScanOutcomeKind.Aborted:

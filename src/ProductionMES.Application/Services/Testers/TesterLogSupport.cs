@@ -8,9 +8,6 @@ namespace ProductionMES.Application.Services.Testers;
 /// <summary>Phần dùng chung giữa <c>TesterLogService</c> (NG/REJECTED) và <c>ScanService</c> (OK) khi dựng dòng log thông điện (US-34).</summary>
 internal static class TesterLogSupport
 {
-    /// <summary>Lần thông điện của trạm — mặc định 1 cho tới khi có cấu hình trạm (US-33).</summary>
-    public const int DefaultTestRound = 1;
-
     public static async Task<TesterGoldenSample?> FindGoldenAsync(IUnitOfWork unitOfWork, string goldenCrc, CancellationToken cancellationToken)
     {
         var normalized = goldenCrc.Trim().ToUpperInvariant();
@@ -40,7 +37,7 @@ internal static class TesterLogSupport
             WorkStationId = workStation.Id,
             StageId = workStation.StageId,
             LineId = workStation.LineId,
-            TestRound = DefaultTestRound,
+            TestRound = (int)workStation.TesterRound, // US-33: lần thông điện của trạm (Lần 1 mặc định)
             ProductionPlanId = plan.Id,
             Customer = plan.Customer,
             Model = plan.Model,

@@ -60,7 +60,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-30](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md) | Ghi nhớ takt time theo Model | 🟡 Một phần | Backend + Station.Wpf code xong, test Application pass; chưa chạy migration lên DB thật, chưa test tay UI WPF | 2026-11-05 |
 | [US-31](./backlog/US-31-thiet-ke-bo-cuc-tem-qr-thong-dien/README.md) | Thiết kế bố cục tem QR thông điện trong phần mềm + in trực tiếp | 🟡 Một phần | Code + build + test xong; in chọn khổ có sẵn trong driver (06/11); chưa in thử lại trên máy BIXOLON thật | 2026-11-06 |
 | [US-32](./backlog/US-32-revision-bat-buoc-hien-thi-andon-in-tem/README.md) | Revision bắt buộc, hiển thị Andon, in nối sau Model trên tem QR | 🟡 Một phần | Code BE/WPF/web-admin + test pass (522); chưa chạy migration DB thật, chưa test tay WPF/in thật | 2026-12-05 |
-| [US-33](./backlog/US-33-tram-thong-dien-lan-2-khong-in-tem/README.md) | Trạm Thông điện lần 2 — không in tem, quét lại tem lần 1 | ⬜ Chưa làm | Yêu cầu Double Inspection của SELIM | 2026-12-11 |
+| [US-33](./backlog/US-33-tram-thong-dien-lan-2-khong-in-tem/README.md) | Trạm Thông điện lần 2 — không in tem, quét lại tem lần 1 | 🟡 Một phần | Đã làm Server + Station.Tester + Station.Wpf + web-admin + test; chưa test máy/firmware thật, migration chưa chạy DB thật, chưa test tay UI | 2026-12-11 |
 | [US-34](./backlog/US-34-ket-qua-ng-chi-tiet-pin-va-log-thong-dien/README.md) | Máy gửi NG + chi tiết pin, App ghi log mọi lượt thông điện | 🟡 Một phần | Đã làm App + Server + web-admin + simulator; chưa test với firmware mới/máy thật, migration chưa chạy DB thật, chưa test tay UI WPF | 2026-12-11 |
 | [US-35](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md) | Xác nhận mẫu chuẩn khi áp dụng kế hoạch | 🟡 Một phần | Đã làm App + Server + test; chưa test firmware/máy thật, migration chưa chạy DB thật, chưa test tay UI WPF | 2026-12-11 |
 | [US-36](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md) | Xuất log thông điện gửi khách hàng (Excel, theo Lot) | ⬜ Chưa làm | — | 2026-12-11 |
@@ -105,7 +105,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-29** — In tem QR tại trạm thông điện sau khi thông điện OK (🟡 Một phần) → [chi tiết](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md)
 - **US-31** — Thiết kế bố cục tem QR thông điện trong phần mềm + in trực tiếp (🟡 Một phần) → [chi tiết](./backlog/US-31-thiet-ke-bo-cuc-tem-qr-thong-dien/README.md)
 - **US-32** — Revision bắt buộc, hiển thị Andon, in nối sau Model trên tem QR (🟡 Một phần) → [chi tiết](./backlog/US-32-revision-bat-buoc-hien-thi-andon-in-tem/README.md)
-- **US-33** — Trạm Thông điện lần 2 — không in tem, quét lại tem lần 1 (⬜ Chưa làm) → [chi tiết](./backlog/US-33-tram-thong-dien-lan-2-khong-in-tem/README.md)
+- **US-33** — Trạm Thông điện lần 2 — không in tem, quét lại tem lần 1 (🟡 Một phần) → [chi tiết](./backlog/US-33-tram-thong-dien-lan-2-khong-in-tem/README.md)
 - **US-34** — Máy gửi NG + chi tiết pin, App ghi log mọi lượt thông điện (🟡 Một phần) → [chi tiết](./backlog/US-34-ket-qua-ng-chi-tiet-pin-va-log-thong-dien/README.md)
 - **US-35** — Xác nhận mẫu chuẩn khi áp dụng kế hoạch (🟡 Một phần) → [chi tiết](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md)
 - **US-36** — Xuất log thông điện gửi khách hàng (Excel, theo Lot) (⬜ Chưa làm) → [chi tiết](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md)

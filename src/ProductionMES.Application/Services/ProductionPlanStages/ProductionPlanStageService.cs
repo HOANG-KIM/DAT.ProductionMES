@@ -121,6 +121,7 @@ public class ProductionPlanStageService : IProductionPlanStageService
     }
 
     /// <summary>
+    /// US-33 AC2: chỉ xét trạm Lần 1 (trạm Lần 2 không in tem nên không cần template).
     /// US-29: nếu (Line, Công đoạn) có trạm <c>UseArduino</c>: (AC9) bắt buộc có template tem QR (truyền vào lúc này hoặc đã
     /// lưu từ lần áp dụng trước) và template phải tồn tại + đang dùng; (AC16) chặn nếu trạm còn tem Chờ dán thuộc kế
     /// hoạch KHÁC — phải thông điện thêm 1 dây OK để dùng tem đó hoặc Tổ trưởng Hủy tem. Trả true nếu đã đổi
@@ -130,7 +131,7 @@ public class ProductionPlanStageService : IProductionPlanStageService
         ProductionPlan productionPlan, int stageId, ProductionPlanStage item, int? testerLabelTemplateId, CancellationToken cancellationToken)
     {
         var testerStations = await _unitOfWork.Repository<WorkStation>().FindAsync(
-            w => w.LineId == productionPlan.LineId && w.StageId == stageId && w.UseArduino, cancellationToken);
+            w => w.LineId == productionPlan.LineId && w.StageId == stageId && w.UseArduino && w.TesterRound == TesterRound.First, cancellationToken);
         if (testerStations.Count == 0)
         {
             return false;

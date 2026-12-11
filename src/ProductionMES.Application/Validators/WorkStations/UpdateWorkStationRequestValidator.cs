@@ -22,6 +22,8 @@ public class UpdateWorkStationRequestValidator : AbstractValidator<UpdateWorkSta
         RuleFor(x => x.StageId)
             .GreaterThan(0).WithMessage("Phải chọn 1 công đoạn hợp lệ.");
 
+        RuleFor(x => x.TesterRound).IsInEnum().WithMessage("Lần thông điện không hợp lệ (Lần 1 hoặc Lần 2).");
+
         RuleFor(x => x.ComPort).MaximumLength(50);
 
         RuleFor(x => x.BaudRate)

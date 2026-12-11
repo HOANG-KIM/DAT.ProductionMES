@@ -97,5 +97,6 @@ public class TesterStationService : ITesterStationService
         WorkStationId = workStation.Id,
         UseArduino = workStation.UseArduino,
         TesterEnabled = workStation.TesterEnabled,
+        TesterRound = workStation.TesterRound,
     };
 }

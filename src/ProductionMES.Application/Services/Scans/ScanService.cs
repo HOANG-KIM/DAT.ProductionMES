@@ -285,8 +285,16 @@ public class ScanService : IScanService
                 var previousStage = await _unitOfWork.Repository<Stage>().GetByIdAsync(previousStageId, cancellationToken);
                 var previousStageName = previousStage?.Name ?? $"#{previousStageId}";
 
+                // US-33 AC6: công đoạn liền trước do trạm thông điện phục vụ -> "CHƯA THÔNG ĐIỆN LẦN n" (n theo cấu hình trạm), công
+                // đoạn thường giữ câu cũ.
+                var previousTesterStations = await _unitOfWork.Repository<WorkStation>().FindAsync(
+                    w => w.StageId == previousStageId && w.UseArduino, cancellationToken);
+                var rejectionReason = previousTesterStations is { Count: > 0 }
+                    ? $"CHƯA THÔNG ĐIỆN LẦN {(int)previousTesterStations.Min(w => w.TesterRound)}"
+                    : $"Chưa qua công đoạn: {previousStageName}";
+
                 var rejectedScan = BuildScan(tagCode, workStation, activeProductionPlan, ScanResult.PreviousStageNotPassed,
-                    $"Chưa qua công đoạn: {previousStageName}", now);
+                    rejectionReason, now);
                 // US-27 AC3/AC10: KHÔNG lưu ngay — xem ghi chú ở 2 nhánh từ chối phía trên.
                 var previousStageResult = ToDto(rejectedScan);
                 previousStageResult.IsPackingStage = isPackingStage;
@@ -334,7 +342,7 @@ public class ScanService : IScanService
         }
 
         // US-29 AC12/AC18: quét đúng mã tem vừa in và đã lưu Scan OK -> tem Chờ dán chuyển Đã xác nhận.
-        if (_testerLabelService is not null && workStation.UseArduino)
+        if (_testerLabelService is not null && workStation.UseArduino && workStation.TesterRound == TesterRound.First)
         {
             await _testerLabelService.ConfirmByTagCodeAsync(workStation.Id, tagCode, cancellationToken);
         }

@@ -11,6 +11,9 @@ public class UpdateWorkStationRequest
 
     public bool UseArduino { get; set; }
 
+    /// <summary>US-33 AC1: lần thông điện (chỉ lưu khi <see cref="UseArduino"/> = true, ngược lại luôn Lần 1). Mặc định Lần 1.</summary>
+    public ProductionMES.Domain.Enums.TesterRound TesterRound { get; set; } = ProductionMES.Domain.Enums.TesterRound.First;
+
     public string? ComPort { get; set; }
 
     public int? BaudRate { get; set; }

@@ -471,6 +471,24 @@ public class ProductionPlanStageServiceTests
         Assert.Equal(PlanStatus.Draft, item.PlanStatus);
     }
 
+    // US-33 AC2: trạm Lần 2 không in tem -> không bắt chọn template khi áp dụng.
+    [Fact]
+    public async Task ApplyAsync_CongDoanChiCoTramLan2_KhongCanTemplate()
+    {
+        var stations = new List<WorkStation> { new() { Id = 8, LineId = 1, StageId = 10, UseArduino = true, TesterRound = TesterRound.Second } };
+        _workStationRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<WorkStation, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((System.Linq.Expressions.Expression<Func<WorkStation, bool>> p, CancellationToken _) => stations.Where(p.Compile()).ToList());
+        SetupLineSequence(new List<LineStageSequence> { new() { Id = 1, LineId = 1, StageId = 10, SequenceNumber = 1 } });
+        var item = new ProductionPlanStage { Id = 1, ProductionPlanId = 1, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Draft };
+        SetupPlanStages(new List<ProductionPlanStage> { item });
+
+        var result = await _sut.ApplyAsync(1, 10);
+
+        Assert.Equal(PlanStatus.Running, result.PlanStatus);
+        Assert.Null(item.TesterLabelTemplateId);
+    }
+
     // AC9: chọn template hợp lệ -> áp dụng thành công và lưu lựa chọn trên ProductionPlanStage.
     [Fact]
     public async Task ApplyAsync_CongDoanCoTramThongDien_DaChonTemplate_LuuLuaChon()

@@ -1513,6 +1513,11 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasDefaultValue(true);
 
+                    b.Property<int>("TesterRound")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<bool>("UseArduino")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint(1)")

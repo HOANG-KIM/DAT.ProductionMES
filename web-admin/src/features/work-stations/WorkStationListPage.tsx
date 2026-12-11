@@ -85,7 +85,8 @@ export function WorkStationListPage() {
       title: 'Arduino',
       dataIndex: 'useArduino',
       key: 'useArduino',
-      render: (useArduino: boolean) => (useArduino ? <Tag color="blue">Có</Tag> : <Tag>Không</Tag>),
+      render: (useArduino: boolean, record: WorkStation) =>
+        useArduino ? <Tag color="blue">{record.testerRound === 'Second' ? 'Có — Lần 2' : 'Có — Lần 1'}</Tag> : <Tag>Không</Tag>,
     },
     {
       title: 'Trạng thái',

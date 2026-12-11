@@ -461,4 +461,89 @@ public class ScanServiceTesterModeTests
 
         Assert.Empty(_testLogs);
     }
+
+    // ---------------------------------------------------------------------------------------------------
+    // US-33 — Lần thông điện của trạm
+    // ---------------------------------------------------------------------------------------------------
+
+    private void SetupPreviousStage(params WorkStation[] stationsOfPreviousStage)
+    {
+        _productionPlanStageServiceMock.Setup(s => s.GetByProductionPlanAsync(2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ProductionPlanStageDto>
+            {
+                new() { Id = 1, ProductionPlanId = 2, StageId = 100, SequenceNumber = 1, PreviousStageId = null },
+                new() { Id = 2, ProductionPlanId = 2, StageId = StageId, SequenceNumber = 2, PreviousStageId = 100 },
+            });
+        _stageRepositoryMock.Setup(r => r.GetByIdAsync(100, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Stage { Id = 100, Name = "Thông điện 1", IsActive = true });
+        _workStationRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<WorkStation, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Expression<Func<WorkStation, bool>> predicate, CancellationToken _) =>
+                (IReadOnlyList<WorkStation>)stationsOfPreviousStage.Where(predicate.Compile()).ToList());
+    }
+
+    // AC6 — công đoạn liền trước là trạm thông điện Lần 1.
+    [Fact]
+    public async Task CheckAsync_LienTruocLaTramThongDienLan1_ThongBaoChuaThongDienLan1()
+    {
+        SetupWorkStation(useArduino: true, testerEnabled: true);
+        SetupPreviousStage(new WorkStation { Id = 50, StageId = 100, UseArduino = true, TesterRound = TesterRound.First });
+
+        var result = await _sut.CheckAsync(WorkStationId, "TAG1");
+
+        Assert.Equal(ScanResult.PreviousStageNotPassed, result.Result);
+        Assert.Equal("CHƯA THÔNG ĐIỆN LẦN 1", result.RejectionReason);
+    }
+
+    // AC6 — công đoạn liền trước là trạm thông điện Lần 2 (vd quét tại Ngoại quan).
+    [Fact]
+    public async Task CheckAsync_LienTruocLaTramThongDienLan2_ThongBaoChuaThongDienLan2()
+    {
+        SetupWorkStation(useArduino: false);
+        SetupPreviousStage(new WorkStation { Id = 51, StageId = 100, UseArduino = true, TesterRound = TesterRound.Second });
+
+        var result = await _sut.CheckAsync(WorkStationId, "TAG1");
+
+        Assert.Equal("CHƯA THÔNG ĐIỆN LẦN 2", result.RejectionReason);
+    }
+
+    // AC6 — công đoạn liền trước là công đoạn thường: giữ câu cũ.
+    [Fact]
+    public async Task CheckAsync_LienTruocLaCongDoanThuong_GiuCauCu()
+    {
+        SetupWorkStation(useArduino: true, testerEnabled: true);
+        SetupPreviousStage(new WorkStation { Id = 52, StageId = 100, UseArduino = false });
+
+        var result = await _sut.CheckAsync(WorkStationId, "TAG1");
+
+        Assert.Equal("Chưa qua công đoạn: Thông điện 1", result.RejectionReason);
+    }
+
+    // AC1/AC3 — log OK ở trạm Lần 2 mang TestRound = 2, và KHÔNG xác nhận tem in (không có tem ở Lần 2).
+    [Fact]
+    public async Task CreateTesterScanAsync_TramLan2_LogTestRound2VaKhongXacNhanTemIn()
+    {
+        _workStationRepositoryMock.Setup(r => r.GetByIdAsync(WorkStationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkStation { Id = WorkStationId, LineId = 2, StageId = StageId, Name = "TĐ2", UseArduino = true, TesterEnabled = true, TesterRound = TesterRound.Second });
+        var labelService = new Mock<ProductionMES.Application.Services.Testers.ITesterLabelService>();
+        var sut = new ScanService(_unitOfWorkMock.Object, _productionPlanStageServiceMock.Object, _scanNotifierMock.Object, Mock.Of<IPackingBoxService>(), labelService.Object);
+
+        await sut.CreateTesterScanAsync(WorkStationId, TesterRequest());
+
+        Assert.Equal(2, Assert.Single(_testLogs).TestRound);
+        labelService.Verify(l => l.ConfirmByTagCodeAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateTesterScanAsync_TramLan1_LogTestRound1VaXacNhanTemIn()
+    {
+        SetupWorkStation(useArduino: true, testerEnabled: true);
+        var labelService = new Mock<ProductionMES.Application.Services.Testers.ITesterLabelService>();
+        var sut = new ScanService(_unitOfWorkMock.Object, _productionPlanStageServiceMock.Object, _scanNotifierMock.Object, Mock.Of<IPackingBoxService>(), labelService.Object);
+
+        await sut.CreateTesterScanAsync(WorkStationId, TesterRequest());
+
+        Assert.Equal(1, Assert.Single(_testLogs).TestRound);
+        labelService.Verify(l => l.ConfirmByTagCodeAsync(WorkStationId, "TAG1", It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

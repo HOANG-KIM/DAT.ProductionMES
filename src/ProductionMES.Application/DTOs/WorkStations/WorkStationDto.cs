@@ -22,5 +22,8 @@ public class WorkStationDto
     /// <summary>Công tắc runtime "Đang sử dụng máy thông điện" (US-11) — chỉ đọc; đổi qua <c>PUT api/v1/tester/enabled</c>, không qua form quản lý trạm.</summary>
     public bool TesterEnabled { get; set; }
 
+    /// <summary>US-33 AC1: lần thông điện — Lần 1 (in tem) / Lần 2 (quét tem có sẵn). Trạm không có máy luôn Lần 1.</summary>
+    public ProductionMES.Domain.Enums.TesterRound TesterRound { get; set; }
+
     public bool IsActive { get; set; }
 }

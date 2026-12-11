@@ -52,4 +52,27 @@ public class WorkStationAndTesterValidatorTests
 
         Assert.True(result.IsValid);
     }
+
+    // US-33 AC1 — Lần thông điện phải là giá trị enum hợp lệ.
+    [Fact]
+    public void WorkStation_LanThongDienKhongHopLe_BaoLoi()
+    {
+        var request = new ProductionMES.Application.DTOs.WorkStations.CreateWorkStationRequest
+        {
+            Name = "T", LineId = 1, StageId = 1, UseArduino = true, TesterRound = (ProductionMES.Domain.Enums.TesterRound)9,
+        };
+
+        Assert.False(new CreateWorkStationRequestValidator().Validate(request).IsValid);
+    }
+
+    [Fact]
+    public void WorkStation_Lan2HopLe()
+    {
+        var request = new ProductionMES.Application.DTOs.WorkStations.CreateWorkStationRequest
+        {
+            Name = "T", LineId = 1, StageId = 1, UseArduino = true, TesterRound = ProductionMES.Domain.Enums.TesterRound.Second,
+        };
+
+        Assert.True(new CreateWorkStationRequestValidator().Validate(request).IsValid);
+    }
 }

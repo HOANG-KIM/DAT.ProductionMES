@@ -950,7 +950,7 @@ public partial class AndonBoardViewModel : ObservableObject
         }
 
         // US-29 AC18: Bypass (có máy, công tắc TẮT) — chỉ nhận ĐÚNG mã tem vừa in tay; sai tem -> không lưu.
-        if (TesterModeKind == TesterModeKind.Bypass && !await AcceptBypassLabelScanAsync(tagCode))
+        if (TesterModeKind == TesterModeKind.Bypass && !IsTesterSecondRound && !await AcceptBypassLabelScanAsync(tagCode))
         {
             return;
         }

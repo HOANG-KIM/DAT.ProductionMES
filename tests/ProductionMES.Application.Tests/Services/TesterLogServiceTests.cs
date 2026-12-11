@@ -350,4 +350,24 @@ public class TesterLogServiceTests
     {
         await Assert.ThrowsAsync<EntityNotFoundException>(() => _sut.GetDetailAsync(404));
     }
+
+    // US-33 AC1 — log mang lần thông điện của trạm.
+    [Fact]
+    public async Task RecordTestLogAsync_TramLan2_GhiTestRound2()
+    {
+        _stations[0].TesterRound = TesterRound.Second;
+
+        var dto = await _sut.RecordTestLogAsync(WorkStationId, NgRequest());
+
+        Assert.Equal(2, Assert.Single(_logs).TestRound);
+        Assert.Equal(2, dto.TestRound);
+    }
+
+    [Fact]
+    public async Task RecordTestLogAsync_TramLan1MacDinh_GhiTestRound1()
+    {
+        await _sut.RecordTestLogAsync(WorkStationId, NgRequest());
+
+        Assert.Equal(1, Assert.Single(_logs).TestRound);
+    }
 }

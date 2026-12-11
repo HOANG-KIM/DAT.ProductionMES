@@ -31,6 +31,12 @@ public class WorkStation
     /// </summary>
     public bool TesterEnabled { get; set; } = true;
 
+    /// <summary>
+    /// US-33 AC1: lần thông điện của trạm (chỉ có ý nghĩa khi <see cref="UseArduino"/> = true) — mặc định <see cref="Enums.TesterRound.First"/>
+    /// (giữ hành vi US-29 cho trạm hiện có). <see cref="Enums.TesterRound.Second"/>: không in tem, quét lại tem đã in ở TĐ1.
+    /// </summary>
+    public Enums.TesterRound TesterRound { get; set; } = Enums.TesterRound.First;
+
     /// <summary>[US-11 AC12] KHÔNG còn dùng để kết nối — cấu hình COM nay ở appsettings.json cục bộ (section Tester). Giữ cột để tương thích dữ liệu cũ.</summary>
     public string? ComPort { get; set; }
 

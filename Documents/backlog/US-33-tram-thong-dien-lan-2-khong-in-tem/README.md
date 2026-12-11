@@ -77,4 +77,13 @@ Quyết định đã chốt (11/12/2026):
 
 ## Lịch sử triển khai
 
-*(Chưa triển khai.)*
+#### 2026-12-11 (dev, trạm Thông điện Lần 2 — commit `US33HASH` trên nhánh `feature/thong-dien-2-lan-log`)
+- **Domain:** enum `TesterRound` (First = 1, Second = 2); `WorkStation.TesterRound` (mặc định Lần 1 cho trạm hiện có).
+- **Application:** `Create/UpdateWorkStationRequest` + `WorkStationDto` + `TesterStationStateDto` thêm `TesterRound` (trạm không có máy luôn Lần 1; validator `IsInEnum`); `TesterLogSupport` ghi `TestRound` theo trạm (hoàn thiện cột `TestRound` của US-34); `ProductionPlanStageService.ApplyAsync` chỉ yêu cầu template tem/chặn tem chờ dán với trạm Lần 1; `TesterLabelService` từ chối trạm Lần 2 (không cấp/in tem); `ScanService`: quét bị từ chối vì chưa qua công đoạn liền trước do trạm thông điện phục vụ -> "CHƯA THÔNG ĐIỆN LẦN n" (n = lần của trạm đó, công đoạn thường giữ câu cũ), không xác nhận tem in ở trạm Lần 2.
+- **Infrastructure:** cột `WorkStation.TesterRound int NOT NULL DEFAULT 1`, migration `AddWorkStationTesterRound` (chưa chạy DB thật).
+- **Station.Tester:** `TesterStationController.SecondRound` — OK không xin mã/in, vào thẳng chờ quét "THÔNG ĐIỆN LẦN 2 OK — QUÉT TEM TRÊN DÂY"; tem bị FR-08 từ chối (mọi lý do) -> không BIND, không lưu Scan, không Lưu/Thoát, ghi `REJECTED` (mã tem + lý do — hoàn thiện phần REJECTED của US-34) rồi tự `#DISCARD`, banner "CHƯA THÔNG ĐIỆN LẦN 1 — Mang dây về Thông điện 1" (lý do khác hiện đúng lý do); outcome `RejectedAutoDiscarded`, notice `TagRejected`. Trạm Lần 1 giữ nguyên US-29 ("SAI TEM", không tự DISCARD).
+- **Station.Wpf:** đọc `TesterRound` từ `station-state`; trạm Lần 2 ẩn "IN TEM" (Bypass), không đối chiếu tem in tay khi Bypass (quét thường, `TesterMode = Bypass`); không có tem thì In lại/Hủy tem không hiện; nút/mã vạch Scan NG đã ẩn từ US-34 (AC8).
+- **web-admin:** form Trạm làm việc thêm "Lần thông điện" (chỉ hiện khi bật "Trạm có máy thông điện"), danh sách hiện "Có — Lần 1/2".
+- **Test:** +21 test mới — `ProductionMES.Application.Tests` 590/590 pass (+14: AC6 3 trường hợp, TestRound log OK/NG, WorkStation service, validator, apply không cần template Lần 2, label service từ chối Lần 2, không xác nhận tem in ở Lần 2); `ProductionMES.Station.Tester.Tests` 292/292 pass (+7 `TesterSecondRoundTests`).
+- **Build:** `dotnet build ProductionMES.sln` 0 lỗi 0 cảnh báo; `npm run build` + `npm run lint` OK.
+- **Còn thiếu / lý do giữ 🟡:** chưa test với máy/firmware thật; migration chưa chạy DB thật; chưa test tay UI WPF (trạm Lần 2) và form web-admin; Chọn kế hoạch tại WPF vẫn hiện ô template (server không còn bắt buộc với Lần 2, chưa ẩn ô); AC8 cho trạm không còn Rework/Scan NG ở trạm có máy dựa trên việc ẩn nút/mã vạch (đã làm ở US-34).
