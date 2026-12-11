@@ -62,3 +62,7 @@
 - **Test:** +30 test mới — `ProductionMES.Application.Tests` 576/576 pass (+13 `TesterGoldenServiceTests`, +1 assert `AppliedAtUtc`); `ProductionMES.Station.Tester.Tests` 285/285 pass (+17 `TesterGoldenConfirmationTests`).
 - **Build:** `dotnet build ProductionMES.sln` 0 lỗi 0 cảnh báo; `npm run build` + `npm run lint` OK.
 - **Còn thiếu / lý do giữ 🟡:** chưa test với firmware mới/máy thật; migration chưa chạy lên DB thật; chưa test tay UI WPF (banner, LoginDialog); trạm TĐ2 (US-33) chưa có nhưng logic áp dụng cho mọi trạm có máy nên không cần sửa thêm.
+
+#### 2026-12-11 (dev, sửa lỗi tự hủy ghi như Tổ trưởng hủy + thông báo lặp)
+- **Station.Tester:** `HandleVoid` với kết quả do hệ thống tự `#DISCARD` (`AutoDiscardHeld`: TĐ2 từ chối tem, chưa có kế hoạch, chưa xác nhận mẫu, GM đổi) không còn ghi event "Tổ trưởng hủy kết quả" kèm người duyệt mà ghi "Tự hủy: <lý do>" (ApprovedBy null); không phát lại thông báo (đã phát 1 lần ở `AutoDiscardHeld`, nên vẫn thấy dù VOID không về); `ERR NO_PENDING` sau tự hủy không báo thêm "Kết quả đã không còn trên máy". Không có dòng REJECTED thứ 2: dòng đúng lý do (TĐ2) ghi 1 lần trước khi gửi `#DISCARD`, ca tự hủy khác vốn không ghi log. Ca Tổ trưởng hủy thật giữ nguyên.
+- **Test:** +5 test hồi quy (`TesterSecondRoundTests` 3, `TesterLogFlowTests` 1, `TesterGoldenConfirmationTests` 1). `ProductionMES.Station.Tester.Tests` 297/297 pass, `ProductionMES.Application.Tests` 606/606 pass; build 0 lỗi 0 cảnh báo. Trạng thái backlog không đổi.

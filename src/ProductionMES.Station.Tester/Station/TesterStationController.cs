@@ -1566,17 +1566,21 @@ public sealed class TesterStationController : IDisposable
         switch (voided.Reason)
         {
             case VoidReason.Discard:
-                LogRejected(held, TesterRejectReasons.Discarded);
-                RecordEvent(new TesterEvent(TesterEventType.VoidDiscard, held.TagCode, held.Seq, "Tổ trưởng hủy kết quả.", _discardApprover));
-                _discardApprover = null;
-                ReturnToReady();
-                if (held.SuppressLog)
+                if (held.SuppressKind is not null)
                 {
-                    // US-34 AC5 / US-35 AC2: tự hủy (chưa có kế hoạch / chưa xác nhận mẫu) — giữ thông báo đúng lý do, không báo "Đã hủy kết quả".
-                    Notice(held.SuppressKind ?? TesterNoticeKind.NoActivePlan, held.SuppressText ?? TesterTexts.NoActivePlan);
+                    // Hệ thống tự hủy (TĐ2 từ chối tem / chưa có kế hoạch / chưa xác nhận mẫu / mẫu đổi): KHÔNG phải Tổ trưởng hủy -> không
+                    // ghi REJECTED "Tổ trưởng hủy" (dòng REJECTED đúng lý do, nếu có, đã ghi trước khi gửi #DISCARD), event ghi rõ "Tự hủy", không
+                    // người duyệt. Thông báo đã phát 1 lần ở AutoDiscardHeld nên KHÔNG phát lại.
+                    RecordEvent(new TesterEvent(TesterEventType.VoidDiscard, held.TagCode, held.Seq, $"Tự hủy: {held.SuppressText}"));
+                    _discardApprover = null;
+                    ReturnToReady();
                 }
                 else
                 {
+                    LogRejected(held, TesterRejectReasons.Discarded);
+                    RecordEvent(new TesterEvent(TesterEventType.VoidDiscard, held.TagCode, held.Seq, "Tổ trưởng hủy kết quả.", _discardApprover));
+                    _discardApprover = null;
+                    ReturnToReady();
                     Notice(TesterNoticeKind.Discarded, TesterTexts.Discarded, held.TagCode);
                 }
 
@@ -1660,7 +1664,8 @@ public sealed class TesterStationController : IDisposable
                 if (error.Code is ErrorCode.NoPending or ErrorCode.BadSeq)
                 {
                     ClearPending();
-                    if (_held is { } goneHeld)
+                    var goneHeld = _held;
+                    if (goneHeld is not null)
                     {
                         LogRejected(goneHeld, TesterRejectReasons.ResultGone);
                     }
@@ -1668,7 +1673,11 @@ public sealed class TesterStationController : IDisposable
                     _held = null;
                     _discardApprover = null;
                     ReturnToReady();
-                    Notice(TesterNoticeKind.Discarded, TesterTexts.DiscardGone);
+                    if (goneHeld?.SuppressKind is null)
+                    {
+                        // Tự hủy đã được thông báo 1 lần ở AutoDiscardHeld — không báo thêm "Kết quả đã không còn trên máy".
+                        Notice(TesterNoticeKind.Discarded, TesterTexts.DiscardGone);
+                    }
                 }
 
                 return;

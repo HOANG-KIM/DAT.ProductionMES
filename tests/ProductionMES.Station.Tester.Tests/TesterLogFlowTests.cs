@@ -533,4 +533,23 @@ public class TesterLogFlowTests
         Assert.False(h.Sut.FirmwareLacksDetail);
         Assert.Equal(2, h.Link.CountSent(TesterCommandKind.GoldenQuery));
     }
+
+    // Hồi quy: tự hủy do chưa có kế hoạch (US-34 AC5) — đúng 1 thông báo, event "Tự hủy" không người duyệt, không dòng log.
+    [Fact]
+    public void KhongCoKeHoach_TuHuy_MotThongBaoEventTuHuyKhongNguoiDuyet()
+    {
+        var h = new Harness();
+        h.ConnectV2();
+        h.Sut.HasRunningPlan = () => false;
+
+        h.ResultOk(105);
+        Assert.Single(h.Notices, n => n.Kind == TesterNoticeKind.NoActivePlan);
+        h.Link.Receive("#VOID,SEQ=105,REASON=DISCARD");
+
+        Assert.Single(h.Notices, n => n.Kind == TesterNoticeKind.NoActivePlan);
+        Assert.Empty(h.Api.TestLogs);
+        var discard = Assert.Single(h.Api.Events, e => e.Type == TesterEventType.VoidDiscard);
+        Assert.Equal($"Tự hủy: {TesterTexts.NoActivePlan}", discard.Detail);
+        Assert.Null(discard.ApprovedBy);
+    }
 }

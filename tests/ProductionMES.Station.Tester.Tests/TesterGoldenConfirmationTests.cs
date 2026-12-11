@@ -319,4 +319,23 @@ public class TesterGoldenConfirmationTests
         Assert.True(h.Sut.AwaitingGoldenConfirmation);
         Assert.False(h.Sut.GoldenChangedSinceConfirmation);
     }
+
+    // Hồi quy: GM đổi khi đang giữ kết quả OK (US-35 AC3) — tự hủy đúng 1 thông báo, event "Tự hủy" không người duyệt, không log.
+    [Fact]
+    public void MauDoiKhiDangGiuKetQua_TuHuy_MotThongBaoEventTuHuy()
+    {
+        var h = new Harness(Plan(confirmedGm: "3A7F"));
+        h.Connect();
+        h.ResultOk(105);
+
+        h.Link.Receive("#GOLDEN,GM=91C2,PINS=16,NETS=1-2;3-4");
+        Assert.Single(h.Notices, n => n.Kind == TesterNoticeKind.GoldenConfirmRequired);
+        h.Link.Receive("#VOID,SEQ=105,REASON=DISCARD");
+
+        Assert.Single(h.Notices, n => n.Kind == TesterNoticeKind.GoldenConfirmRequired);
+        Assert.Empty(h.Api.TestLogs);
+        var discard = Assert.Single(h.Api.Events, e => e.Type == TesterEventType.VoidDiscard);
+        Assert.Equal($"Tự hủy: {TesterTexts.AwaitGoldenConfirm}", discard.Detail);
+        Assert.Null(discard.ApprovedBy);
+    }
 }

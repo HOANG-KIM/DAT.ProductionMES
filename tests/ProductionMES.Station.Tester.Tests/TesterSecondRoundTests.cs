@@ -164,4 +164,66 @@ public class TesterSecondRoundTests
         Assert.Equal("CHƯA THÔNG ĐIỆN LẦN 2 — Mang dây về Thông điện 2", TesterTexts.SecondRoundRejected("CHƯA THÔNG ĐIỆN LẦN 2"));
         Assert.Equal("Sản phẩm đang chờ mở khóa rework.", TesterTexts.SecondRoundRejected("Sản phẩm đang chờ mở khóa rework."));
     }
+
+    // Hồi quy: tự hủy do TĐ2 từ chối tem — đúng 1 thông báo (kể cả sau khi VOID về), đúng 1 dòng REJECTED lý do đúng, event "Tự hủy" không người duyệt.
+    [Fact]
+    public async Task Lan2_TuChoiTem_ChiMotThongBaoMotDongRejectedVaEventTuHuy()
+    {
+        var h = new Harness(secondRound: true);
+        h.ToReady();
+        h.ResultOk();
+        h.Api.OnCheck = _ => Task.FromResult(new TagCheckResult(false, "CHƯA THÔNG ĐIỆN LẦN 1", "payload"));
+
+        await h.Sut.HandleScanAsync("TAG-X");
+        Assert.Single(h.Notices, n => n.Kind == TesterNoticeKind.TagRejected); // thấy ngay, kể cả khi VOID chưa về
+
+        h.Link.Receive("#VOID,SEQ=105,REASON=DISCARD");
+
+        Assert.Single(h.Notices, n => n.Kind == TesterNoticeKind.TagRejected);
+        Assert.DoesNotContain(h.Notices, n => n.Kind == TesterNoticeKind.Discarded);
+        var log = Assert.Single(h.Api.TestLogs);
+        Assert.Equal("CHƯA THÔNG ĐIỆN LẦN 1", log.RejectReason);
+        var discard = Assert.Single(h.Api.Events, e => e.Type == TesterEventType.VoidDiscard);
+        Assert.StartsWith("Tự hủy:", discard.Detail);
+        Assert.DoesNotContain("Tổ trưởng", discard.Detail);
+        Assert.Null(discard.ApprovedBy);
+        Assert.Equal("TAG-X", discard.TagCode);
+    }
+
+    [Fact]
+    public async Task Lan2_TuChoiTem_MayBaoErrNoPending_KhongThemThongBaoThuHai()
+    {
+        var h = new Harness(secondRound: true);
+        h.ToReady();
+        h.ResultOk();
+        h.Api.OnCheck = _ => Task.FromResult(new TagCheckResult(false, "Trùng tem tại công đoạn này.", "payload"));
+        await h.Sut.HandleScanAsync("TAG-DUP");
+
+        h.Link.Receive("#ERR,CODE=NO_PENDING");
+
+        Assert.Single(h.Notices, n => n.Kind == TesterNoticeKind.TagRejected);
+        Assert.DoesNotContain(h.Notices, n => n.Kind == TesterNoticeKind.Discarded);
+        Assert.Single(h.Api.TestLogs);
+    }
+
+    // Ca Tổ trưởng hủy thật giữ nguyên: REJECTED "Tổ trưởng hủy", event kèm người duyệt, đúng 1 thông báo "Đã hủy".
+    [Fact]
+    public async Task ToTruongHuyThat_GiuNguyenLyDoEventVaThongBao()
+    {
+        var h = new Harness(secondRound: true);
+        h.ToReady();
+        h.ResultOk();
+        h.Api.OnSave = _ => Task.FromResult(new TesterSaveResult(false, "Server từ chối"));
+        await h.Sut.HandleScanAsync("TAG1");
+        h.Link.Receive("#BIND_OK,SEQ=105");
+
+        Assert.True(h.Sut.Discard("tt01"));
+        h.Link.Receive("#VOID,SEQ=105,REASON=DISCARD");
+
+        Assert.Equal(TesterRejectReasons.Discarded, Assert.Single(h.Api.TestLogs).RejectReason);
+        var discard = Assert.Single(h.Api.Events, e => e.Type == TesterEventType.VoidDiscard);
+        Assert.Equal("Tổ trưởng hủy kết quả.", discard.Detail);
+        Assert.Equal("tt01", discard.ApprovedBy);
+        Assert.Single(h.Notices, n => n.Kind == TesterNoticeKind.Discarded);
+    }
 }
