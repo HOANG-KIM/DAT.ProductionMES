@@ -64,7 +64,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-34](./backlog/US-34-ket-qua-ng-chi-tiet-pin-va-log-thong-dien/README.md) | Máy gửi NG + chi tiết pin, App ghi log mọi lượt thông điện | 🟡 Một phần | Đã làm App + Server + web-admin + simulator; chưa test với firmware mới/máy thật, migration chưa chạy DB thật, chưa test tay UI WPF | 2026-12-11 |
 | [US-35](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md) | Xác nhận mẫu chuẩn khi áp dụng kế hoạch | 🟡 Một phần | Đã làm App + Server + test; chưa test firmware/máy thật, migration chưa chạy DB thật, chưa test tay UI WPF | 2026-12-11 |
 | [US-36](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md) | Xuất log thông điện gửi khách hàng (Excel, theo Lot) | 🟡 Một phần | Đã làm Server + web-admin + test (20.000 dòng < 30s); chưa mở file bằng Excel thật/chưa test tay UI | 2026-12-11 |
-| [US-37](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md) | Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log | ⬜ Chưa làm | Cần firmware mới theo `YC-firmware-khoa-may-khi-NG.md`; App làm trước, tương thích firmware cũ | 2026-12-11 |
+| [US-37](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md) | Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log | 🟡 Một phần | Đã làm App (Station.Tester + Station.Wpf popup/nút Tổ trưởng), Server, web-admin, Excel, simulator + test; chưa test máy thật (firmware NGLOCK chưa nạp), chưa test tay UI WPF, migration `AddTesterNgNoTagReason` chưa chạy lên DB | 2026-12-11 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
@@ -110,7 +110,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-34** — Máy gửi NG + chi tiết pin, App ghi log mọi lượt thông điện (🟡 Một phần) → [chi tiết](./backlog/US-34-ket-qua-ng-chi-tiet-pin-va-log-thong-dien/README.md)
 - **US-35** — Xác nhận mẫu chuẩn khi áp dụng kế hoạch (🟡 Một phần) → [chi tiết](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md)
 - **US-36** — Xuất log thông điện gửi khách hàng (Excel, theo Lot) (🟡 Một phần) → [chi tiết](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md)
-- **US-37** — Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log (⬜ Chưa làm) → [chi tiết](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md)
+- **US-37** — Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log (🟡 Một phần) → [chi tiết](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md)
 
 ## 3.5 Nhóm chức năng: Khôi phục trạng thái & chống mất dữ liệu
 
