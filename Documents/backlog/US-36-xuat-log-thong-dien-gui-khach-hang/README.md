@@ -58,7 +58,7 @@
 
 ## Lịch sử triển khai
 
-#### 2026-12-11 (dev, xuất Excel log thông điện gửi khách — commit `US36HASH` trên nhánh `feature/thong-dien-2-lan-log`)
+#### 2026-12-11 (dev, xuất Excel log thông điện gửi khách — commit `017c10c` trên nhánh `feature/thong-dien-2-lan-log`)
 - **Domain/Infrastructure:** `PermissionAction.Export`; seed `TesterLog.Export` cho Admin/Supervisor/Manager (cấp 1 lần khi tạo permission, không cần migration).
 - **Application:** `ITesterLogExportService`/`TesterLogExportService` (ClosedXML đã có, không thêm package): lọc Lot (1 hoặc nhiều) + khoảng ngày theo thời điểm kết thúc, KHÔNG có Lot thì bắt buộc đủ `from` + `to` (`BusinessRuleException`); chỉ dòng OK/NG (loại REJECTED); sheet `Summary` (Model | Lot | Rev | 1st Test OK | 1st Test NG | 2nd Test OK | 2nd Test NG — đếm theo lượt, không First Pass Yield) và `Test Log` (14 cột đúng mẫu, sắp theo Start); giờ in nguyên văn `yyyy-MM-dd HH:mm:ss` (đã là giờ local nhà máy), `Test Round` `1st`/`2nd`, Operator bỏ dấu tiếng Việt (kể cả đ/Đ), Defect tính lại bằng tiếng Anh (`OPEN: 5-6`, `SHORT: (1-2)<->(3-4)`) từ NETS đo + mẫu chuẩn, Reference Nets/First Seen từ mẫu chuẩn theo GM; tên file `CircuitTestLog_<Lot hoặc yyyyMMdd-yyyyMMdd>.xlsx` (nhiều Lot không có khoảng ngày -> nối `+`, ký tự cấm trong tên file thay `_`).
 - **Api:** `GET api/v1/tester/test-logs/export?lot=A&lot=B&from=&to=` (policy `TesterLog.Export`).
