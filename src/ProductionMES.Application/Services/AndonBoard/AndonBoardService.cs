@@ -85,7 +85,15 @@ public class AndonBoardService : IAndonBoardService
         // US-18: nguồn đúng cho NG/%NG là ScanResult.Ng (xác nhận thủ công lỗi chất lượng ở Chế độ Scan NG) —
         // KHÔNG đếm DuplicateTag/PreviousStageNotPassed (lỗi thao tác của operator: quét trùng tem/sai thứ tự
         // công đoạn, không phải lỗi chất lượng sản phẩm). Xem gap ghi ở BACKLOG-user-story.md US-09/US-18.
-        var ngCount = scans.Count(s => s.Result == ScanResult.Ng);
+        //
+        // US-34/US-37 (sửa 11/12/2026): NG do MÁY THÔNG ĐIỆN báo phần lớn KHÔNG có bản ghi Scan (TĐ1 chưa có tem; TĐ2 bỏ qua quét tem /
+        // mất link / firmware cũ) — nguồn đầy đủ là TesterTestLog (Result = Ng). Để không đếm 2 lần NG TĐ2 đã quét tem (có cả Scan NG
+        // TesterMode=Tester lẫn dòng log NG), NG = Scan NG KHÔNG phải của máy (Scan NG thủ công US-18, Bypass) + log thông điện NG.
+        var testerNgCount = (await _unitOfWork.Repository<TesterTestLog>().FindAsync(
+                l => l.ProductionPlanId == productionPlan.Id && l.StageId == workStation.StageId && l.Result == TesterTestResult.Ng,
+                cancellationToken))
+            .Count;
+        var ngCount = scans.Count(s => s.Result == ScanResult.Ng && s.TesterMode != TesterMode.Tester) + testerNgCount;
         var okCount = scans.Count(s => s.Result == ScanResult.Ok);
 
         var nowLocal = DateTime.Now;

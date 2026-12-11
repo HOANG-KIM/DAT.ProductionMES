@@ -24,6 +24,7 @@ public class AndonBoardServiceTests
     private readonly Mock<IRepository<ProductionPlan>> _productionPlanRepositoryMock = new();
     private readonly Mock<IRepository<BreakWindow>> _breakWindowRepositoryMock = new();
     private readonly Mock<IRepository<Scan>> _scanRepositoryMock = new();
+    private readonly Mock<IRepository<TesterTestLog>> _testerLogRepositoryMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly Mock<ILotService> _lotServiceMock = new();
     private readonly AndonBoardService _sut;
@@ -35,11 +36,13 @@ public class AndonBoardServiceTests
         _unitOfWorkMock.Setup(u => u.Repository<ProductionPlan>()).Returns(_productionPlanRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<BreakWindow>()).Returns(_breakWindowRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<Scan>()).Returns(_scanRepositoryMock.Object);
+        _unitOfWorkMock.Setup(u => u.Repository<TesterTestLog>()).Returns(_testerLogRepositoryMock.Object);
 
         _sut = new AndonBoardService(_unitOfWorkMock.Object, _lotServiceMock.Object);
 
         SetupExistingBreakWindows(new List<BreakWindow>());
         SetupExistingScans(new List<Scan>());
+        SetupExistingTesterLogs(new List<TesterTestLog>());
         _productionPlanStageRepositoryMock
             .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ProductionPlanStage, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ProductionPlanStage>());
@@ -61,6 +64,14 @@ public class AndonBoardServiceTests
             .Setup(r => r.FindAsync(It.IsAny<Expression<Func<Scan, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Expression<Func<Scan, bool>> predicate, CancellationToken _) =>
                 scans.Where(predicate.Compile()).ToList());
+    }
+
+    private void SetupExistingTesterLogs(List<TesterTestLog> logs)
+    {
+        _testerLogRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<TesterTestLog, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Expression<Func<TesterTestLog, bool>> predicate, CancellationToken _) =>
+                logs.Where(predicate.Compile()).ToList());
     }
 
     private void SetupRunningPlan(
@@ -163,6 +174,36 @@ public class AndonBoardServiceTests
         Assert.All(result.Rows.Take(result.Rows.Count - 1), row => Assert.False(row.IsCurrent));
         Assert.Equal(result.PlanCumulative, result.Rows[^1].PlanCumulative);
         Assert.Equal(result.ActualCumulative, result.Rows[^1].ActualCumulative);
+    }
+
+    // US-34/US-37 (sửa 11/12/2026): trạm thông điện — NG máy báo lấy từ log thông điện (TĐ1 không tem, TĐ2 bỏ qua quét tem...),
+    // NG TĐ2 đã quét tem có cả Scan NG (TesterMode=Tester) lẫn dòng log -> chỉ đếm 1 lần; Scan NG thủ công/Bypass vẫn đếm.
+    [Fact]
+    public async Task GetForWorkStationAsync_TramThongDien_DemNgTuLogThongDienKhongDemTrungScanNgCuaMay()
+    {
+        SetupRunningPlan(workStationId: 1, lineId: 1, stageId: 100, productionPlanId: 10, DateTime.Now.AddHours(-1), taktTimeSeconds: 60m);
+
+        SetupExistingScans(new List<Scan>
+        {
+            new() { TagCode = "A", ProductionPlanId = 10, StageId = 100, Result = ScanResult.Ok, TesterMode = TesterMode.Tester, ScannedAtUtc = DateTime.UtcNow },
+            new() { TagCode = "B", ProductionPlanId = 10, StageId = 100, Result = ScanResult.Ng, TesterMode = TesterMode.Tester, ScannedAtUtc = DateTime.UtcNow },
+            new() { TagCode = "C", ProductionPlanId = 10, StageId = 100, Result = ScanResult.Ng, TesterMode = TesterMode.Bypass, ScannedAtUtc = DateTime.UtcNow },
+        });
+        SetupExistingTesterLogs(new List<TesterTestLog>
+        {
+            new() { ProductionPlanId = 10, StageId = 100, Result = TesterTestResult.Ok, TagCode = "A" },
+            new() { ProductionPlanId = 10, StageId = 100, Result = TesterTestResult.Ng, TagCode = "B" }, // trùng Scan NG B
+            new() { ProductionPlanId = 10, StageId = 100, Result = TesterTestResult.Ng },                 // NG không tem
+            new() { ProductionPlanId = 10, StageId = 100, Result = TesterTestResult.Rejected },           // không tính
+            new() { ProductionPlanId = 10, StageId = 200, Result = TesterTestResult.Ng },                 // khác công đoạn
+            new() { ProductionPlanId = 99, StageId = 100, Result = TesterTestResult.Ng },                 // khác kế hoạch
+        });
+
+        var result = await _sut.GetForWorkStationAsync(1);
+
+        Assert.Equal(1, result.ActualCumulative);
+        Assert.Equal(3, result.NgCount); // log B + log không tem + Scan C (Bypass)
+        Assert.Equal(Math.Round(3 * 100m / 4, 1), result.NgPercent);
     }
 
     // Chưa có lượt scan nào -> %NG = 0 (không chia cho 0).
