@@ -31,4 +31,13 @@ public interface ITesterApiClient
 
     /// <summary>US-35 AC1: lưu xác nhận mẫu chuẩn — Bearer Tổ trưởng của lần đăng nhập này (permission <c>TesterGolden.Confirm</c>).</summary>
     Task ConfirmGoldenAsync(string goldenCrc, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// US-37 AC6: Tổ trưởng "Bỏ qua quét tem NG" — ghi dòng NG không tem, Bearer Tổ trưởng của lần đăng nhập này (permission <c>Scan.ConfirmReject</c>);
+    /// người duyệt lấy từ token ở server.
+    /// </summary>
+    Task SkipNgTagAsync(RecordTesterTestLogRequest request, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-37 AC8: đã có dòng log cho (BootId, Seq) chưa (API Key trạm).</summary>
+    Task<TesterTestLogLookupDto> LookupTestLogAsync(string bootId, int seq, CancellationToken cancellationToken = default);
 }

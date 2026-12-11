@@ -813,6 +813,37 @@
         </Grid>
 
         <!--
+          US-37 AC3-AC6: popup "Chờ quét tem NG" — trạm Thông điện Lần 2, máy NGLOCK đang khóa sau NG. Nền tối + khung đỏ (màu trạng thái NG của
+          Andon board, ADR-007). Ô quét ẩn chỉ nhận tem dây lỗi; nút "BỎ QUA QUÉT TEM" chỉ Tổ trưởng (đăng nhập nâng quyền).
+        -->
+        <Grid Grid.RowSpan="4" Background="#CC000000"
+              Visibility="{Binding IsTesterWaitNgTag, Converter={StaticResource BoolToVisibility}}">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="1000" MinWidth="640"
+                    Background="#2B0A0A" BorderBrush="#E53935" BorderThickness="4" CornerRadius="14" ClipToBounds="True">
+                <StackPanel>
+                    <Border Background="#B71C1C" Padding="28,18">
+                        <TextBlock Text="DÂY NG — QUÉT TEM CỦA SỢI DÂY LỖI" FontSize="40" FontWeight="Bold" Foreground="White"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                    </Border>
+                    <StackPanel Margin="36,24,36,30">
+                        <TextBlock Text="{Binding TesterNgPopupDefects}" FontSize="34" FontWeight="Bold" Foreground="#FFB4AE"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding TesterNgPopupStatus}" FontSize="22" Foreground="#D5DAE3"
+                                   HorizontalAlignment="Center" TextAlignment="Center" Margin="0,14,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding TesterNoticeText}" FontSize="26" FontWeight="Bold" Foreground="{Binding TesterNoticeBrush}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" Margin="0,16,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasTesterNotice, Converter={StaticResource BoolToVisibility}}"/>
+                        <Button Content="BỎ QUA QUÉT TEM (TỔ TRƯỞNG)" Margin="0,24,0,0" Padding="26,12" FontSize="20" FontWeight="Bold"
+                                HorizontalAlignment="Center"
+                                Background="#2A3040" Foreground="White" BorderBrush="#E53935" BorderThickness="1.5"
+                                Command="{Binding SkipTesterNgTagCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanSkipTesterNgTag, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!--
           US-11 AC4/AC5: overlay đổi công tắc máy thông điện — hiện SAU KHI đăng nhập Tổ trưởng thành công (TesterMode.Change),
           bắt buộc lý do: ComboBox editable (gợi ý + tự gõ), giống lý do Chế độ Scan NG (US-18). Cùng kiểu khung với các
           overlay khác (nền làm tối + khung căn giữa), header màu hổ phách để khác overlay NG (đỏ) và số thùng (xanh dương).

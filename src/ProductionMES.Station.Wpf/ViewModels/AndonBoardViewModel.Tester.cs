@@ -178,6 +178,26 @@ public partial class AndonBoardViewModel
 
     public bool IsTesterWireNg => !string.IsNullOrEmpty(TesterWireNgText);
 
+    /// <summary>
+    /// US-37 AC3: popup đỏ "DÂY NG — QUÉT TEM CỦA SỢI DÂY LỖI" (trạm Lần 2, máy NGLOCK khóa chờ quét tem NG). Trong lúc hiện, ô quét chỉ nhận tem
+    /// cho mục đích này.
+    /// </summary>
+    [ObservableProperty]
+    private bool isTesterWaitNgTag;
+
+    /// <summary>US-37 AC3: dòng lỗi HỞ/CHẬP trong popup (tính theo US-34).</summary>
+    [ObservableProperty]
+    private string testerNgPopupDefects = string.Empty;
+
+    /// <summary>US-37: chữ trạng thái trong popup ("QUÉT TEM…", "Đang lưu NG…", "Đang mở khóa…").</summary>
+    [ObservableProperty]
+    private string testerNgPopupStatus = string.Empty;
+
+    /// <summary>US-37 AC6: nút "Bỏ qua quét tem" (Tổ trưởng).</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SkipTesterNgTagCommand))]
+    private bool canSkipTesterNgTag;
+
     /// <summary>US-34 AC3: banner đỏ "Không đọc được mẫu chuẩn từ máy" — chặn quét.</summary>
     [ObservableProperty]
     private bool testerGoldenUnavailable;
@@ -388,6 +408,10 @@ public partial class AndonBoardViewModel
         TesterGoldenChanged = active && _tester.GoldenChangedSinceConfirmation;
         CanConfirmTesterGolden = active && _tester.CanConfirmGolden;
         TesterWireNgText = active && _tester.State == TesterState.Ready ? _tester.WireNgText ?? string.Empty : string.Empty;
+        IsTesterWaitNgTag = active && _tester.IsWaitingNgTag;
+        TesterNgPopupDefects = IsTesterWaitNgTag ? _tester.WireNgText ?? string.Empty : string.Empty;
+        TesterNgPopupStatus = IsTesterWaitNgTag ? _tester.StatusText : string.Empty;
+        CanSkipTesterNgTag = active && _tester.CanSkipNgTag;
         TesterGoldenUnavailable = active && _tester.IsConnected && _tester.GoldenUnavailable;
         TesterFirmwareLegacy = active && _tester.IsConnected && _tester.FirmwareLacksDetail;
         TesterFirmwareLegacyText = TesterFirmwareLegacy ? TesterTexts.FirmwareLegacy(_tester.Firmware) : string.Empty;
@@ -413,6 +437,7 @@ public partial class AndonBoardViewModel
     private Brush BrushForTesterState() => _tester.State switch
     {
         TesterState.Ready when _tester.WireNgText is not null => FreezeBrush("#E53935"),
+        TesterState.WaitNgTag => FreezeBrush("#E53935"),
         TesterState.WaitScan => FreezeBrush("#4CAF50"),
         TesterState.Disconnected => FreezeBrush("#E53935"),
         TesterState.Saving when _tester.CanRetrySave => FreezeBrush("#E53935"),
@@ -467,6 +492,8 @@ public partial class AndonBoardViewModel
             case TesterNoticeKind.LabelIssueFailed:
             case TesterNoticeKind.LabelPrintFailed:
             case TesterNoticeKind.LabelMismatch:
+            case TesterNoticeKind.NgTagRejected:
+            case TesterNoticeKind.NgTagAbandoned:
                 ShowTesterNotice(TesterNoticeSeverity.Error, notice.Message);
                 return;
 
@@ -532,6 +559,11 @@ public partial class AndonBoardViewModel
                     ShowRejectBanner(tagCode, string.IsNullOrEmpty(outcome.Message) ? "Scan bị từ chối." : outcome.Message);
                     break;
 
+                case TesterScanOutcomeKind.ServerError when _tester.IsWaitingNgTag:
+                    // US-37 AC4: lưu NG kèm tem lỗi — popup ở lại, báo lỗi trong popup để quét lại.
+                    ShowTesterNotice(TesterNoticeSeverity.Error, $"Lưu NG lên server thất bại: {outcome.Message}");
+                    break;
+
                 case TesterScanOutcomeKind.ServerError:
                     ShowErrorBanner(tagCode, outcome.Message);
                     break;
@@ -547,6 +579,10 @@ public partial class AndonBoardViewModel
 
                 case TesterScanOutcomeKind.Aborted:
                     ShowTesterNotice(TesterNoticeSeverity.Error, outcome.Message);
+                    break;
+
+                case TesterScanOutcomeKind.NgTagRejected:
+                    // US-37 AC5: controller đã phát notice đỏ nêu đúng lý do + ghi event; popup giữ nguyên, KHÔNG banner Lưu/Thoát (US-27).
                     break;
 
                 // SentToMachine / Bound: phản hồi hiển thị bất đồng bộ qua OnTesterNotice / TesterStatusText.
@@ -623,6 +659,40 @@ public partial class AndonBoardViewModel
         if (!outcome.Success)
         {
             ShowTesterNotice(TesterNoticeSeverity.Error, $"Không lưu được xác nhận mẫu chuẩn: {outcome.Message}");
+        }
+    }
+
+    /// <summary>
+    /// US-37 AC6: "Bỏ qua quét tem" — cần Tổ trưởng đăng nhập nâng quyền (cùng cơ chế duyệt US-27, permission <c>Scan.ConfirmReject</c>); sai tài khoản/thiếu
+    /// quyền/Hủy -> quay lại popup, máy vẫn khóa.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSkipTesterNgTag))]
+    private async Task SkipTesterNgTagAsync()
+    {
+        if (!_tester.CanSkipNgTag)
+        {
+            return;
+        }
+
+        var dialog = _serviceProvider.GetRequiredService<Views.LoginDialog>();
+        dialog.ViewModel.RequiredPermission = ScanConfirmRejectPermission;
+        dialog.Owner = Application.Current?.MainWindow;
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var login = dialog.ViewModel.NgConfirmationLoginResult;
+        if (string.IsNullOrEmpty(login?.AccessToken) || string.IsNullOrEmpty(login.Username))
+        {
+            return;
+        }
+
+        var outcome = await _tester.SkipNgTagAsync(login.AccessToken, login.Username);
+        if (!outcome.Success)
+        {
+            ShowTesterNotice(TesterNoticeSeverity.Error, $"Không bỏ qua được quét tem NG: {outcome.Message}");
         }
     }
 

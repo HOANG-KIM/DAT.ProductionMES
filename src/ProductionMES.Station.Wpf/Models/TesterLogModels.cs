@@ -45,6 +45,19 @@ public class RecordTesterTestLogRequest
     public string? TagCode { get; set; }
 
     public string? RejectReason { get; set; }
+
+    /// <summary>US-37 AC10: lý do NG không có mã tem (khớp TÊN với <c>TesterNoTagReason</c> phía backend).</summary>
+    public TesterNoTagReason? NoTagReason { get; set; }
+}
+
+/// <summary>Mirror JSON của <c>TesterTestLogLookupDto</c> phía backend (US-37 AC8) — <c>GET api/v1/tester/test-logs/lookup</c>.</summary>
+public class TesterTestLogLookupDto
+{
+    public bool Exists { get; set; }
+
+    public string? TagCode { get; set; }
+
+    public TesterNoTagReason? NoTagReason { get; set; }
 }
 
 /// <summary>Mirror JSON của <c>TesterGoldenConfirmationStateDto</c> phía backend (US-35) — <c>GET api/v1/tester/golden-confirmation</c>.</summary>
