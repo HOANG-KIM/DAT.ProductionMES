@@ -49,7 +49,7 @@ public sealed class TesterStationController : IDisposable
     private readonly Dictionary<string, TesterGoldenSave> _goldenUnuploaded = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _goldenUploaded = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _goldenUploading = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<TesterTestLogEntry> _deferredLogs = new();
+    private readonly List<(TesterTestLogEntry Entry, Action? Settled)> _deferredLogs = new();
     private GoldenFetch? _goldenFetch;
     private string? _wireNgText;
     private string? _wireNgGm;
@@ -59,6 +59,11 @@ public sealed class TesterStationController : IDisposable
     private bool _confirmFetching;
     private bool _confirmRefetch;
     private string? _lastGoldenChangedKey;
+
+    // US-37: máy NGLOCK khóa sau NG — chờ App gửi SAVED/DISCARD.
+    private bool _ngLock;
+    private NgWait? _ng;
+    private readonly Dictionary<(string Boot, int Seq), NgAckKind> _ngHandled = new();
 
     public TesterStationController(
         ITesterLink link,
@@ -164,6 +169,19 @@ public sealed class TesterStationController : IDisposable
     /// <summary>US-35 AC1: Revision của kế hoạch đang Running (từ server).</summary>
     public string? GoldenPlanRevision => _goldenConfirm?.Revision;
 
+    /// <summary>
+    /// US-37 AC1: firmware báo <c>NGLOCK=1</c> (HELLO) — máy khóa sau NG và chờ <c>SAVED</c>/<c>DISCARD</c>. Hết hiệu lực khi gặp HELLO mới không có key này;
+    /// false = firmware cũ, giữ nguyên hành vi US-34 (NG không khóa, không gửi SAVED/DISCARD).
+    /// </summary>
+    public bool NgLock => _ngLock;
+
+    /// <summary>US-37 AC3: đang ở popup "Chờ quét tem NG" (trạm Lần 2, máy NGLOCK).</summary>
+    public bool IsWaitingNgTag => _state == TesterState.WaitNgTag;
+
+    /// <summary>US-37 AC6: hiện nút "Bỏ qua quét tem" (Tổ trưởng) — chỉ khi đang chờ quét, không có thao tác nào đang chạy.</summary>
+    public bool CanSkipNgTag => _state == TesterState.WaitNgTag && _pending is null
+        && _ng is { Busy: false, Probing: false, LogSaved: false };
+
     /// <summary>SEQ của kết quả OK đang giữ — null nếu không giữ kết quả nào.</summary>
     public int? HeldSeq => _held?.Seq;
 
@@ -198,6 +216,12 @@ public sealed class TesterStationController : IDisposable
             _ => TesterTexts.Saving,
         },
         TesterState.Discarding => TesterTexts.Discarding,
+        TesterState.WaitNgTag => _ng switch
+        {
+            { LogSaved: true } => TesterTexts.NgUnlocking,
+            { Busy: true } => TesterTexts.NgSaving,
+            _ => TesterTexts.NgWaitTag,
+        },
         _ => string.Empty,
     };
 
@@ -265,6 +289,9 @@ public sealed class TesterStationController : IDisposable
         CancelGoldenFetch();
         ClearWireNg();
         _lastNgKey = null;
+        _ng = null;
+        _ngLock = false;
+        _ngHandled.Clear();
         _goldenConfirm = null;
         _confirmFetching = false;
         _confirmRefetch = false;
@@ -291,6 +318,7 @@ public sealed class TesterStationController : IDisposable
         _generation++;
         _link.Stop();
         ClearPending();
+        AbandonNg(raiseNotice: false);
         _goldenConfirm = null;
         CancelGoldenFetch();
         ClearWireNg();
@@ -354,13 +382,17 @@ public sealed class TesterStationController : IDisposable
             return new TesterScanOutcome(TesterScanOutcomeKind.Blocked, TesterTexts.AwaitGoldenConfirm);
         }
 
-        if (_scanBusy || _pending is not null)
+        if (_scanBusy || _pending is not null || _ng is { Probing: true })
         {
             return new TesterScanOutcome(TesterScanOutcomeKind.Busy, TesterTexts.ScanBusy);
         }
 
         switch (_state)
         {
+            case TesterState.WaitNgTag when _ng is not null:
+                // US-37 AC3: ô quét chỉ nhận tem để lưu NG kèm tem.
+                return await SaveNgTagAsync(tagCode);
+
             case TesterState.Ready:
                 // Không giữ kết quả OK: hỏi thẳng máy để nhận đúng lý do (DÂY NG / Chưa thông điện / Đang thông điện...).
                 StartPending(PendingKind.BindAtReady, TesterCommand.Bind(0), tagCode);
@@ -529,6 +561,7 @@ public sealed class TesterStationController : IDisposable
         ClearPending();
         CancelGoldenFetch();
         ClearWireNg();
+        AbandonNg(raiseNotice: false);
         _awaitBusyPong = false;
         _awaitingFirstPong = true;
         SetState(TesterState.Disconnected);
@@ -597,6 +630,7 @@ public sealed class TesterStationController : IDisposable
         Firmware = hello.Firmware;
         Pins = hello.Pins;
         BootId = hello.BootId;
+        _ngLock = hello.NgLock; // US-37 AC1: hiệu lực tới HELLO kế tiếp.
         UpdateMachineGolden(hello.GoldenCrc);
         _log.Info($"HELLO: FW={hello.Firmware} PINS={hello.Pins} GM={hello.GoldenCrc} BOOT={hello.BootId}");
 
@@ -604,6 +638,7 @@ public sealed class TesterStationController : IDisposable
         {
             _testingSince = null;
             ClearWireNg();
+            AbandonNg(raiseNotice: true); // US-37 AC7: máy reset khi đang chờ quét tem NG.
             // Máy đã reset: kết quả đang chờ (nếu có) mất (US-14 AC5).
             if (_held is { } held)
             {
@@ -651,6 +686,17 @@ public sealed class TesterStationController : IDisposable
             _awaitBusyPong = false;
             ReconcileAfterBusy(pong, held);
             return;
+        }
+
+        if (pong.State == MachineState.WaitNg && pong.Seq > 0)
+        {
+            _ngLock = true;
+            RecoverNgIfNeeded(pong.Seq);
+        }
+        else if (_ng is { IsFirstRound: false, Busy: false, Probing: false, LogSaved: false } && _pending?.Kind != PendingKind.NgAck)
+        {
+            // US-37 AC7: máy không còn khóa NG (reset mà không thấy HELLO...) -> kết quả NG đang chờ tem không còn gì để lưu kèm tem.
+            AbandonNg(raiseNotice: true);
         }
 
         if (AwaitingGoldenConfirmation && _held is null && pong.State == MachineState.WaitBind && pong.Seq > 0)
@@ -726,6 +772,14 @@ public sealed class TesterStationController : IDisposable
             }
 
             ReplaceHeldAndRecover(held, "máy đang chờ SAVED cho kết quả khác SEQ");
+            return;
+        }
+
+        if (pong.State == MachineState.WaitNg && machineSeq > 0)
+        {
+            // US-37 AC7: máy đang khóa sau NG mà App không giữ gì (App mới khởi động/mở lại kết nối) -> lấy lại dòng NG bằng #RESULT?.
+            _ngLock = true;
+            ReplaceHeldAndRecover(held, "máy đang khóa sau kết quả NG");
             return;
         }
 
@@ -805,7 +859,13 @@ public sealed class TesterStationController : IDisposable
 
         if (result.Kind == TesterResultKind.Ng)
         {
-            HandleNgResult(result);
+            var recoveredNg = _pending?.Kind == PendingKind.ResultQuery;
+            if (recoveredNg)
+            {
+                ClearPending();
+            }
+
+            HandleNgResult(result, recoveredNg);
             return;
         }
 
@@ -917,8 +977,15 @@ public sealed class TesterStationController : IDisposable
     /// US-34 AC1: máy báo NG — ghi 1 dòng log NG (không mã tem), hiện lỗi HỞ/CHẬP, ở lại <c>Ready</c>. KHÔNG gửi
     /// BIND/SAVED/DISCARD (máy không khóa, rút dây được ngay).
     /// </summary>
-    private void HandleNgResult(ResultMessage result)
+    private void HandleNgResult(ResultMessage result, bool recovered)
     {
+        if (_ng is { } current && current.Seq == result.Seq)
+        {
+            // US-37 AC8: máy gửi lại cùng NG (RESULT?, retry) khi App đang xử lý — không mở lại popup, không ghi trùng.
+            _log.Debug($"Bỏ qua RESULT NG SEQ={result.Seq} khi đang xử lý chính NG này.");
+            return;
+        }
+
         if (_state != TesterState.Ready)
         {
             // Máy chỉ gửi NG khi không giữ kết quả OK nào — nếu App đang giữ OK thì lệch trạng thái, không đoán.
@@ -927,6 +994,12 @@ public sealed class TesterStationController : IDisposable
         }
 
         var boot = BootId ?? string.Empty;
+        if (_ngLock)
+        {
+            HandleNgLockResult(result, boot, recovered);
+            return;
+        }
+
         if (_lastNgKey is { } last && last.Seq == result.Seq && string.Equals(last.Boot, boot, StringComparison.OrdinalIgnoreCase))
         {
             _log.Debug($"Bỏ qua RESULT NG SEQ={result.Seq} trùng lần trước.");
@@ -1160,11 +1233,12 @@ public sealed class TesterStationController : IDisposable
     /// Gửi 1 dòng log NG/REJECTED lên server. Không có kế hoạch Running (<see cref="HasRunningPlan"/> = false) -> bỏ (AC5). Log
     /// NG phải đợi mẫu chuẩn của GM lên server trước (server tự tính cột Lỗi từ mẫu trong DB).
     /// </summary>
-    private void PostTestLog(TesterTestLogEntry entry)
+    private void PostTestLog(TesterTestLogEntry entry, Action? onSettled = null)
     {
         if (HasRunningPlan?.Invoke() == false)
         {
             _log.Info($"Không ghi log thông điện SEQ={entry.Seq} ({entry.Result}): trạm chưa có kế hoạch Running.");
+            Settle(onSettled);
             return;
         }
 
@@ -1172,24 +1246,33 @@ public sealed class TesterStationController : IDisposable
             && !IsEmptyGoldenCrc(entry.GoldenCrc) && !_goldenUploaded.Contains(entry.GoldenCrc)
             && (_goldenFetch is not null || _goldenUploading.Contains(entry.GoldenCrc) || _goldenUnuploaded.ContainsKey(entry.GoldenCrc)))
         {
-            _deferredLogs.Add(entry);
+            _deferredLogs.Add((entry, onSettled));
             return;
         }
 
-        _ = SendTestLogAsync(entry, 1);
+        _ = SendTestLogAsync(entry, 1, onSettled);
+    }
+
+    /// <summary>Chạy <paramref name="onSettled"/> trên luồng xử lý duy nhất (US-37: gửi SAVED sau lần ghi log đầu tiên).</summary>
+    private void Settle(Action? onSettled)
+    {
+        if (onSettled is not null)
+        {
+            _dispatcher.Post(onSettled);
+        }
     }
 
     private void FlushDeferredLogs(string goldenCrc)
     {
-        var ready = _deferredLogs.Where(e => string.Equals(e.GoldenCrc, goldenCrc, StringComparison.OrdinalIgnoreCase)).ToList();
-        foreach (var entry in ready)
+        var ready = _deferredLogs.Where(e => string.Equals(e.Entry.GoldenCrc, goldenCrc, StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var item in ready)
         {
-            _deferredLogs.Remove(entry);
-            _ = SendTestLogAsync(entry, 1);
+            _deferredLogs.Remove(item);
+            _ = SendTestLogAsync(item.Entry, 1, item.Settled);
         }
     }
 
-    private async Task SendTestLogAsync(TesterTestLogEntry entry, int attempt)
+    private async Task SendTestLogAsync(TesterTestLogEntry entry, int attempt, Action? onSettled = null)
     {
         Exception? error = null;
         try
@@ -1199,6 +1282,12 @@ public sealed class TesterStationController : IDisposable
         catch (Exception ex)
         {
             error = ex;
+        }
+
+        if (attempt == 1)
+        {
+            // US-37 AC2: thành công hay thất bại lần đầu đều cho bước kế tiếp (SAVED) chạy; thất bại vẫn được thử lại bên dưới.
+            Settle(onSettled);
         }
 
         if (error is null)
@@ -1533,6 +1622,12 @@ public sealed class TesterStationController : IDisposable
 
     private void HandleUnlocked(UnlockedMessage unlocked)
     {
+        if (_pending is { Kind: PendingKind.NgAck } ngAck && ngAck.Command.Kind == TesterCommandKind.Saved && ngAck.Command.Seq == unlocked.Seq)
+        {
+            CompleteNgAck(NgAckKind.Saved);
+            return;
+        }
+
         var held = _held;
         if (held is null || held.Seq != unlocked.Seq)
         {
@@ -1552,6 +1647,14 @@ public sealed class TesterStationController : IDisposable
 
     private void HandleVoid(VoidMessage voided)
     {
+        if (_pending is { Kind: PendingKind.NgAck } ngAck && ngAck.Command.Kind == TesterCommandKind.Discard
+            && voided.Reason == VoidReason.Discard && (voided.Seq is null || voided.Seq == ngAck.Command.Seq))
+        {
+            // US-37 AC6: VOID do chính DISCARD của NG — không ghi thêm log/event "Tổ trưởng hủy kết quả".
+            CompleteNgAck(NgAckKind.Discarded);
+            return;
+        }
+
         var held = _held;
         if (held is null)
         {
@@ -1678,6 +1781,15 @@ public sealed class TesterStationController : IDisposable
                         // Tự hủy đã được thông báo 1 lần ở AutoDiscardHeld — không báo thêm "Kết quả đã không còn trên máy".
                         Notice(TesterNoticeKind.Discarded, TesterTexts.DiscardGone);
                     }
+                }
+
+                return;
+
+            case PendingKind.NgAck:
+                if (error.Code is ErrorCode.NoPending or ErrorCode.BadSeq)
+                {
+                    // Máy không còn khóa NG (đã tự mở khóa/reset) — kết thúc, bản ghi (nếu có) vẫn hợp lệ.
+                    CompleteNgAck(pending.Command.Kind == TesterCommandKind.Discard ? NgAckKind.Discarded : NgAckKind.Saved);
                 }
 
                 return;
@@ -1823,6 +1935,414 @@ public sealed class TesterStationController : IDisposable
             StartSave(held);
         }
     }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // US-37: máy NGLOCK khóa sau NG — TĐ1 ghi log rồi SAVED, TĐ2 bắt quét tem dây lỗi
+    // ---------------------------------------------------------------------------------------------------------
+
+    private enum NgAckKind
+    {
+        Saved,
+        Discarded,
+    }
+
+    /// <summary>Kết quả NG đang khóa máy (<see cref="NgLock"/>) mà App đang xử lý.</summary>
+    private sealed class NgWait
+    {
+        public NgWait(int seq, string bootId, string goldenCrc, string? nets, DateTime? startedAt, DateTime receivedAt, bool isFirstRound)
+        {
+            Seq = seq;
+            BootId = bootId;
+            GoldenCrc = goldenCrc;
+            Nets = nets;
+            StartedAt = startedAt;
+            ReceivedAt = receivedAt;
+            IsFirstRound = isFirstRound;
+        }
+
+        public int Seq { get; }
+
+        public string BootId { get; }
+
+        public string GoldenCrc { get; }
+
+        public string? Nets { get; }
+
+        public DateTime? StartedAt { get; }
+
+        public DateTime ReceivedAt { get; }
+
+        /// <summary>TĐ1: ghi log không tem rồi gửi SAVED ngay (không popup).</summary>
+        public bool IsFirstRound { get; }
+
+        /// <summary>Nhận NG qua <c>#RESULT?</c> — đang hỏi server xem đã có dòng log chưa (AC8) trước khi mở popup.</summary>
+        public bool Probing { get; set; }
+
+        /// <summary>Đang gọi server (lưu NG kèm tem / bỏ qua quét tem).</summary>
+        public bool Busy { get; set; }
+
+        /// <summary>Mất link/reset trong lúc <see cref="Busy"/> — bước đang chạy tự quyết định có ghi log không tem hay không.</summary>
+        public bool Orphaned { get; set; }
+
+        /// <summary>Server đã ghi dòng log của NG này (kèm tem, hoặc bỏ qua quét tem).</summary>
+        public bool LogSaved { get; set; }
+
+        public bool Skipped { get; set; }
+
+        public string? TagCode { get; set; }
+    }
+
+    private void HandleNgLockResult(ResultMessage result, string boot, bool recovered)
+    {
+        if (result.Nets is not null)
+        {
+            NetsSupported = true;
+        }
+
+        UpdateMachineGolden(result.GoldenCrc);
+
+        var key = (boot, result.Seq);
+        if (_ngHandled.TryGetValue(key, out var handled))
+        {
+            // AC8: NG này đã xử lý (RESULT?, PONG ST=WAIT_NG rồi hỏi lại) — chỉ gửi lại SAVED/DISCARD để mở khóa, KHÔNG ghi log/popup lần nữa.
+            _log.Info($"RESULT NG SEQ={result.Seq} đã xử lý — gửi lại {(handled == NgAckKind.Saved ? "SAVED" : "DISCARD")}.");
+            SendNgAck(result.Seq, handled);
+            return;
+        }
+
+        if (AwaitingGoldenConfirmation)
+        {
+            // US-35 AC2: chưa xác nhận mẫu chuẩn -> không ghi log; máy đang khóa nên phải mở khóa bằng DISCARD.
+            _log.Info($"RESULT NG SEQ={result.Seq} khi chờ xác nhận mẫu chuẩn — #DISCARD, không ghi log.");
+            _link.Send(TesterCommand.Discard(result.Seq));
+            Notice(TesterNoticeKind.GoldenConfirmRequired, TesterTexts.AwaitGoldenConfirm);
+            RaiseChanged();
+            return;
+        }
+
+        EnsureGolden(result.GoldenCrc);
+
+        var received = _now();
+        DateTime? startedAt = _testingSince is { } since && since <= received ? since : null;
+        _testingSince = null;
+
+        _wireNgGm = result.GoldenCrc;
+        _wireNgNets = result.Nets ?? string.Empty;
+        _wireNgText = TesterTexts.WireNgWithDefects(ComputeDefectText(_wireNgGm, _wireNgNets));
+
+        if (HasRunningPlan?.Invoke() == false)
+        {
+            // US-34 AC5 áp cho NG: chưa có kế hoạch Running thì không ghi log và cũng không có gì để quét kèm — mở khóa bằng DISCARD.
+            _ngHandled[key] = NgAckKind.Discarded;
+            SendNgAck(result.Seq, NgAckKind.Discarded);
+            Notice(TesterNoticeKind.NoActivePlan, TesterTexts.NoActivePlan);
+            RaiseChanged();
+            return;
+        }
+
+        var ng = new NgWait(result.Seq, boot, result.GoldenCrc, result.Nets, startedAt, received, isFirstRound: !SecondRound);
+        _ng = ng;
+
+        if (ng.IsFirstRound)
+        {
+            // AC2: TĐ1 — ghi log NG (không tem), banner đỏ, rồi gửi SAVED ngay sau lần ghi log đầu (kể cả ghi lỗi — không để kẹt máy).
+            _ngHandled[key] = NgAckKind.Saved;
+            Notice(TesterNoticeKind.WireNg, _wireNgText);
+            PostTestLog(
+                new TesterTestLogEntry(
+                    TesterLogResult.Ng, boot, result.Seq, result.GoldenCrc, result.Nets, Firmware, startedAt, received,
+                    NoTagReason: TesterNoTagReason.FirstRoundNoLabel),
+                onSettled: () =>
+                {
+                    if (ReferenceEquals(_ng, ng))
+                    {
+                        SendNgAck(ng.Seq, NgAckKind.Saved);
+                    }
+                });
+            RaiseChanged();
+            return;
+        }
+
+        // AC3: TĐ2 — CHƯA ghi log, CHƯA gửi SAVED/DISCARD; chờ quét tem dây lỗi. NG nhận lại qua #RESULT? thì hỏi server trước (AC8).
+        if (recovered)
+        {
+            ng.Probing = true;
+            _ = ProbeNgAsync(ng, _generation);
+            RaiseChanged();
+            return;
+        }
+
+        SetState(TesterState.WaitNgTag);
+    }
+
+    private async Task ProbeNgAsync(NgWait ng, int generation)
+    {
+        TesterLogLookup? lookup = null;
+        Exception? error = null;
+        try
+        {
+            lookup = await _api.LookupTestLogAsync(ng.BootId, ng.Seq, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+        }
+
+        _dispatcher.Post(() => OnNgProbed(ng, generation, lookup, error));
+    }
+
+    private void OnNgProbed(NgWait ng, int generation, TesterLogLookup? lookup, Exception? error)
+    {
+        if (generation != _generation || !ReferenceEquals(_ng, ng) || !ng.Probing)
+        {
+            return;
+        }
+
+        ng.Probing = false;
+        if (error is null && lookup is { Exists: true })
+        {
+            // AC8: server đã có dòng log của NG này -> không mở lại popup, chỉ mở khóa máy.
+            var kind = lookup.NoTagReason == TesterNoTagReason.SkippedBySupervisor ? NgAckKind.Discarded : NgAckKind.Saved;
+            _ngHandled[(ng.BootId, ng.Seq)] = kind;
+            _ng = null;
+            ClearWireNg();
+            SendNgAck(ng.Seq, kind);
+            return;
+        }
+
+        if (error is not null)
+        {
+            _log.Warn($"Tra cứu log NG SEQ={ng.Seq} lỗi: {error.Message} — coi như chưa ghi, mở popup quét tem.");
+        }
+
+        SetState(TesterState.WaitNgTag);
+    }
+
+    /// <summary>
+    /// AC4/AC5: quét tem ở <c>WaitNgTag</c> — server kiểm tra FR-08 rồi (nếu hợp lệ) lưu NG kèm tem trong 1 giao dịch; chỉ sau khi commit mới
+    /// gửi <c>#SAVED</c>. Tem không hợp lệ/lỗi server: popup ở lại, máy vẫn khóa, không SAVED/DISCARD.
+    /// </summary>
+    private async Task<TesterScanOutcome> SaveNgTagAsync(string tagCode)
+    {
+        var ng = _ng!;
+        var generation = _generation;
+        _scanBusy = true;
+        ng.Busy = true;
+        RaiseChanged();
+
+        TesterSaveResult? result = null;
+        Exception? error = null;
+        try
+        {
+            result = await _api.SaveTesterNgScanAsync(
+                new TesterScanSave(tagCode, ng.BootId, ng.Seq, ng.GoldenCrc, Firmware ?? string.Empty, ng.ReceivedAt, ng.Nets, ng.StartedAt),
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+        }
+
+        _scanBusy = false;
+        ng.Busy = false;
+        var accepted = error is null && result is { Accepted: true };
+
+        if (ng.Orphaned || generation != _generation || !ReferenceEquals(_ng, ng))
+        {
+            // Mất link/reset/tắt công tắc trong lúc lưu: đã lưu được thì dòng NG kèm tem hợp lệ; chưa thì ghi NG không tem (AC7).
+            if (accepted)
+            {
+                ng.LogSaved = true;
+                ng.TagCode = tagCode;
+            }
+            else if (ng.Orphaned)
+            {
+                PostNgNoTagLog(ng);
+            }
+
+            RaiseChanged();
+            return new TesterScanOutcome(TesterScanOutcomeKind.Aborted, TesterTexts.StateChanged);
+        }
+
+        if (error is not null)
+        {
+            _log.Warn($"Lưu NG SEQ={ng.Seq} tem '{tagCode}' thất bại: {error.Message}");
+            RecordEvent(new TesterEvent(TesterEventType.DbError, tagCode, ng.Seq, error.Message));
+            RaiseChanged();
+            return new TesterScanOutcome(TesterScanOutcomeKind.ServerError, error.Message);
+        }
+
+        if (!accepted)
+        {
+            var reason = string.IsNullOrWhiteSpace(result!.RejectionReason) ? "Scan bị từ chối." : result.RejectionReason;
+            var text = TesterTexts.SecondRoundRejected(reason);
+            RecordEvent(new TesterEvent(TesterEventType.NgTagRejected, tagCode, ng.Seq, reason));
+            Notice(TesterNoticeKind.NgTagRejected, text, tagCode);
+            RaiseChanged();
+            return new TesterScanOutcome(TesterScanOutcomeKind.NgTagRejected, text);
+        }
+
+        ng.LogSaved = true;
+        ng.TagCode = tagCode;
+        _ngHandled[(ng.BootId, ng.Seq)] = NgAckKind.Saved;
+        SendNgAck(ng.Seq, NgAckKind.Saved, tagCode);
+        return new TesterScanOutcome(TesterScanOutcomeKind.NgTagSaved);
+    }
+
+    /// <summary>
+    /// US-37 AC6: Tổ trưởng "Bỏ qua quét tem" (đã đăng nhập, <paramref name="supervisorAccessToken"/> + tên <paramref name="approvedBy"/>) — lưu NG KHÔNG tem
+    /// (server ghi người duyệt từ token) rồi gửi <c>#DISCARD</c>. Lỗi server -> popup giữ nguyên, máy vẫn khóa.
+    /// </summary>
+    public async Task<TesterNgSkipOutcome> SkipNgTagAsync(string supervisorAccessToken, string approvedBy)
+    {
+        if (!CanSkipNgTag)
+        {
+            return new TesterNgSkipOutcome(false, TesterTexts.ScanBusy);
+        }
+
+        var ng = _ng!;
+        var generation = _generation;
+        _scanBusy = true;
+        ng.Busy = true;
+        RaiseChanged();
+
+        Exception? error = null;
+        try
+        {
+            await _api.SkipNgTagAsync(
+                supervisorAccessToken,
+                new TesterTestLogEntry(
+                    TesterLogResult.Ng, ng.BootId, ng.Seq, ng.GoldenCrc, ng.Nets, Firmware, ng.StartedAt, ng.ReceivedAt,
+                    NoTagReason: TesterNoTagReason.SkippedBySupervisor),
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+        }
+
+        _scanBusy = false;
+        ng.Busy = false;
+        if (error is not null)
+        {
+            _log.Warn($"Bỏ qua quét tem NG SEQ={ng.Seq} thất bại: {error.Message}");
+            RaiseChanged();
+            return new TesterNgSkipOutcome(false, error.Message);
+        }
+
+        ng.LogSaved = true;
+        ng.Skipped = true;
+        if (ng.Orphaned || generation != _generation || !ReferenceEquals(_ng, ng))
+        {
+            // Mất link/reset trong lúc lưu: dòng NG không tem (bỏ qua) đã lưu; máy tự mở khóa — không còn gì để gửi.
+            RaiseChanged();
+            return new TesterNgSkipOutcome(true, TesterTexts.StateChanged);
+        }
+
+        _ngHandled[(ng.BootId, ng.Seq)] = NgAckKind.Discarded;
+        RecordEvent(new TesterEvent(TesterEventType.NgTagSkipped, null, ng.Seq, "Tổ trưởng bỏ qua quét tem NG.", approvedBy));
+        SendNgAck(ng.Seq, NgAckKind.Discarded);
+        return new TesterNgSkipOutcome(true);
+    }
+
+    private void SendNgAck(int seq, NgAckKind kind, string? tag = null)
+        => StartPending(PendingKind.NgAck, kind == NgAckKind.Saved ? TesterCommand.Saved(seq) : TesterCommand.Discard(seq), tag);
+
+    /// <summary>UNLOCKED (sau SAVED) / VOID DISCARD (sau DISCARD): máy đã mở khóa NG — đóng popup, báo kết quả.</summary>
+    private void CompleteNgAck(NgAckKind kind)
+    {
+        ClearPending();
+        var ng = _ng;
+        _ng = null;
+        if (ng is { IsFirstRound: false })
+        {
+            ClearWireNg();
+        }
+
+        if (_state == TesterState.WaitNgTag)
+        {
+            ReturnToReady();
+        }
+        else
+        {
+            RaiseChanged();
+        }
+
+        if (ng is null or { IsFirstRound: true })
+        {
+            return;
+        }
+
+        if (kind == NgAckKind.Saved && ng.TagCode is not null)
+        {
+            Notice(TesterNoticeKind.Saved, TesterTexts.NgSaved(ng.TagCode), ng.TagCode);
+        }
+        else if (kind == NgAckKind.Discarded && ng.Skipped)
+        {
+            Notice(TesterNoticeKind.NgTagSkipped, TesterTexts.NgSkipped);
+        }
+    }
+
+    /// <summary>
+    /// PONG ST=WAIT_NG mà App chưa/không còn xử lý NG đó (mất dòng RESULT, App vừa mở lại): gửi lại SAVED/DISCARD nếu đã xử lý (AC8), chưa thì xin
+    /// lại dòng NG bằng <c>#RESULT?</c> (AC7).
+    /// </summary>
+    private void RecoverNgIfNeeded(int seq)
+    {
+        if (_ng is not null || _pending is not null || _state != TesterState.Ready || _scanBusy)
+        {
+            return;
+        }
+
+        if (_ngHandled.TryGetValue((BootId ?? string.Empty, seq), out var kind))
+        {
+            SendNgAck(seq, kind);
+            return;
+        }
+
+        StartPending(PendingKind.ResultQuery, TesterCommand.ResultQuery());
+    }
+
+    /// <summary>
+    /// US-37 AC7: bỏ NG đang xử lý vì mất link/máy reset/tắt công tắc. TĐ2 chưa lưu -> ghi NG KHÔNG tem lý do "mất kết nối/máy reset" (nhận lại cùng NG sau
+    /// đó chỉ gửi SAVED, không bổ sung tem). Đã lưu (kèm tem/bỏ qua) thì bản ghi hợp lệ, không ghi thêm.
+    /// </summary>
+    private void AbandonNg(bool raiseNotice)
+    {
+        if (_ng is not { } ng)
+        {
+            return;
+        }
+
+        _ng = null;
+        _ngHandled[(ng.BootId, ng.Seq)] = NgAckKind.Saved;
+        if (_state == TesterState.WaitNgTag)
+        {
+            SetState(TesterState.Ready);
+        }
+
+        if (ng.IsFirstRound || ng.LogSaved)
+        {
+            return;
+        }
+
+        if (ng.Busy)
+        {
+            ng.Orphaned = true;
+            return;
+        }
+
+        PostNgNoTagLog(ng);
+        if (raiseNotice)
+        {
+            Notice(TesterNoticeKind.NgTagAbandoned, TesterTexts.NgAbandoned);
+        }
+    }
+
+    private void PostNgNoTagLog(NgWait ng)
+        => PostTestLog(new TesterTestLogEntry(
+            TesterLogResult.Ng, ng.BootId, ng.Seq, ng.GoldenCrc, ng.Nets, Firmware, ng.StartedAt, ng.ReceivedAt,
+            NoTagReason: TesterNoTagReason.LinkLostOrReset));
 
     // ---------------------------------------------------------------------------------------------------------
     // Xin mã + in tem QR (US-29)
@@ -2047,6 +2567,9 @@ public sealed class TesterStationController : IDisposable
         Saved,
         Discard,
         ResultQuery,
+
+        /// <summary>US-37: SAVED/DISCARD cho kết quả NG đang khóa máy (<see cref="NgWait"/>), chờ UNLOCKED/VOID.</summary>
+        NgAck,
     }
 
     private sealed class Pending
@@ -2143,6 +2666,17 @@ public sealed class TesterStationController : IDisposable
 
                 _discardApprover = null;
                 Notice(TesterNoticeKind.NoResponse, TesterTexts.NoResponse);
+                break;
+
+            case PendingKind.NgAck:
+                // Giữ _ngHandled: lần PONG ST=WAIT_NG kế tiếp sẽ tự gửi lại SAVED/DISCARD (AC8).
+                _ng = null;
+                if (_state == TesterState.WaitNgTag)
+                {
+                    ReturnToReady();
+                }
+
+                Notice(TesterNoticeKind.NoResponse, TesterTexts.NgUnlockNoAck, pending.Tag);
                 break;
 
             case PendingKind.ResultQuery:

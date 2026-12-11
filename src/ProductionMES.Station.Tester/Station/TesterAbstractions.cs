@@ -33,10 +33,24 @@ public enum TesterLogResult
     Rejected,
 }
 
+/// <summary>Lý do dòng NG không có mã tem (US-37 AC10) — khớp TÊN với <c>TesterNoTagReason</c> phía backend.</summary>
+public enum TesterNoTagReason
+{
+    FirstRoundNoLabel,
+    SkippedBySupervisor,
+    LinkLostOrReset,
+}
+
 /// <summary>Dòng log thông điện trạm gửi lên (US-34): NG hoặc REJECTED. Kế hoạch/nhân viên/lỗi do server tự snapshot/tính.</summary>
 public sealed record TesterTestLogEntry(
     TesterLogResult Result, string BootId, int Seq, string GoldenCrc, string? Nets, string? FirmwareVersion,
-    DateTime? StartedAt, DateTime EndedAt, string? TagCode = null, string? RejectReason = null);
+    DateTime? StartedAt, DateTime EndedAt, string? TagCode = null, string? RejectReason = null, TesterNoTagReason? NoTagReason = null);
+
+/// <summary>Kết quả bấm "Bỏ qua quét tem" của Tổ trưởng (US-37 AC6).</summary>
+public sealed record TesterNgSkipOutcome(bool Success, string Message = "");
+
+/// <summary>Kết quả tra cứu dòng log theo (BootId, Seq) — US-37 AC8.</summary>
+public sealed record TesterLogLookup(bool Exists, string? TagCode = null, TesterNoTagReason? NoTagReason = null);
 
 /// <summary>Mẫu chuẩn lấy từ máy (<c>#GOLDEN</c>) để lưu 1 lần cho mỗi GM trên server (US-34 AC3).</summary>
 public sealed record TesterGoldenSave(string GoldenCrc, int Pins, string Nets, string? FirmwareVersion, string? BootId);
@@ -77,6 +91,12 @@ public enum TesterEventType
     ScanOnNg,
     DbError,
 
+    /// <summary>NG_TAG_REJECTED — quét tem NG ở TĐ2 nhưng tem không hợp lệ (US-37 AC5).</summary>
+    NgTagRejected,
+
+    /// <summary>NG_TAG_SKIPPED — Tổ trưởng bỏ qua quét tem NG (US-37 AC6).</summary>
+    NgTagSkipped,
+
     /// <summary>GOLDEN_CHANGED — mẫu trên máy khác mẫu đã xác nhận (US-35 AC3), Detail = "từ -> đến".</summary>
     GoldenChanged,
 
@@ -115,6 +135,18 @@ public interface ITesterServerApi
     /// <c>TesterGolden.Confirm</c>).
     /// </summary>
     Task ConfirmGoldenAsync(string supervisorAccessToken, string goldenCrc, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// US-37 AC4/AC5: trạm Lần 2 lưu NG kèm mã tem (1 giao dịch Scan NG + log NG có tem). <see cref="TesterSaveResult.Accepted"/> = false: tem bị
+    /// từ chối (FR-08/rework) — không lưu gì.
+    /// </summary>
+    Task<TesterSaveResult> SaveTesterNgScanAsync(TesterScanSave save, CancellationToken cancellationToken);
+
+    /// <summary>US-37 AC6: Tổ trưởng bỏ qua quét tem — ghi dòng NG không tem, lý do SkippedBySupervisor, người duyệt lấy từ token.</summary>
+    Task SkipNgTagAsync(string supervisorAccessToken, TesterTestLogEntry entry, CancellationToken cancellationToken);
+
+    /// <summary>US-37 AC8: đã có dòng log cho (BootId, Seq) chưa.</summary>
+    Task<TesterLogLookup> LookupTestLogAsync(string bootId, int seq, CancellationToken cancellationToken);
 }
 
 /// <summary>Trạng thái App đối với máy thông điện (spec-app 7.1).</summary>
@@ -146,6 +178,12 @@ public enum TesterState
 
     /// <summary>Đã gửi DISCARD, chờ VOID.</summary>
     Discarding,
+
+    /// <summary>
+    /// US-37: trạm Lần 2, máy NGLOCK báo NG và đang khóa — "DÂY NG — QUÉT TEM CỦA SỢI DÂY LỖI". Chỉ nhận tem để lưu NG kèm tem, hoặc Tổ trưởng
+    /// "Bỏ qua quét tem".
+    /// </summary>
+    WaitNgTag,
 }
 
 public enum TesterScanOutcomeKind
@@ -173,6 +211,12 @@ public enum TesterScanOutcomeKind
 
     /// <summary>US-33 AC4/AC5: trạm Lần 2 — tem bị FR-08 từ chối: đã ghi REJECTED + tự #DISCARD, KHÔNG banner Lưu/Thoát; <see cref="TesterScanOutcome.Message"/> là chữ banner đỏ.</summary>
     RejectedAutoDiscarded,
+
+    /// <summary>US-37 AC5: ở <c>WaitNgTag</c> tem không hợp lệ — banner đỏ <see cref="TesterScanOutcome.Message"/>, KHÔNG lưu, máy vẫn khóa, popup giữ nguyên.</summary>
+    NgTagRejected,
+
+    /// <summary>US-37 AC4: ở <c>WaitNgTag</c> đã lưu NG kèm tem trên server, đã gửi <c>SAVED</c> (chờ <c>UNLOCKED</c>).</summary>
+    NgTagSaved,
 
     /// <summary>Tem hợp lệ, đã gửi BIND; phần còn lại (BIND_OK -> lưu -> SAVED -> UNLOCKED) chạy bất đồng bộ.</summary>
     Bound,
@@ -247,6 +291,15 @@ public enum TesterNoticeKind
 
     /// <summary>US-35 AC2: máy gửi kết quả OK khi Tổ trưởng chưa xác nhận mẫu chuẩn — App tự hủy, không ghi log.</summary>
     GoldenConfirmRequired,
+
+    /// <summary>US-37 AC5: quét tem NG không hợp lệ ở TĐ2 — banner đỏ, popup giữ nguyên.</summary>
+    NgTagRejected,
+
+    /// <summary>US-37 AC6: Tổ trưởng đã bỏ qua quét tem NG.</summary>
+    NgTagSkipped,
+
+    /// <summary>US-37 AC7: mất kết nối/máy reset khi chờ quét tem NG — đã ghi NG không tem.</summary>
+    NgTagAbandoned,
 }
 
 public sealed record TesterNotice(TesterNoticeKind Kind, string Message, string? TagCode = null);
@@ -332,6 +385,22 @@ public static class TesterTexts
     public const string LinkRestored = "Đã kết nối lại máy thông điện";
 
     public static string Saved(string tagCode) => $"ĐÃ LƯU {tagCode}";
+
+    /// <summary>US-37 AC3: tiêu đề popup/chữ lớn khi máy NGLOCK khóa chờ quét tem NG ở TĐ2.</summary>
+    public const string NgWaitTag = "DÂY NG — QUÉT TEM CỦA SỢI DÂY LỖI";
+
+    public const string NgSaving = "Đang lưu NG…";
+
+    public const string NgUnlocking = "Đã lưu NG — đang mở khóa máy…";
+
+    /// <summary>US-37 AC4: "ĐÃ LƯU NG &lt;tem&gt;".</summary>
+    public static string NgSaved(string tagCode) => $"ĐÃ LƯU NG {tagCode}";
+
+    public const string NgSkipped = "Đã bỏ qua quét tem NG — ghi NG không có tem";
+
+    public const string NgAbandoned = "Mất kết nối/máy reset khi chờ quét tem NG — đã ghi NG không có tem";
+
+    public const string NgUnlockNoAck = "Chưa nhận xác nhận mở khóa NG từ máy — sẽ tự gửi lại";
 
     public static string MachineError(string raw) => $"Máy thông điện báo lỗi: {raw}";
 }

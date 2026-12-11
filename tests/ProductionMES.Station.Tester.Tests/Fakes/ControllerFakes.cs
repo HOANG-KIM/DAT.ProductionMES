@@ -137,6 +137,18 @@ public sealed class FakeServerApi : ITesterServerApi
 
     public Func<string, string, Task> OnConfirmGolden { get; set; } = (_, _) => Task.CompletedTask;
 
+    public Func<TesterScanSave, Task<TesterSaveResult>> OnSaveNg { get; set; } = _ => Task.FromResult(new TesterSaveResult(true, Payload: "ng-payload"));
+
+    public Func<string, TesterTestLogEntry, Task> OnSkipNg { get; set; } = (_, _) => Task.CompletedTask;
+
+    public Func<string, int, Task<TesterLogLookup>> OnLookup { get; set; } = (_, _) => Task.FromResult(new TesterLogLookup(false));
+
+    public List<TesterScanSave> NgSaves { get; } = new();
+
+    public List<(string Token, TesterTestLogEntry Entry)> NgSkips { get; } = new();
+
+    public List<(string Boot, int Seq)> Lookups { get; } = new();
+
     public int ConfirmationFetches { get; private set; }
 
     public List<(string Token, string Gm)> ConfirmCalls { get; } = new();
@@ -179,6 +191,24 @@ public sealed class FakeServerApi : ITesterServerApi
     {
         TestLogs.Add(entry);
         return OnTestLog(entry);
+    }
+
+    public Task<TesterSaveResult> SaveTesterNgScanAsync(TesterScanSave save, CancellationToken cancellationToken)
+    {
+        NgSaves.Add(save);
+        return OnSaveNg(save);
+    }
+
+    public Task SkipNgTagAsync(string supervisorAccessToken, TesterTestLogEntry entry, CancellationToken cancellationToken)
+    {
+        NgSkips.Add((supervisorAccessToken, entry));
+        return OnSkipNg(supervisorAccessToken, entry);
+    }
+
+    public Task<TesterLogLookup> LookupTestLogAsync(string bootId, int seq, CancellationToken cancellationToken)
+    {
+        Lookups.Add((bootId, seq));
+        return OnLookup(bootId, seq);
     }
 
     public Task<TesterGoldenConfirmationState> GetGoldenConfirmationAsync(CancellationToken cancellationToken)

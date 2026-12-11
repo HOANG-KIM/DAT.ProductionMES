@@ -119,7 +119,9 @@ public static class ProtocolParser
             return ParseResult.Invalid("HELLO thiếu BOOT.");
         }
 
-        return ParseResult.Success(new HelloMessage(fw, pins, gm.ToUpperInvariant(), boot.ToUpperInvariant()));
+        // US-37: NGLOCK=1 -> firmware khóa máy khi NG; vắng/khác 1 -> không khóa (tương thích firmware cũ).
+        var ngLock = keys.TryGetValue("NGLOCK", out var ngLockText) && ngLockText == "1";
+        return ParseResult.Success(new HelloMessage(fw, pins, gm.ToUpperInvariant(), boot.ToUpperInvariant(), ngLock));
     }
 
     private static ParseResult ParsePong(Dictionary<string, string> keys)
@@ -244,6 +246,7 @@ public static class ProtocolParser
         "WAIT_REMOVE" => MachineState.WaitRemove,
         "BROWSE" => MachineState.Browse,
         "NO_SAMPLE" => MachineState.NoSample,
+        "WAIT_NG" => MachineState.WaitNg,
         _ => MachineState.Unknown,
     };
 

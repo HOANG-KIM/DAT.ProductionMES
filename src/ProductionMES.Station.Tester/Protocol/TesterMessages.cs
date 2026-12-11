@@ -11,6 +11,9 @@ public enum MachineState
     WaitRemove,
     Browse,
     NoSample,
+
+    /// <summary>US-37: <c>ST=WAIT_NG</c> — máy đang khóa sau kết quả NG, chờ App gửi <c>SAVED</c>/<c>DISCARD</c> (firmware NGLOCK).</summary>
+    WaitNg,
 }
 
 /// <summary><c>REASON</c> của <c>#BIND_FAIL</c>. <see cref="Removed"/> không có trong firmware hiện tại nhưng vẫn được xử lý phòng khi firmware bổ sung.</summary>
@@ -47,8 +50,11 @@ public enum ErrorCode
 /// <summary>Dòng giao thức máy -> App đã parse (mục 4.3 spec-firmware-app-link.md).</summary>
 public abstract record TesterMessage;
 
-/// <summary><c>#HELLO,FW=..,PINS=..,GM=..,BOOT=..</c> — lúc boot, khi link có lại, hoặc trả lời <c>#HELLO?</c>.</summary>
-public sealed record HelloMessage(string Firmware, int Pins, string GoldenCrc, string BootId) : TesterMessage;
+/// <summary>
+/// <c>#HELLO,FW=..,PINS=..,GM=..,BOOT=..[,NGLOCK=1]</c> — lúc boot, khi link có lại, hoặc trả lời <c>#HELLO?</c>. <see cref="NgLock"/> (US-37):
+/// firmware khóa máy khi NG và chờ App gửi <c>SAVED</c>/<c>DISCARD</c>; vắng key = firmware cũ (NG không khóa).
+/// </summary>
+public sealed record HelloMessage(string Firmware, int Pins, string GoldenCrc, string BootId, bool NgLock = false) : TesterMessage;
 
 /// <summary><c>#PONG,ST=..,SEQ=..</c> — <c>Seq</c> là SEQ đang chờ, 0 nếu không có.</summary>
 public sealed record PongMessage(MachineState State, int Seq, string RawState) : TesterMessage;
