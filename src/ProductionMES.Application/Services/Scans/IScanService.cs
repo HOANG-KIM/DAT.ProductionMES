@@ -33,6 +33,12 @@ public interface IScanService
     Task<ScanResultDto> CreateTesterScanAsync(int workStationId, CreateTesterScanRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// US-37 AC4: TĐ2 + NGLOCK — kiểm tra tem (FR-08) rồi lưu Scan NG + dòng log thông điện NG có mã tem trong 1 giao dịch,
+    /// idempotent theo (WorkStationId, TesterBootId, TesterSeq). Chỉ trạm <c>TesterRound = Second</c>.
+    /// </summary>
+    Task<ScanResultDto> CreateTesterNgScanAsync(int workStationId, CreateTesterScanRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// US-27 AC5/AC6: xác nhận LƯU 1 lượt scan bị hệ thống tự động từ chối (đã trả về ở <see cref="CreateAsync"/>
     /// nhưng CHƯA lưu) — client gửi lại nguyên vẹn snapshot đã nhận ở Bước 1. KHÔNG chạy lại 3 bước kiểm tra
     /// FR-08/US-19 (AC6 "bản ghi phải phản ánh đúng thời điểm scan gốc") — chỉ validate
