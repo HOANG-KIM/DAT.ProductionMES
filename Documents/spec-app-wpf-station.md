@@ -2,6 +2,8 @@
 
 > App chạy trên PC tại trạm, kết nối máy thông điện ESP32 qua cổng COM và đầu quét QR, lưu kết quả theo SN.
 > **Giao thức serial: mục 4 của `spec-firmware-app-link.md` là nguồn chân lý.** File này chỉ tóm tắt lại phần App cần dùng; nếu hai file lệch nhau thì sửa theo file firmware.
+>
+> **Sửa đổi 11/12/2026:** giao thức v2 (máy gửi cả NG + `NETS`, lệnh `#GOLDEN?`/`#GOLDEN`) và các thay đổi phía App (trạm thông điện lần 2 không in tem, log thông điện, xác nhận mẫu chuẩn, NG không dùng Scan NG/Rework) **chưa được viết lại vào file này** — nguồn chính là `spec-firmware-app-link.md` (mục 2, 4, 5) và US-33 → US-35 trong `Documents/backlog/`. Khi lệch nhau, theo các file đó.
 
 ---
 

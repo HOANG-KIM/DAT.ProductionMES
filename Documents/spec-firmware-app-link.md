@@ -2,6 +2,8 @@
 
 > Module **2.16** của `spec-firmware-wire-harness-tester.md`. File này là đặc tả chi tiết; trạng thái `[ ]`/`[~]`/`[x]` theo dõi ở cả mục 2.16 bên spec chính và checklist mục 10 bên dưới.
 > Đặc tả phía app: `spec-app-wpf-station.md` — **giao thức ở mục 4 file này là nguồn chân lý chung cho cả hai bên**.
+>
+> **Sửa đổi 11/12/2026 (giao thức v2 — US-34/US-35, SRS FR-34/FR-35):** máy gửi `#RESULT` cho **cả NG** (D5 sửa lại), mọi `#RESULT` kèm `NETS` = kết quả đo thực tế; thêm lệnh `#GOLDEN?` / `#GOLDEN` (mẫu chuẩn) và tự gửi `#GOLDEN` sau khi Lưu mẫu (D10 sửa lại); D12–D14 mới. Các phần không nhắc tới giữ nguyên. Tăng `FW_VERSION` khi phát hành (App dựa vào sự có mặt của `NETS` để biết firmware đã hỗ trợ — US-34 AC7).
 
 ---
 
@@ -11,8 +13,8 @@ Cho phép App WPF lưu kết quả thông điện kèm số serial (SN) đọc t
 
 ```
 Đặt dây lên jig → máy tự thông điện (2.15)
-   → NG: máy báo NG (LCD/LED/còi), tháo dây đem đi sửa — không gửi gì, không khoá
-   → OK + [có App kết nối]: khoá máy, chờ quét QR
+   → NG: máy báo NG (LCD/LED/còi), [có App kết nối: gửi RESULT R=NG + NETS] — không khoá, tháo dây đem đi sửa
+   → OK + [có App kết nối]: gửi RESULT R=OK + NETS, khoá máy, chờ quét QR
    → App quét QR → gửi BIND → máy xác nhận dây vẫn còn trên jig → App lưu → mở khoá
 ```
 
@@ -26,13 +28,16 @@ Khi **không** có App kết nối, máy chạy độc lập đúng như hiện 
 | D2 | **Có App kết nối ⇔ bắt buộc quét QR.** Không có lệnh `MODE` riêng — trạng thái kết nối chính là chế độ |
 | D3 | "Có App kết nối" = nhận được `#PING` trong vòng `LINK_TIMEOUT_MS` = 5000 ms gần nhất |
 | D4 | App có công tắc "Sử dụng máy thông điện". TẮT → App ngừng PING / đóng cổng → máy tự về chạy độc lập sau ≤ 5 s (firmware không cần biết công tắc này) |
-| D5 | **Chỉ kết quả OK mới gửi lên App và khoá chờ quét QR.** NG: máy báo NG như hiện tại rồi cho tháo dây ngay (đem đi sửa, sửa xong thông điện lại) — không chủ động gửi gì cho App, không khoá |
+| D5 | *(Sửa 11/12/2026)* **Mọi kết quả Live scan (OK và NG) đều gửi `#RESULT` lên App** khi có link, SEQ tăng cho cả hai. **Chỉ OK mới khoá chờ quét QR.** NG: máy báo NG như hiện tại, gửi `#RESULT,R=NG,...`, **không khoá**, cho tháo dây ngay (đem đi sửa, sửa xong thông điện lại). *Trước 11/12/2026: NG không gửi gì.* |
 | D11 | **Người vận hành cố tình quét QR dây NG**: App gửi `BIND` như mọi lần quét, máy trả `#BIND_FAIL,REASON=NG` (dây vừa báo NG vẫn còn trên jig) → App hiện thông báo lỗi, không lưu |
 | D6 | Xử lý serial theo **cách 1**: poll không blocking trong `loop()` + gọi xen giữa các drive pin qua `ScanHook` có sẵn. Không dùng FreeRTOS task riêng |
 | D7 | Lệnh `#PING` xử lý ngay cả giữa lúc scan; lệnh đổi trạng thái (`BIND`, `SAVED`, `DISCARD`, `RESULT?`) xếp hàng, thực thi khi state machine rảnh |
 | D8 | **ESP32 không biết gì về mã QR / SN.** Việc đọc, kiểm tra định dạng, chống trùng SN là việc của App. ESP32 chỉ nhận lệnh, kiểm tra theo `SEQ` và trạng thái của nó rồi trả lời |
 | D9 | **Nút Test (duyệt từng pin, 2.6) chỉ để chẩn đoán**, có hay không có App đều vậy: không gửi `RESULT`, không khoá chờ quét QR |
-| D10 | **Learn / Lưu hoạt động như bình thường**, không cần App cho phép, **không gửi gì cho App** |
+| D10 | *(Sửa 11/12/2026)* **Learn / Lưu hoạt động như bình thường**, không cần App cho phép. Sau khi **Lưu** mẫu thành công và đang có link: tự gửi `#GOLDEN` (mẫu mới, GM mới) để App biết mẫu đã đổi (US-35). Learn chưa Lưu thì không gửi gì |
+| D12 | *(11/12/2026)* **Kết quả đo gửi dạng net** (`NETS`): danh sách các nhóm pin thông nhau. Máy chỉ đo thông / không thông, dây **không có linh kiện** → thông mạch có tính bắc cầu, nên ma trận đo được mô tả đầy đủ bằng các nhóm. Dạng chuẩn hoá (mục 4.5) để App so chuỗi/so tập hợp được |
+| D13 | *(11/12/2026)* **Mẫu chuẩn gửi riêng** qua `#GOLDEN`, không lặp lại trong mỗi `#RESULT` (App lưu 1 lần mỗi GM). `#RESULT` chỉ mang `GM` + `NETS` đo thực tế. **App tự tính lỗi HỞ/CHẬP** — firmware không cần gửi danh sách lỗi |
+| D14 | *(11/12/2026)* **Không lưu tạm / gửi bù** kết quả khi mất link: mất link thì máy chạy độc lập như 2.15, không gửi gì, App không có log của các lượt đó (chấp nhận — dùng máy độc lập cho mã hàng khác) |
 
 ## 3. Kết nối vật lý
 
@@ -70,6 +75,7 @@ Khi **không** có App kết nối, máy chạy độc lập đúng như hiện 
 | `#DISCARD,SEQ=<n>` | App huỷ kết quả đang chờ (tổ trưởng duyệt) | Xếp hàng → mở khoá, trả `#VOID,REASON=DISCARD` |
 | `#RESULT?` | Xin gửi lại kết quả đang chờ (khi App lỡ mất dòng `RESULT`) | Xếp hàng → gửi lại đúng dòng `#RESULT` cũ, hoặc `#ERR,CODE=NO_PENDING` |
 | `#HELLO?` | Xin thông tin máy | Xếp hàng → trả `#HELLO` |
+| `#GOLDEN?[,GM=<gm>]` | *(11/12/2026)* Xin mẫu chuẩn hiện tại (App gặp GM chưa lưu). `GM` chỉ để đối chiếu, có thể bỏ | Xếp hàng → trả `#GOLDEN` của mẫu **đang có trên máy** (dù GM App gửi khác — App tự so). Chưa có mẫu → `#GOLDEN,GM=0000,PINS=<n>,NETS=` |
 
 ### 4.3 ESP32 → App
 
@@ -77,7 +83,8 @@ Khi **không** có App kết nối, máy chạy độc lập đúng như hiện 
 |---|---|---|
 | `#HELLO` | Lúc boot; khi link chuyển từ mất → có (PING đầu tiên); trả lời `#HELLO?` | `#HELLO,FW=1.4.0,PINS=16,GM=3A7F,BOOT=8F21C04D` |
 | `#PONG` | Trả lời mỗi PING | `#PONG,ST=WAIT_BIND,SEQ=105` |
-| `#RESULT` | Thông điện **OK** khi đang có link (NG không gửi — D5) | `#RESULT,SEQ=105,R=OK,GM=3A7F` |
+| `#RESULT` | Live scan kết thúc **OK hoặc NG** khi đang có link (D5 sửa 11/12/2026) | `#RESULT,SEQ=105,R=OK,GM=3A7F,NETS=1-2;3-4;5-6;7-8` · `#RESULT,SEQ=106,R=NG,GM=3A7F,NETS=1-2;3-4;7-8` |
+| `#GOLDEN` | *(11/12/2026)* Trả lời `#GOLDEN?`; tự gửi sau khi Lưu mẫu (D10) | `#GOLDEN,GM=3A7F,PINS=16,NETS=1-2;3-4;5-6;7-8` |
 | `#BIND_OK` | BIND hợp lệ, dây vẫn còn trên jig | `#BIND_OK,SEQ=105` |
 | `#BIND_FAIL` | BIND không hợp lệ | `#BIND_FAIL,SEQ=105,REASON=REMOVED` |
 | `#UNLOCKED` | Sau `SAVED` hợp lệ | `#UNLOCKED,SEQ=105` |
@@ -94,7 +101,8 @@ Khi **không** có App kết nối, máy chạy độc lập đúng như hiện 
 | `BOOT` | Số ngẫu nhiên 32-bit hex sinh lúc boot (`esp_random()`). App so với lần trước để biết máy đã reset |
 | `ST` | Trạng thái: `IDLE` (chờ cắm) · `TESTING` (đang Live scan) · `WAIT_BIND` · `BINDING` (đã BIND_OK, chờ SAVED) · `WAIT_REMOVE` · `BROWSE` (đang duyệt kết quả nút Test) · `NO_SAMPLE` |
 | `SEQ` | Số thứ tự kết quả, `uint32_t`, bắt đầu từ 1 mỗi lần boot, tăng 1 mỗi `#RESULT` mới. Trong `PONG`: SEQ đang chờ, `0` nếu không có |
-| `R` | Luôn `OK` (giữ trường để mở rộng sau này) |
+| `R` | `OK` hoặc `NG` *(NG từ 11/12/2026)* |
+| `NETS` | *(11/12/2026)* Danh sách nhóm pin thông nhau, dạng chuẩn hoá mục 4.5. Trong `#RESULT` = đo thực tế lúc kết luận; trong `#GOLDEN` = mẫu chuẩn. Có thể rỗng (`NETS=`) khi không pin nào thông nhau |
 | `REASON` (BIND_FAIL) | `NG` (dây đang trên jig vừa bị báo NG) · `TESTING` (đang thông điện, chưa có kết quả) · `NO_PENDING` (không có kết quả nào: chưa cắm dây / đã rút / đã lưu xong) · `BAD_SEQ` (đang chờ kết quả OK khác SEQ App gửi — App nên gửi `RESULT?` để đồng bộ) · `BUSY` (đã BIND rồi, đang chờ SAVED) |
 | `REASON` (VOID) | `REMOVED` (rút dây trước khi lưu xong) · `DISCARD` (App huỷ) |
 | `CODE` (ERR) | `BAD_CMD` · `BAD_SEQ` · `NO_PENDING` · `TOO_LONG` |
@@ -120,7 +128,23 @@ ESP → #RESULT,SEQ=106,R=OK,GM=3A7F
 ESP → #VOID,SEQ=106,REASON=REMOVED          (App ghi log, phải thông điện lại)
 ```
 
-**NG:** máy báo NG trên LCD/LED/còi, không chủ động gửi dòng nào (SEQ không tăng). Tháo dây đem đi sửa → sửa xong cắm lại → thông điện lại như sợi mới.
+**NG** *(sửa 11/12/2026)*:
+```
+ESP → #RESULT,SEQ=106,R=NG,GM=3A7F,NETS=1-2;3-4;7-8   (LCD/LED/còi báo NG như hiện tại, KHÔNG khoá)
+App   ghi log NG, tự tính "HỞ: 5-6", hiện lỗi; không gửi BIND/SAVED/DISCARD cho SEQ này
+      … tháo dây đem đi sửa → sửa xong cắm lại → thông điện lại như sợi mới (SEQ=107)
+```
+App lỡ mất dòng NG thì không xin lại được (`RESULT?` chỉ gửi lại kết quả OK đang chờ) — chấp nhận mất 1 dòng log.
+
+**Lấy mẫu chuẩn** *(11/12/2026)*:
+```
+ESP → #HELLO,FW=1.5.0,PINS=16,GM=3A7F,BOOT=8F21C04D
+App   (GM=3A7F chưa có trong DB)
+App → #GOLDEN?,GM=3A7F
+ESP → #GOLDEN,GM=3A7F,PINS=16,NETS=1-2;3-4;5-6;7-8
+      … Tổ trưởng Learn + Lưu mẫu mới trên máy
+ESP → #GOLDEN,GM=91C2,PINS=16,NETS=1-2;3-4;5-6;7-8;9-10   (tự gửi, D10)
+```
 
 **NG nhưng người vận hành vẫn quét QR:**
 ```
@@ -135,8 +159,27 @@ App   hiện thông báo lỗi "DÂY NG"
 ```
 ESP → #PONG,ST=WAIT_BIND,SEQ=107            (App chưa biết SEQ 107)
 App → #RESULT?
-ESP → #RESULT,SEQ=107,R=OK,GM=3A7F
+ESP → #RESULT,SEQ=107,R=OK,GM=3A7F,NETS=1-2;3-4;5-6;7-8
 ```
+
+### 4.5 Định dạng `NETS` *(11/12/2026)*
+
+```
+NETS=<net>;<net>;...      net = <pin>-<pin>[-<pin>...]
+```
+
+- Mỗi net là 1 nhóm pin thông nhau (thành phần liên thông của ma trận đo), **chỉ gồm nhóm có từ 2 pin trở lên**. Pin không có trong `NETS` = đứng riêng, không thông pin nào.
+- **Dạng chuẩn hoá** (bắt buộc, để cùng ma trận luôn ra cùng chuỗi): pin trong 1 net xếp **tăng dần**; các net xếp theo **pin nhỏ nhất** tăng dần. Pin đánh số 1..N (mục 4.1).
+- Tính: từ ma trận thông mạch N×N đo được (Live scan lúc kết luận Pass/Fail; với `#GOLDEN` là `GoldenMatrix`), gộp nhóm bằng union-find hoặc duyệt BFS. Ma trận đo có thể không bắc cầu do nhiễu (1-2 thông, 2-3 thông nhưng 1-3 không) → vẫn gộp chung nhóm (đúng với dây không linh kiện); trường hợp này App sẽ thấy khác mẫu nên vẫn là NG.
+- **Độ dài tối đa**: mỗi pin xuất hiện tối đa 1 lần → 64 pin ≤ 9×2 + 55×3 = 183 ký tự (cả dấu `-`/`;`). Cộng phần đầu `#RESULT,SEQ=4294967295,R=NG,GM=FFFF,NETS=` (42 ký tự) + `\n` → ≤ 226 byte, **vừa giới hạn 256 byte**, không cần chia dòng.
+- Ví dụ (mẫu chuẩn `1-2;3-4;5-6;7-8`) và lỗi App tính:
+
+| NETS đo được | App hiển thị |
+|---|---|
+| `1-2;3-4;5-6;7-8` | OK (khớp mẫu) |
+| `1-2;3-4;7-8` | HỞ: 5-6 |
+| `1-2-3-4;5-6;7-8` | CHẬP: (1-2)↔(3-4) |
+| `1-2;3-4;5-6-7` (pin 8 đứng riêng nên không ghi) | HỞ: 7-8 · CHẬP: 7↔(5-6) |
 
 ## 5. Hành vi trong state machine (2.12 / 2.15)
 
@@ -151,7 +194,7 @@ Hiện có `kWaitInsert`, `kWaitRemove`. Thêm:
 
 Live scan kết thúc kiểu **huỷ** (rút dây ở `kAuto`, Exit khi chưa có lỗi) → không có kết quả → không gửi `RESULT`, hành vi như cũ.
 
-Live scan kết thúc **Fail** (Exit khi còn lỗi) → báo NG như hiện tại (2.15), vào thẳng `kWaitRemove`, **không gửi gì, không khoá** — có hay không có App đều vậy (D5). Đồng thời đặt cờ `lastFail_ = true` để trả lời `BIND` bằng `REASON=NG` (D11). Xoá cờ khi: xác nhận đã rút dây (`kWaitRemove` → `kWaitInsert`), hoặc bắt đầu Live scan mới, hoặc Learn.
+Live scan kết thúc **Fail** (Exit khi còn lỗi) → báo NG như hiện tại (2.15), vào thẳng `kWaitRemove`, **không khoá**. *(Sửa 11/12/2026, D5)* Nếu `isAppConnected()`: tăng SEQ và gửi `#RESULT,SEQ=n,R=NG,GM=..,NETS=..` với `NETS` = ma trận đo lúc kết luận Fail (mục 4.5); không giữ kết quả chờ (`PONG` vẫn `SEQ=0`), `RESULT?` không gửi lại dòng NG. Không có link → không gửi gì như cũ. Đồng thời đặt cờ `lastFail_ = true` để trả lời `BIND` bằng `REASON=NG` (D11). Xoá cờ khi: xác nhận đã rút dây (`kWaitRemove` → `kWaitInsert`), hoặc bắt đầu Live scan mới, hoặc Learn.
 
 Không có link → sau Pass vào thẳng `kWaitRemove` như hiện tại.
 
@@ -178,7 +221,10 @@ Không có link → sau Pass vào thẳng `kWaitRemove` như hiện tại.
 | | | Không lệnh nào ở bước 1–5 làm đổi trạng thái máy |
 | `SAVED` | `kWaitSaved`, SEQ khớp | Gửi `UNLOCKED`, LCD dòng 1 `Saved OK`, → `kWaitRemove` |
 | `DISCARD` | `kWaitBind` hoặc `kWaitSaved`, SEQ khớp | Gửi `VOID,REASON=DISCARD`, → `kWaitRemove` |
-| `RESULT?` | Có kết quả đang chờ | Gửi lại nguyên dòng `RESULT` đã lưu (cùng SEQ) |
+| `RESULT?` | Có kết quả đang chờ | Gửi lại nguyên dòng `RESULT` đã lưu (cùng SEQ, cùng `NETS`) |
+| `GOLDEN?` *(11/12/2026)* | Mọi trạng thái (kể cả đang khoá) | Gửi `#GOLDEN,GM=..,PINS=..,NETS=..` của mẫu đang có trên máy; chưa có mẫu → `GM=0000`, `NETS=` rỗng. Không đổi trạng thái máy |
+
+**Lưu ma trận đo** *(11/12/2026)*: kết quả Pass phải giữ `NETS` (hoặc ma trận đo) tới khi hết chờ để `RESULT?` gửi lại đúng. RAM 64 pin: ma trận bit 64×64 = 512 byte, hoặc lưu sẵn chuỗi `NETS` ≤ 184 byte.
 
 Firmware không nhận, không lưu, không hiển thị SN (D8).
 
@@ -190,8 +236,9 @@ Giữ nguyên: counter tăng ngay lúc Live scan kết luận Pass/Fail (2.11), 
 
 | Nguồn | Gửi `RESULT`? |
 |---|---|
-| Live scan `kAuto` (cắm dây tự chạy, 2.15) | Có, chỉ khi Pass |
-| Live scan `kManual` (nút Start) | Có, chỉ khi Pass |
+| Live scan `kAuto` (cắm dây tự chạy, 2.15) | Có, khi Pass **và Fail** (sửa 11/12/2026); huỷ thì không |
+| Live scan `kManual` (nút Start) | Có, khi Pass **và Fail** (sửa 11/12/2026); huỷ thì không |
+| Lưu mẫu (Learn + Lưu) | Không gửi `RESULT`; gửi `#GOLDEN` nếu có link (D10, 11/12/2026) |
 | Nút Test (duyệt từng pin, 2.6) | **Không** — chỉ chẩn đoán, có hay không có App (D9). Counter cục bộ vẫn tăng như hiện tại (2.6), chỉ là số liệu tại máy |
 
 ## 6. Cấu trúc code
@@ -289,9 +336,14 @@ Kiểm thử bằng terminal serial (gõ tay) trước khi có App: PuTTY / `pio
 | T5 | T2 → BIND sai SEQ / chưa có kết quả | `BIND_FAIL` với `BAD_SEQ` / `NO_PENDING` |
 | T6 | T2 → ngừng PING | sau 5 s: `App lost-result void`, mở khoá |
 | T7 | T2 → bấm Start/Test/Learn/Lưu/Exit | bị bỏ qua, `Scan QR first` |
-| T8 | Dây NG + Exit (đang PING) | Báo NG như hiện tại, **không** gửi dòng nào, không khoá, rút dây được ngay; `PONG` vẫn `SEQ=0` |
-| T9 | T8 → sửa xong cắm lại, OK | `RESULT R=OK` với SEQ kế tiếp, chờ QR như T2 |
-| T15 | Learn + Lưu khi đang PING | Chạy bình thường, không gửi dòng nào |
+| T8 | Dây NG + Exit (đang PING) | *(Sửa 11/12/2026)* Báo NG như hiện tại, gửi `RESULT,SEQ=n,R=NG,GM=..,NETS=..` (SEQ tăng), không khoá, rút dây được ngay; `PONG` vẫn `SEQ=0` |
+| T9 | T8 → sửa xong cắm lại, OK | `RESULT R=OK` với SEQ kế tiếp (n+1), chờ QR như T2 |
+| T15 | Learn + Lưu khi đang PING | *(Sửa 11/12/2026)* Chạy bình thường; sau Lưu gửi `#GOLDEN` với GM mới. Learn rồi Exit không Lưu → không gửi gì |
+| T19 | *(11/12/2026)* Dây 8 pin chuẩn `1-2;3-4;5-6;7-8`, cắm dây OK | `NETS=1-2;3-4;5-6;7-8` đúng dạng chuẩn hoá (mục 4.5) |
+| T20 | T19 với dây hở 5-6 / chập 2-3 / sai 7 sang 6 | `NETS=1-2;3-4;7-8` / `1-2-3-4;5-6;7-8` / `1-2;3-4;5-6-7` |
+| T21 | `#GOLDEN?` / `#GOLDEN?,GM=FFFF` / khi chưa có mẫu | `#GOLDEN` của mẫu hiện tại (cả khi GM gửi lên khác) / `GM=0000,NETS=` |
+| T22 | Dây 64 pin chập toàn bộ (1 net 64 pin), có link | Dòng `RESULT` đủ, ≤ 256 byte, App nhận nguyên vẹn |
+| T23 | T8 khi không có PING | Không gửi gì (D14), như 2.15 |
 | T16 | T8 (dây NG còn trên jig) → `#BIND,SEQ=0` | `BIND_FAIL,SEQ=0,REASON=NG`, LCD `NG - not saved`, máy không đổi trạng thái |
 | T17 | T16 → rút dây → `#BIND,SEQ=0` | `BIND_FAIL,REASON=NO_PENDING` |
 | T18 | Đang Live scan (dây cắm hờ, chưa Pass) → `#BIND,SEQ=0` | `BIND_FAIL,REASON=TESTING` trả về ngay (< 50 ms), scan không bị gián đoạn |
@@ -303,7 +355,7 @@ Kiểm thử bằng terminal serial (gõ tay) trước khi có App: PuTTY / `pio
 
 ## 9. Vấn đề còn mở
 
-Đã chốt (D5, D8–D11 ở mục 2): chỉ OK mới gửi/khoá, NG tháo ra sửa; cố quét QR dây NG → `BIND_FAIL,REASON=NG`; nút Test chỉ chẩn đoán; Learn/Lưu không gửi gì; ESP32 không xử lý SN.
+Đã chốt (D5, D8–D14 ở mục 2): *(sửa 11/12/2026)* OK và NG đều gửi `RESULT` kèm `NETS`, chỉ OK khoá, NG tháo ra sửa; mẫu chuẩn qua `#GOLDEN`; mất link không gửi bù; cố quét QR dây NG → `BIND_FAIL,REASON=NG`; nút Test chỉ chẩn đoán; Learn/Lưu không gửi gì; ESP32 không xử lý SN.
 
 Còn lại (không chặn việc code, quyết khi làm LCD):
 
@@ -320,3 +372,11 @@ Còn lại (không chặn việc code, quyết khi làm LCD):
 - `[x]` Build OK cả `tester16` và `tester64`, không cảnh báo; build thử `DEBUG_SERIAL_LINK=1` OK. RAM: 22,3 KB (16 pin) / 50,1 KB (64 pin)
 - `[ ]` Kiểm thử T1–T18 bằng terminal/script
 - `[ ]` Kiểm thử với App WPF thật
+
+**Giao thức v2 (11/12/2026 — US-34/US-35):**
+- `[ ]` Tăng `FW_VERSION`
+- `[ ]` Hàm tạo chuỗi `NETS` dạng chuẩn hoá từ ma trận (union-find/BFS), dùng chung cho kết quả đo và `GoldenMatrix` (mục 4.5)
+- `[ ]` Live scan giữ lại ma trận đo lúc kết luận Pass/Fail
+- `[ ]` Gửi `#RESULT,R=NG,...,NETS=..` khi Fail + có link, SEQ tăng, không khoá (mục 5.1); thêm `NETS` vào `#RESULT` OK và bản gửi lại của `RESULT?`
+- `[ ]` Lệnh `#GOLDEN?` → `#GOLDEN` (mục 5.3); tự gửi `#GOLDEN` sau khi Lưu mẫu thành công + có link (D10)
+- `[ ]` Kiểm thử T8, T9, T15 (sửa) và T19–T23
