@@ -65,7 +65,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-35](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md) | Xác nhận mẫu chuẩn khi áp dụng kế hoạch | 🟡 Một phần | Đã làm App + Server + test; chưa test firmware/máy thật, migration chưa chạy DB thật, chưa test tay UI WPF | 2026-12-11 |
 | [US-36](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md) | Xuất log thông điện gửi khách hàng (Excel, theo Lot) | 🟡 Một phần | Đã làm Server + web-admin + test (20.000 dòng < 30s); chưa mở file bằng Excel thật/chưa test tay UI | 2026-12-11 |
 | [US-37](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md) | Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log | 🟡 Một phần | Đã làm App (Station.Tester + Station.Wpf popup/nút Tổ trưởng), Server, web-admin, Excel, simulator + test; chưa test máy thật (firmware NGLOCK chưa nạp), chưa test tay UI WPF, migration `AddTesterNgNoTagReason` chưa chạy lên DB | 2026-12-11 |
-| [US-38](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md) | Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp | ⬜ Chưa làm | Story đã duyệt 12/12, chưa code | 2026-12-12 |
+| [US-38](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md) | Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp | 🟡 Một phần | Code BE/WPF/web-admin + test pass (670 + 353); chưa chạy migration DB thật, chưa in thử máy in thật | 2026-12-12 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
@@ -140,7 +140,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-25** — Quét tem đóng thùng — đếm số lượng, tự động in tem thùng (🟡 Một phần) → [chi tiết](./backlog/US-25-quet-tem-dong-thung/README.md)
 - **US-26** — Theo dõi tiến độ đóng thùng ở mức quản lý (⬜ Chưa làm) → [chi tiết](./backlog/US-26-theo-doi-tien-do-dong-thung/README.md)
 - **US-28** — Barcode/QR trên tem đóng thùng (🟡 Một phần — chưa in thử trên máy in tem thật) → [chi tiết](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md)
-- **US-38** — Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp (⬜ Chưa làm) → [chi tiết](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md)
+- **US-38** — Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp (🟡 Một phần) → [chi tiết](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md)
 
 ---
 
