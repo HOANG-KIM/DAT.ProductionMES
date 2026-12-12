@@ -1,3 +1,4 @@
+using System.Globalization;
 using ClosedXML.Excel;
 using ClosedXML.Excel.Drawings;
 using ProductionMES.Domain.Exceptions;
@@ -168,6 +169,8 @@ public class PackingLabelGenerator : IPackingLabelGenerator
             ["{{BoxNo}}"] = data.BoxNo.ToString(),
             ["{{PackedAt}}"] = data.PackedAtLocal.ToString("dd/MM/yyyy HH:mm"),
             ["{{PackedDate}}"] = data.PackedAtLocal.ToString("dd/MM/yyyy"),
+            // Tem SELIM Hàn Quốc (12/12/2026): ô "Week" chỉ in số tuần trần, vd tuần 50 -> "50" (không "W", không năm).
+            ["{{Week}}"] = ISOWeek.GetWeekOfYear(data.PackedAtLocal).ToString(),
             ["{{LineName}}"] = data.LineName,
             ["{{WorkStationName}}"] = data.WorkStationName,
             ["{{Customer}}"] = data.Customer,

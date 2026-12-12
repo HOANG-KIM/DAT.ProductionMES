@@ -45,9 +45,17 @@
 ## Trạng thái triển khai
 
 - **Trạng thái:** 🟡 Một phần
-- **Cập nhật:** 2026-10-09
+- **Cập nhật:** 2026-12-12
 
 ## Lịch sử triển khai (ghi chú backlog)
+
+#### 2026-12-12 (dev, thêm token {{Week}} cho tem thùng SELIM Hàn Quốc)
+- **Bối cảnh:** người giao việc đưa template mới `templates/Template_selims_hq.xlsx` (PARTS SPECIFICATION: Week/Model/Customer/Quantity/Weight/Date production/BoxNo, KHÔNG in QR). Đã chốt: Week chỉ in số tuần (tuần 50 → `50`); ngày `dd/MM/yyyy`; Weight giữ cách hiện tại (khối lượng cấu hình theo Model, thùng lẻ cuối Lot vẫn in khối lượng thùng đầy); BoxNo in số trần; vùng `A1:A5` để trống.
+- **Application:** thêm token `{{Week}}` vào `PackingLabelTokens.All` + `PackingLabelGenerator` — tuần ISO 8601 (`ISOWeek.GetWeekOfYear`) của ngày đóng thùng (`PackedAtLocal`, giờ local). Danh sách token hiển thị trên web-admin/Station.Wpf tự cập nhật qua API, không đổi UI.
+- **Template:** file `Template_selims_hq.xlsx` đang dùng tên token chưa đúng — cần đổi `{{Quantity}}` → `{{PackingQuantity}}`, `{{Weight}}` → `{{GrossWeight}}`, `{{Date}}` → `{{PackedDate}}` trước khi upload cho Model.
+- **Test:** +3 test `PackingLabelGeneratorTests` (bố cục tem SELIM HQ; tuần ISO giáp năm 01/01/2027 → 53, 04/01/2027 → 1). `dotnet test`: 643/643 pass.
+- **Build:** `dotnet build ProductionMES.sln` 0 Error.
+- **Còn thiếu / lý do giữ 🟡:** như đợt trước — chưa in thử trên máy in tem thật (template này cũng dùng khổ tuỳ chỉnh 257, scale 27%).
 
 #### 2026-10-09 (dev, chỉ in máy in mặc định + thêm số thùng vào Template_v1)
 - **Station.Wpf:** bỏ `LabelPrint:PrinterName` theo quyết định người giao việc — `ExcelComLabelPrinter` bỏ dò `ActivePrinter`/cổng `NeXX`, `LibreOfficeLabelPrinter` bỏ `--pt` (chỉ còn `-p`), `ILabelPrinter.PrintAsync` bỏ tham số `printerName`; luôn in ra máy in mặc định của Windows.
