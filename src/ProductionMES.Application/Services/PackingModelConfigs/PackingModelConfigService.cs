@@ -5,6 +5,7 @@ using ProductionMES.Application.Abstractions.Storage;
 using ProductionMES.Application.DTOs.PackingModelConfigs;
 using ProductionMES.Application.Services.PackingBoxes;
 using ProductionMES.Domain.Entities;
+using ProductionMES.Domain.Enums;
 using ProductionMES.Domain.Exceptions;
 
 namespace ProductionMES.Application.Services.PackingModelConfigs;
@@ -88,6 +89,7 @@ public class PackingModelConfigService : IPackingModelConfigService
             UpdatedAtUtc = now,
             UpdatedByUserName = updatedByUserName,
         };
+        await ApplyLabelTemplateAsync(config, request.LabelTemplateType, request.PackingLabelTemplateId, cancellationToken);
 
         var repository = _unitOfWork.Repository<PackingModelConfig>();
         await repository.AddAsync(config, cancellationToken);
@@ -113,10 +115,48 @@ public class PackingModelConfigService : IPackingModelConfigService
         config.UpdatedAtUtc = DateTime.UtcNow;
         config.UpdatedByUserName = updatedByUserName;
 
+        // US-38/AC1: null = client không gửi (bản cũ) -> giữ nguyên loại mẫu + mẫu đang chọn.
+        if (request.LabelTemplateType is { } labelTemplateType)
+        {
+            await ApplyLabelTemplateAsync(config, labelTemplateType, request.PackingLabelTemplateId, cancellationToken);
+        }
+
         repository.Update(config);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return ToDto(config);
+    }
+
+    /// <summary>
+    /// US-38/AC1: đặt loại mẫu tem. Designed bắt buộc chọn 1 mẫu đang dùng trong thư viện. Excel bỏ chọn mẫu Thiết kế; file Excel
+    /// đã tải lên vẫn giữ nguyên nên đổi lại Excel không phải tải lên lại.
+    /// </summary>
+    private async Task ApplyLabelTemplateAsync(PackingModelConfig config, PackingLabelTemplateType type, int? templateId, CancellationToken cancellationToken)
+    {
+        if (type == PackingLabelTemplateType.Excel)
+        {
+            config.LabelTemplateType = PackingLabelTemplateType.Excel;
+            config.PackingLabelTemplateId = null;
+            return;
+        }
+
+        if (templateId is not { } id)
+        {
+            throw new BusinessRuleException("Chọn loại mẫu tem Thiết kế thì phải chọn 1 mẫu tem trong thư viện.");
+        }
+
+        // Giữ nguyên mẫu đang chọn thì không kiểm tra lại trạng thái (mẫu ngừng dùng luôn kèm chuyển Model sang mẫu thay thế).
+        if (config.LabelTemplateType != PackingLabelTemplateType.Designed || config.PackingLabelTemplateId != id)
+        {
+            var template = await _unitOfWork.Repository<PackingLabelTemplate>().GetByIdAsync(id, cancellationToken);
+            if (template is null || !template.IsActive)
+            {
+                throw new BusinessRuleException("Mẫu tem đã chọn không tồn tại hoặc đã ngừng dùng — chọn mẫu khác.");
+            }
+        }
+
+        config.LabelTemplateType = PackingLabelTemplateType.Designed;
+        config.PackingLabelTemplateId = id;
     }
 
     public async Task<UploadPackingTemplateResultDto> UploadTemplateAsync(
@@ -279,6 +319,8 @@ public class PackingModelConfigService : IPackingModelConfigService
         PartName = config.PartName,
         Manufacturer = config.Manufacturer,
         HasTemplate = config.HasTemplate,
+        LabelTemplateType = config.LabelTemplateType,
+        PackingLabelTemplateId = config.PackingLabelTemplateId,
         TemplateUpdatedAtUtc = config.TemplateUpdatedAtUtc,
         TemplateUpdatedByUserName = config.TemplateUpdatedByUserName,
         CreatedAtUtc = config.CreatedAtUtc,

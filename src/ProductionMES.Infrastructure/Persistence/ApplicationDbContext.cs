@@ -36,6 +36,15 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<PackingModelConfig> PackingModelConfigs => Set<PackingModelConfig>();
 
+    /// <summary>US-38: thư viện mẫu tem đóng thùng Thiết kế + lịch sử sửa + lệch in theo trạm Đóng thùng.</summary>
+    public DbSet<PackingLabelTemplate> PackingLabelTemplates => Set<PackingLabelTemplate>();
+
+    public DbSet<PackingLabelTemplateRevision> PackingLabelTemplateRevisions => Set<PackingLabelTemplateRevision>();
+
+    public DbSet<PackingLabelStationCalibration> PackingLabelStationCalibrations => Set<PackingLabelStationCalibration>();
+
+    public DbSet<PackingLabelCalibrationLog> PackingLabelCalibrationLogs => Set<PackingLabelCalibrationLog>();
+
     public DbSet<ModelTaktTime> ModelTaktTimes => Set<ModelTaktTime>();
 
     public DbSet<GeneratedTag> GeneratedTags => Set<GeneratedTag>();

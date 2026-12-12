@@ -93,4 +93,10 @@ public enum PermissionResource
 
     /// <summary>US-35: xác nhận mẫu chuẩn trên máy thông điện khi áp dụng kế hoạch (<c>Confirm</c>) — Supervisor/Admin/Manager.</summary>
     TesterGolden = 16,
+
+    /// <summary>US-38 AC5: <c>Design</c> — tạo/sửa/nhân bản/ngừng dùng mẫu tem đóng thùng Thiết kế. Admin + Tổ trưởng (cấp 1 lần khi tạo permission).</summary>
+    PackingLabelTemplate = 17,
+
+    /// <summary>US-38 AC7: <c>Calibrate</c> — chỉnh lệch in tem đóng thùng theo trạm. Admin + Tổ trưởng (cấp 1 lần khi tạo permission).</summary>
+    PackingLabel = 18,
 }

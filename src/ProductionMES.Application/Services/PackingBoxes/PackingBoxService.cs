@@ -1,6 +1,8 @@
 using ProductionMES.Application.Abstractions.Persistence;
 using ProductionMES.Application.Abstractions.Storage;
 using ProductionMES.Application.DTOs.PackingBoxes;
+using ProductionMES.Application.DTOs.PackingLabelTemplates;
+using ProductionMES.Application.Services.PackingLabelTemplates;
 using ProductionMES.Application.Services.PackingModelConfigs;
 using ProductionMES.Domain.Entities;
 using ProductionMES.Domain.Enums;
@@ -15,14 +17,17 @@ public class PackingBoxService : IPackingBoxService
     private readonly IPackingModelConfigService _packingModelConfigService;
     private readonly IPackingTemplateStorage _templateStorage;
     private readonly IPackingLabelGenerator _labelGenerator;
+    private readonly IPackingLabelTemplateService _labelTemplateService;
 
     public PackingBoxService(
         IUnitOfWork unitOfWork,
         IPackingModelConfigService packingModelConfigService,
         IPackingTemplateStorage templateStorage,
-        IPackingLabelGenerator labelGenerator)
+        IPackingLabelGenerator labelGenerator,
+        IPackingLabelTemplateService labelTemplateService)
     {
         _unitOfWork = unitOfWork;
+        _labelTemplateService = labelTemplateService;
         _packingModelConfigService = packingModelConfigService;
         _templateStorage = templateStorage;
         _labelGenerator = labelGenerator;
@@ -161,8 +166,15 @@ public class PackingBoxService : IPackingBoxService
 
     public async Task<(byte[] Content, string FileName)> GenerateLabelAsync(int boxId, CancellationToken cancellationToken = default)
     {
-        var box = await _unitOfWork.Repository<PackingBox>().GetByIdAsync(boxId, cancellationToken)
-            ?? throw new EntityNotFoundException($"Không tìm thấy thùng với Id = {boxId}.");
+        var box = await GetBoxAsync(boxId, cancellationToken);
+
+        // US-38: Model dùng mẫu Thiết kế -> trạm phải in qua print-spec (bản Station.Wpf cũ gọi endpoint này sẽ thấy lỗi rõ ràng).
+        var config = await _unitOfWork.Repository<PackingModelConfig>().GetByIdAsync(box.PackingModelConfigId, cancellationToken);
+        if (config?.LabelTemplateType == PackingLabelTemplateType.Designed)
+        {
+            throw new BusinessRuleException(
+                $"Model \"{box.ModelSnapshot}\" dùng mẫu tem Thiết kế — cập nhật phần mềm trạm (Station.Wpf) để in trực tiếp.");
+        }
 
         // AC13 "thiếu template": Model của thùng này chưa từng có ai tải lên mẫu tem — đây LÀ lỗi của chính lệnh
         // gọi in (không phải lỗi vật lý máy in), phải chặn/báo lỗi rõ ràng cho Station.Wpf.
@@ -173,6 +185,43 @@ public class PackingBoxService : IPackingBoxService
         using var templateBuffer = new MemoryStream();
         await templateStream.CopyToAsync(templateBuffer, cancellationToken);
 
+        var data = await BuildLabelDataAsync(box, cancellationToken);
+        var content = _labelGenerator.Generate(templateBuffer.ToArray(), data);
+        var fileName = $"tem-thung-{SanitizeFileName(box.ModelSnapshot)}-box{box.BoxNo}.xlsx";
+        return (content, fileName);
+    }
+
+    public async Task<PackingLabelPrintSpecDto> GetPrintSpecAsync(int boxId, int workStationId, CancellationToken cancellationToken = default)
+    {
+        var box = await GetBoxAsync(boxId, cancellationToken);
+        var config = await _unitOfWork.Repository<PackingModelConfig>().GetByIdAsync(box.PackingModelConfigId, cancellationToken)
+            ?? throw new BusinessRuleException($"Model \"{box.ModelSnapshot}\" không còn cấu hình Quy cách đóng gói.");
+
+        // US-38/AC1: Model loại Excel -> trạm tải file .xlsx như US-28 (chỉ cần biết loại).
+        if (config.LabelTemplateType != PackingLabelTemplateType.Designed)
+        {
+            return new PackingLabelPrintSpecDto { TemplateType = PackingLabelTemplateType.Excel, BoxId = box.Id, BoxNo = box.BoxNo };
+        }
+
+        if (config.PackingLabelTemplateId is not { } templateId)
+        {
+            throw new BusinessRuleException($"Model \"{box.ModelSnapshot}\" chọn mẫu tem Thiết kế nhưng chưa chọn mẫu — cấu hình lại Quy cách đóng gói.");
+        }
+
+        // AC6: dữ liệu theo snapshot của thùng (In lại giữ nguyên), bố cục theo mẫu hiện tại, lệch theo trạm đang in.
+        var data = await BuildLabelDataAsync(box, cancellationToken);
+        var spec = await _labelTemplateService.BuildPrintSpecAsync(templateId, data, workStationId, isTest: false, cancellationToken);
+        spec.BoxId = box.Id;
+        return spec;
+    }
+
+    private async Task<PackingBox> GetBoxAsync(int boxId, CancellationToken cancellationToken)
+        => await _unitOfWork.Repository<PackingBox>().GetByIdAsync(boxId, cancellationToken)
+            ?? throw new EntityNotFoundException($"Không tìm thấy thùng với Id = {boxId}.");
+
+    /// <summary>Dữ liệu in lên tem của 1 thùng — dùng chung cho mẫu Excel (US-28) và mẫu Thiết kế (US-38).</summary>
+    private async Task<PackingLabelData> BuildLabelDataAsync(PackingBox box, CancellationToken cancellationToken)
+    {
         var workStation = await _unitOfWork.Repository<WorkStation>().GetByIdAsync(box.WorkStationId, cancellationToken);
         var line = await _unitOfWork.Repository<Line>().GetByIdAsync(box.LineId, cancellationToken);
         // US-28: Khách hàng/Lot/Nhân viên đọc từ kế hoạch lúc tạo tem (không snapshot trên PackingBox) — Customer/Lot
@@ -180,7 +229,7 @@ public class PackingBoxService : IPackingBoxService
         // trưởng đổi tên nhân viên sẽ in tên MỚI.
         var productionPlan = await _unitOfWork.Repository<ProductionPlan>().GetByIdAsync(box.ProductionPlanId, cancellationToken);
 
-        var data = new PackingLabelData
+        return new PackingLabelData
         {
             Model = box.ModelSnapshot,
             PartName = box.PartNameSnapshot,
@@ -195,10 +244,6 @@ public class PackingBoxService : IPackingBoxService
             Lot = productionPlan?.Lot ?? string.Empty,
             OperatorNames = productionPlan?.OperatorNames ?? string.Empty,
         };
-
-        var content = _labelGenerator.Generate(templateBuffer.ToArray(), data);
-        var fileName = $"tem-thung-{SanitizeFileName(box.ModelSnapshot)}-box{box.BoxNo}.xlsx";
-        return (content, fileName);
     }
 
     public async Task<PackingBox> EnsureReadyForScanAsync(WorkStation workStation, ProductionPlan productionPlan, CancellationToken cancellationToken = default)

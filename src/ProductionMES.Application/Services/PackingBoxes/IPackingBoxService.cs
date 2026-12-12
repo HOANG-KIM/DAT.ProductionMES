@@ -28,6 +28,12 @@ public interface IPackingBoxService
     Task<(byte[] Content, string FileName)> GenerateLabelAsync(int boxId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// US-38/AC6: dữ liệu để trạm in tem của thùng. Model loại Excel -> chỉ trả <c>TemplateType = Excel</c> (trạm tải file qua
+    /// <see cref="GenerateLabelAsync"/>); loại Thiết kế -> bố cục đã thay token + QR + lệch của <paramref name="workStationId"/> (trạm đang in).
+    /// </summary>
+    Task<DTOs.PackingLabelTemplates.PackingLabelPrintSpecDto> GetPrintSpecAsync(int boxId, int workStationId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Dùng NỘI BỘ bởi <c>ScanService.CreateAsync</c> TRƯỚC khi chạy 2 bước kiểm tra FR-08 — trả về thùng
     /// InProgress hiện tại nếu đủ điều kiện quét; ném <see cref="Domain.Exceptions.BusinessRuleException"/> nếu
     /// Model chưa có Quy cách đóng gói (AC11) hoặc chưa nhập số thùng bắt đầu (AC5) — KHÔNG lưu bản ghi Scan nào

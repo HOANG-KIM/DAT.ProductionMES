@@ -12,4 +12,10 @@ public class CreatePackingModelConfigRequest
     public string PartName { get; set; } = string.Empty;
 
     public string? Manufacturer { get; set; }
+
+    /// <summary>US-38/AC1: mặc định Excel.</summary>
+    public ProductionMES.Domain.Enums.PackingLabelTemplateType LabelTemplateType { get; set; }
+
+    /// <summary>US-38/AC1: bắt buộc khi <see cref="LabelTemplateType"/> = Designed.</summary>
+    public int? PackingLabelTemplateId { get; set; }
 }

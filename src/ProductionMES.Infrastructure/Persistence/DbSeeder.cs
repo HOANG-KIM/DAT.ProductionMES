@@ -48,6 +48,47 @@ public static class DbSeeder
     /// <c>catalog</c> (vd US-01a/US-04a) vẫn seed đúng trên 1 DB đã seed từ trước, thay vì bị chặn hoàn toàn
     /// vì bảng <see cref="ApplicationDbContext.Permissions"/> không còn rỗng.
     /// </summary>
+    /// <summary>Tên mẫu tem đóng thùng dựng sẵn (US-38/AC2).</summary>
+    public const string SamplePackingLabelTemplateName = "SELIM HQ 80x45";
+
+    /// <summary>
+    /// US-38/AC2: tạo sẵn mẫu "SELIM HQ 80x45" (bố cục theo <c>templates/Template_selims_hq.xlsx</c>) — CHỈ khi thư viện mẫu tem đóng
+    /// thùng còn trống, để người dùng xoá tên/ngừng dùng mẫu này thì lần khởi động sau không tạo lại.
+    /// </summary>
+    public static async Task SeedPackingLabelSampleTemplateAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
+    {
+        if (await dbContext.PackingLabelTemplates.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var layout = Application.Services.PackingLabelTemplates.PackingLabelLayoutHelper.CreateSelimHq();
+        var template = new PackingLabelTemplate
+        {
+            Name = SamplePackingLabelTemplateName,
+            IsActive = true,
+            LabelWidthMm = 80m,
+            LabelHeightMm = 45m,
+            LayoutJson = Application.Services.PackingLabelTemplates.PackingLabelLayoutHelper.Serialize(layout),
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+            UpdatedByUserName = "system",
+        };
+        dbContext.PackingLabelTemplates.Add(template);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        dbContext.PackingLabelTemplateRevisions.Add(new PackingLabelTemplateRevision
+        {
+            TemplateId = template.Id,
+            ChangedAtUtc = now,
+            ChangedByUserName = "system",
+            Action = "Create",
+            AfterJson = Application.Services.PackingLabelTemplates.PackingLabelLayoutHelper.SerializeSnapshot(template.Name, true, 80m, 45m, layout),
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     public static async Task SeedPermissionsAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken = default)
     {
         var catalog = new[]
@@ -135,6 +176,10 @@ public static class DbSeeder
             (PermissionResource.TesterLog, PermissionAction.Export),
             // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch — Admin/Supervisor/Manager.
             (PermissionResource.TesterGolden, PermissionAction.Confirm),
+
+            // US-38: thiết kế mẫu tem đóng thùng + chỉnh lệch in tem thùng theo trạm — Admin + Tổ trưởng (cấp 1 lần khi tạo).
+            (PermissionResource.PackingLabelTemplate, PermissionAction.Design),
+            (PermissionResource.PackingLabel, PermissionAction.Calibrate),
         };
 
         var existingPairs = (await dbContext.Permissions
@@ -170,7 +215,8 @@ public static class DbSeeder
                 || (p.Resource == PermissionResource.QrLabelConfig && p.Action == PermissionAction.Design)
                 || (p.Resource == PermissionResource.TesterLabel && p.Action == PermissionAction.Calibrate)
                 || p.Resource == PermissionResource.TesterLog
-                || p.Resource == PermissionResource.TesterGolden);
+                || p.Resource == PermissionResource.TesterGolden
+                || p.Resource == PermissionResource.PackingLabelTemplate || p.Resource == PermissionResource.PackingLabel);
             rolePermissions.AddRange(newSupervisorPermissions.Select(p => new RolePermission { Role = UserRole.Supervisor, PermissionId = p.Id }));
 
             // Manager: Scan.View (US-10, tra cứu lịch sử scan) + Scan.ConfirmNg (US-18, thay đổi 18/08/2026, xác

@@ -1,3 +1,5 @@
+using ProductionMES.Domain.Enums;
+
 namespace ProductionMES.Domain.Entities;
 
 /// <summary>
@@ -60,6 +62,12 @@ public class PackingModelConfig
 
     /// <summary>Tên đăng nhập người tải lên mẫu tem gần nhất (snapshot, không tra cứu động).</summary>
     public string? TemplateUpdatedByUserName { get; set; }
+
+    /// <summary>US-38/AC1: loại mẫu tem dùng khi in tem thùng — mặc định Excel (giữ nguyên hành vi US-24/US-28 cho Model cũ).</summary>
+    public PackingLabelTemplateType LabelTemplateType { get; set; } = PackingLabelTemplateType.Excel;
+
+    /// <summary>US-38/AC1: mẫu tem Thiết kế trong thư viện (<see cref="PackingLabelTemplate"/>) — bắt buộc khi <see cref="LabelTemplateType"/> = Designed. Không FK.</summary>
+    public int? PackingLabelTemplateId { get; set; }
 
     /// <summary>Thời điểm tạo cấu hình — UTC thật (<c>DateTime.UtcNow</c>).</summary>
     public DateTime CreatedAtUtc { get; set; }
