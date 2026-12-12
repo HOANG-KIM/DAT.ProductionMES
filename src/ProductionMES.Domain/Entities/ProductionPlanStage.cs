@@ -48,4 +48,10 @@ public class ProductionPlanStage
     /// trên server, khởi động lại App vẫn giữ. null = chưa chọn / công đoạn không có trạm thông điện.
     /// </summary>
     public int? TesterLabelTemplateId { get; set; }
+
+    /// <summary>
+    /// US-35: lần Áp dụng gần nhất (chuyển sang Running) — giờ local. Dùng để xác nhận mẫu chuẩn của máy thông điện chỉ có hiệu lực
+    /// nếu được lưu SAU lần áp dụng này (áp dụng lại kế hoạch đã Paused phải xác nhận lại). null = bản ghi cũ trước US-35.
+    /// </summary>
+    public DateTime? AppliedAtUtc { get; set; }
 }

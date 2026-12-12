@@ -47,4 +47,16 @@ public enum TesterEventType
 
     /// <summary>LABEL_MANUAL_PRINT — in tem bằng tay ở Bypass (US-29 AC17).</summary>
     LabelManualPrint = 13,
+
+    /// <summary>NETS_MISMATCH — máy báo OK nhưng NETS đo được khác mẫu chuẩn (US-34 AC2): chỉ cảnh báo để kiểm tra firmware, không chặn.</summary>
+    NetsMismatch = 14,
+
+    /// <summary>GOLDEN_CHANGED — mẫu trên máy khác mẫu đã xác nhận (US-35 AC3), Detail = "từ -> đến".</summary>
+    GoldenChanged = 15,
+
+    /// <summary>NG_TAG_REJECTED — thông điện lần 2 đang chờ quét tem NG nhưng tem quét không hợp lệ (US-37 AC5), Detail = lý do.</summary>
+    NgTagRejected = 16,
+
+    /// <summary>NG_TAG_SKIPPED — Tổ trưởng "Bỏ qua quét tem" NG ở thông điện lần 2 (US-37 AC6), kèm người duyệt.</summary>
+    NgTagSkipped = 17,
 }

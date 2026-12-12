@@ -412,6 +412,11 @@ public class TesterLabelService : ITesterLabelService
             throw new BusinessRuleException("Trạm này không có máy thông điện — không dùng chức năng tem QR thông điện.");
         }
 
+        if (station.TesterRound == TesterRound.Second)
+        {
+            throw new BusinessRuleException("Trạm thông điện Lần 2 không in tem — quét lại tem đã in ở Thông điện 1.");
+        }
+
         return station;
     }
 

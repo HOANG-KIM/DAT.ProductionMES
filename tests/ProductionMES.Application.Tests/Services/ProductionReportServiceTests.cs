@@ -23,6 +23,8 @@ public class ProductionReportServiceTests
     private readonly Mock<IRepository<ProductionPlanStage>> _productionPlanStageRepositoryMock = new();
     private readonly Mock<IRepository<ProductionPlan>> _productionPlanRepositoryMock = new();
     private readonly Mock<IRepository<Scan>> _scanRepositoryMock = new();
+    private readonly Mock<IRepository<TesterTestLog>> _testerLogRepositoryMock = new();
+    private List<TesterTestLog> _testerLogs = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly ProductionReportService _sut;
 
@@ -35,6 +37,10 @@ public class ProductionReportServiceTests
         _unitOfWorkMock.Setup(u => u.Repository<ProductionPlanStage>()).Returns(_productionPlanStageRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<ProductionPlan>()).Returns(_productionPlanRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<Scan>()).Returns(_scanRepositoryMock.Object);
+        _unitOfWorkMock.Setup(u => u.Repository<TesterTestLog>()).Returns(_testerLogRepositoryMock.Object);
+        _testerLogRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<TesterTestLog, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Expression<Func<TesterTestLog, bool>> predicate, CancellationToken _) => _testerLogs.Where(predicate.Compile()).ToList());
 
         _sut = new ProductionReportService(_unitOfWorkMock.Object);
 
@@ -391,6 +397,40 @@ public class ProductionReportServiceTests
         var row = Assert.Single(result.Rows);
         Assert.Equal(1, row.Actual);
         Assert.Equal(2, row.NgCount);
+    }
+
+    // US-34/US-37 (sửa 11/12/2026): trạm thông điện — NG máy báo lấy từ log thông điện, không đếm trùng Scan NG của máy.
+    [Fact]
+    public async Task GetReportAsync_TramThongDien_DemNgTuLogThongDienKhongDemTrungScanNgCuaMay()
+    {
+        SetupWorkStations(new List<WorkStation> { new() { Id = 1, LineId = 1, StageId = 100, IsActive = true, Name = "TĐ2" } });
+        SetupLines(new List<Line> { new() { Id = 1, Name = "Line 1" } });
+        SetupStages(new List<Stage> { new() { Id = 100, Name = "Thông điện 2" } });
+        SetupPlanStages(new List<ProductionPlanStage>
+        {
+            new() { Id = 1, ProductionPlanId = 10, LineId = 1, StageId = 100, PlanStatus = PlanStatus.Running },
+        });
+        SetupPlans(new List<ProductionPlan> { new() { Id = 10, LineId = 1, Lot = "LOT-A", StartTime = DateTime.Now.AddHours(-1), TaktTimeSeconds = 3600m } });
+
+        SetupOkScans(new List<Scan>
+        {
+            new() { TagCode = "A", ProductionPlanId = 10, StageId = 100, LineId = 1, Result = ScanResult.Ok, TesterMode = TesterMode.Tester, ScannedAtUtc = DateTime.Now.AddMinutes(-5) },
+            new() { TagCode = "B", ProductionPlanId = 10, StageId = 100, LineId = 1, Result = ScanResult.Ng, TesterMode = TesterMode.Tester, ScannedAtUtc = DateTime.Now.AddMinutes(-5) },
+            new() { TagCode = "C", ProductionPlanId = 10, StageId = 100, LineId = 1, Result = ScanResult.Ng, TesterMode = TesterMode.Bypass, ScannedAtUtc = DateTime.Now.AddMinutes(-5) },
+        });
+        _testerLogs = new List<TesterTestLog>
+        {
+            new() { ProductionPlanId = 10, LineId = 1, StageId = 100, Result = TesterTestResult.Ng, TagCode = "B", EndedAtUtc = DateTime.Now.AddMinutes(-5) },
+            new() { ProductionPlanId = 10, LineId = 1, StageId = 100, Result = TesterTestResult.Ng, EndedAtUtc = DateTime.Now.AddMinutes(-4) },
+            new() { ProductionPlanId = 10, LineId = 1, StageId = 100, Result = TesterTestResult.Rejected, EndedAtUtc = DateTime.Now.AddMinutes(-3) },
+            new() { ProductionPlanId = 99, LineId = 1, StageId = 100, Result = TesterTestResult.Ng, EndedAtUtc = DateTime.Now.AddMinutes(-3) },
+        };
+
+        var result = await _sut.GetReportAsync(new ProductionReportQuery());
+
+        var row = Assert.Single(result.Rows);
+        Assert.Equal(1, row.Actual);
+        Assert.Equal(3, row.NgCount); // log B + log không tem + Scan C (Bypass)
     }
 
     // Quyết định 18/08/2026: cùng (Line, Công đoạn, Lot) nhưng khác ProductionPlanId (Lot bị tạo lại thành kế

@@ -63,6 +63,49 @@ public class PackingLabelGeneratorTests
         Assert.Equal("50 EA/BOX (12.5 Kg)", sheet.Cell("A5").GetString());
     }
 
+    // US-28 (12/12/2026) — Bố cục tem SELIM Hàn Quốc: Week chỉ in số tuần ISO, ngày dd/MM/yyyy, không có QR.
+    [Fact]
+    public void Generate_TemSelimHanQuoc_ThayDungWeekQuantityWeightDate()
+    {
+        var template = BuildTemplate(s =>
+        {
+            s.Cell("C2").Value = "{{Week}}";
+            s.Cell("C3").Value = "{{Model}}";
+            s.Cell("C5").Value = "{{PackingQuantity}} EA";
+            s.Cell("C6").Value = "{{GrossWeight}} kg";
+            s.Cell("C7").Value = "{{PackedDate}}";
+            s.Cell("A8").Value = "{{BoxNo}}";
+        });
+        var data = SampleData();
+        data.PackedAtLocal = new DateTime(2026, 12, 12, 9, 0, 0);
+
+        using var result = Open(_sut.Generate(template, data));
+        var sheet = result.Worksheet(1);
+
+        Assert.Equal("50", sheet.Cell("C2").GetString());
+        Assert.Equal("ABC-123", sheet.Cell("C3").GetString());
+        Assert.Equal("50 EA", sheet.Cell("C5").GetString());
+        Assert.Equal("12.5 kg", sheet.Cell("C6").GetString());
+        Assert.Equal("12/12/2026", sheet.Cell("C7").GetString());
+        Assert.Equal("7", sheet.Cell("A8").GetString());
+        Assert.Empty(sheet.Pictures);
+    }
+
+    // {{Week}} theo chuẩn ISO 8601: 01/01/2027 (thứ 6) vẫn thuộc tuần 53 của 2026; 04/01/2027 (thứ 2) là tuần 1.
+    [Theory]
+    [InlineData(2027, 1, 1, "53")]
+    [InlineData(2027, 1, 4, "1")]
+    public void Generate_TokenWeek_TinhTheoTuanIso(int year, int month, int day, string expected)
+    {
+        var template = BuildTemplate(s => s.Cell("A1").Value = "{{Week}}");
+        var data = SampleData();
+        data.PackedAtLocal = new DateTime(year, month, day);
+
+        using var result = Open(_sut.Generate(template, data));
+
+        Assert.Equal(expected, result.Worksheet(1).Cell("A1").GetString());
+    }
+
     // US-28 — Ô chứa {{QrCode}}: xoá token khỏi ô và chèn đúng 1 ảnh QR neo tại ô đó.
     [Fact]
     public void Generate_CoTokenQrCode_XoaTokenVaChenAnhTaiDungO()

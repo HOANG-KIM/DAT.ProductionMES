@@ -22,6 +22,7 @@ const workStationSchema = z.object({
   lineId: z.number().int().positive('Phải chọn 1 Line hợp lệ'),
   stageId: z.number().int().positive('Phải chọn 1 công đoạn hợp lệ'),
   useArduino: z.boolean(),
+  testerRound: z.enum(['First', 'Second']),
 });
 
 type WorkStationFormValues = z.infer<typeof workStationSchema>;
@@ -31,6 +32,7 @@ const EMPTY_VALUES: WorkStationFormValues = {
   lineId: 0,
   stageId: 0,
   useArduino: false,
+  testerRound: 'First',
 };
 
 interface WorkStationFormModalProps {
@@ -52,6 +54,7 @@ export function WorkStationFormModal({ open, editingWorkStation, onClose }: Work
 
   const {
     control,
+    watch,
     handleSubmit,
     reset,
     formState: { errors },
@@ -69,6 +72,7 @@ export function WorkStationFormModal({ open, editingWorkStation, onClose }: Work
               lineId: editingWorkStation.lineId,
               stageId: editingWorkStation.stageId,
               useArduino: editingWorkStation.useArduino,
+              testerRound: editingWorkStation.testerRound ?? 'First',
             }
           : EMPTY_VALUES,
       );
@@ -102,6 +106,8 @@ export function WorkStationFormModal({ open, editingWorkStation, onClose }: Work
     return active.map((stage) => ({ value: stage.id, label: stage.name }));
   }, [stagesQuery.data, editingWorkStation]);
 
+  const useArduino = watch('useArduino');
+
   const onSubmit = async (values: WorkStationFormValues) => {
     setErrorMessage(null);
     const request = {
@@ -109,6 +115,7 @@ export function WorkStationFormModal({ open, editingWorkStation, onClose }: Work
       lineId: values.lineId,
       stageId: values.stageId,
       useArduino: values.useArduino,
+      testerRound: values.useArduino ? values.testerRound : ('First' as const),
     };
     try {
       if (editingWorkStation) {
@@ -179,6 +186,27 @@ export function WorkStationFormModal({ open, editingWorkStation, onClose }: Work
             render={({ field: { value, onChange } }) => <Switch checked={value} onChange={onChange} />}
           />
         </Form.Item>
+        {useArduino && (
+          <Form.Item
+            label="Lần thông điện"
+            extra="Lần 1: máy in tem QR sau khi thông điện OK. Lần 2: không in tem, quét lại tem đã dán từ Thông điện 1 (Double Inspection)."
+          >
+            <Controller
+              name="testerRound"
+              control={control}
+              render={({ field: { value, onChange } }) => (
+                <Select
+                  value={value}
+                  onChange={onChange}
+                  options={[
+                    { value: 'First', label: 'Lần 1 — in tem' },
+                    { value: 'Second', label: 'Lần 2 — quét tem có sẵn' },
+                  ]}
+                />
+              )}
+            />
+          </Form.Item>
+        )}
       </Form>
 
       {/* US-04a: API Key chỉ cấp được khi trạm đã tồn tại (cần workStationId) — không hiển thị lúc tạo mới. */}

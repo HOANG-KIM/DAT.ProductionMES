@@ -32,6 +32,12 @@ public class WorkStationConfiguration : IEntityTypeConfiguration<WorkStation>
             .IsRequired()
             .HasDefaultValue(true);
 
+        // US-33 AC1: lần thông điện, lưu số (1/2), mặc định Lần 1 cho trạm hiện có.
+        builder.Property(t => t.TesterRound)
+            .IsRequired()
+            .HasConversion<int>()
+            .HasDefaultValue(ProductionMES.Domain.Enums.TesterRound.First);
+
         builder.Property(t => t.IsActive)
             .IsRequired()
             .HasDefaultValue(true);

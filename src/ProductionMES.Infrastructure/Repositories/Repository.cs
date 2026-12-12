@@ -31,6 +31,22 @@ public class Repository<TEntity> : IRepository<TEntity> where TEntity : class
     public async Task<IReadOnlyList<TEntity>> FindAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
         => await _dbSet.Where(predicate).ToListAsync(cancellationToken);
 
+    public async Task<(IReadOnlyList<TEntity> Items, int TotalCount)> FindPagedAsync(
+        Expression<Func<TEntity, bool>> predicate,
+        Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> orderBy,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var filtered = _dbSet.Where(predicate);
+        var total = await filtered.CountAsync(cancellationToken);
+        var items = await orderBy(filtered)
+            .Skip((Math.Max(page, 1) - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
     public async Task AddAsync(TEntity entity, CancellationToken cancellationToken = default)
         => await _dbSet.AddAsync(entity, cancellationToken);
 

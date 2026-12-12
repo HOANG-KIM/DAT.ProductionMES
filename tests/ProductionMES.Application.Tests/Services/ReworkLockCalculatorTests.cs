@@ -103,4 +103,29 @@ public class ReworkLockCalculatorTests
 
         Assert.True(ReworkLockCalculator.IsLocked(scans, unlocks));
     }
+
+    // US-37 AC9: NG do máy thông điện báo (TesterMode.Tester) không khóa rework.
+    [Fact]
+    public void IsLocked_NgDoMayBao_KhongKhoa()
+    {
+        var scans = new List<Scan>
+        {
+            new() { Id = 1, TagCode = "TAG1", StageId = 1, ScannedAtUtc = DateTime.UtcNow, Result = ScanResult.Ng, TesterMode = TesterMode.Tester },
+        };
+
+        Assert.False(ReworkLockCalculator.IsLocked(scans, new List<ReworkUnlock>()));
+    }
+
+    [Fact]
+    public void IsLocked_NgThuCongSauNgDoMay_VanKhoa()
+    {
+        var now = DateTime.UtcNow;
+        var scans = new List<Scan>
+        {
+            new() { Id = 1, TagCode = "TAG1", StageId = 1, ScannedAtUtc = now, Result = ScanResult.Ng, TesterMode = TesterMode.Tester },
+            new() { Id = 2, TagCode = "TAG1", StageId = 1, ScannedAtUtc = now.AddMinutes(1), Result = ScanResult.Ng, TesterMode = TesterMode.None },
+        };
+
+        Assert.True(ReworkLockCalculator.IsLocked(scans, new List<ReworkUnlock>()));
+    }
 }

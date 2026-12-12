@@ -98,4 +98,13 @@ public static class PermissionPolicies
     // US-31: thiết kế bố cục tem (AC3) và chỉnh lệch in tem theo trạm (AC6) — mặc định Admin + Supervisor.
     public const string QrLabelConfigDesign = "QrLabelConfig.Design";
     public const string TesterLabelCalibrate = "TesterLabel.Calibrate";
+
+    // US-34 AC6: xem log thông điện (web-admin) — Admin/Manager/Supervisor.
+    public const string TesterLogView = "TesterLog.View";
+
+    // US-36: xuất Excel log thông điện gửi khách — Admin/Manager/Supervisor.
+    public const string TesterLogExport = "TesterLog.Export";
+
+    // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch — Supervisor/Admin/Manager.
+    public const string TesterGoldenConfirm = "TesterGolden.Confirm";
 }

@@ -29,6 +29,7 @@ public class WorkStationService : IWorkStationService
             LineId = request.LineId,
             StageId = request.StageId,
             UseArduino = request.UseArduino,
+            TesterRound = request.UseArduino ? request.TesterRound : ProductionMES.Domain.Enums.TesterRound.First,
             ComPort = request.UseArduino ? request.ComPort : null,
             BaudRate = request.UseArduino ? request.BaudRate : null,
             CommandProtocol = request.UseArduino ? request.CommandProtocol : null,
@@ -54,6 +55,7 @@ public class WorkStationService : IWorkStationService
         workStation.LineId = request.LineId;
         workStation.StageId = request.StageId;
         workStation.UseArduino = request.UseArduino;
+        workStation.TesterRound = request.UseArduino ? request.TesterRound : ProductionMES.Domain.Enums.TesterRound.First;
         // AC3: trạm không dùng Arduino không lưu thông tin cổng COM
         workStation.ComPort = request.UseArduino ? request.ComPort : null;
         workStation.BaudRate = request.UseArduino ? request.BaudRate : null;
@@ -115,6 +117,7 @@ public class WorkStationService : IWorkStationService
         BaudRate = workStation.BaudRate,
         CommandProtocol = workStation.CommandProtocol,
         TesterEnabled = workStation.TesterEnabled,
+        TesterRound = workStation.TesterRound,
         IsActive = workStation.IsActive,
     };
 }

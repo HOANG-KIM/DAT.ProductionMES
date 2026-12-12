@@ -3,6 +3,7 @@ using ProductionMES.Application.Abstractions.Persistence;
 using ProductionMES.Application.DTOs.WorkStations;
 using ProductionMES.Application.Services.WorkStations;
 using ProductionMES.Domain.Entities;
+using ProductionMES.Domain.Enums;
 using ProductionMES.Domain.Exceptions;
 
 namespace ProductionMES.Application.Tests.Services;
@@ -105,5 +106,30 @@ public class WorkStationServiceTests
 
         Assert.False(existing.IsActive);
         _tramRepositoryMock.Verify(r => r.Remove(It.IsAny<WorkStation>()), Times.Never);
+    }
+
+    // US-33 AC1 — Lần thông điện lưu khi trạm có máy; mặc định Lần 1.
+    [Fact]
+    public async Task CreateAsync_TramCoMayLan2_LuuLan2()
+    {
+        var result = await _sut.CreateAsync(new CreateWorkStationRequest { Name = "TĐ2", LineId = 1, StageId = 1, UseArduino = true, TesterRound = TesterRound.Second });
+
+        Assert.Equal(TesterRound.Second, result.TesterRound);
+    }
+
+    [Fact]
+    public async Task CreateAsync_MacDinhLan1()
+    {
+        var result = await _sut.CreateAsync(new CreateWorkStationRequest { Name = "TĐ1", LineId = 1, StageId = 1, UseArduino = true });
+
+        Assert.Equal(TesterRound.First, result.TesterRound);
+    }
+
+    [Fact]
+    public async Task CreateAsync_TramKhongCoMay_BoQuaLanThongDienVeLan1()
+    {
+        var result = await _sut.CreateAsync(new CreateWorkStationRequest { Name = "T", LineId = 1, StageId = 1, UseArduino = false, TesterRound = TesterRound.Second });
+
+        Assert.Equal(TesterRound.First, result.TesterRound);
     }
 }

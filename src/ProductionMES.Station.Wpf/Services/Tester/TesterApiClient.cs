@@ -55,4 +55,72 @@ public class TesterApiClient : ApiClientBase, ITesterApiClient
         };
         await SendAsync(httpRequest, cancellationToken);
     }
+
+    public async Task SaveGoldenAsync(SaveTesterGoldenRequest request, CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/tester/golden")
+        {
+            Content = JsonContent.Create(request, options: JsonDefaults.Options),
+        };
+        await SendAsync(httpRequest, cancellationToken);
+    }
+
+    public async Task RecordTestLogAsync(RecordTesterTestLogRequest request, CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/tester/test-logs")
+        {
+            Content = JsonContent.Create(request, options: JsonDefaults.Options),
+        };
+        await SendAsync(httpRequest, cancellationToken);
+    }
+
+    public async Task SkipNgTagAsync(RecordTesterTestLogRequest request, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/tester/test-logs/ng-skip")
+        {
+            Content = JsonContent.Create(request, options: JsonDefaults.Options),
+        };
+        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+
+        try
+        {
+            await SendAsync(httpRequest, cancellationToken);
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new ApiException(ex.StatusCode, "Phiên đăng nhập Tổ trưởng dùng để bỏ qua quét tem NG đã hết hạn — vui lòng bấm lại để đăng nhập lại.");
+        }
+    }
+
+    public async Task<TesterTestLogLookupDto> LookupTestLogAsync(string bootId, int seq, CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(
+            HttpMethod.Get, $"api/v1/tester/test-logs/lookup?bootId={Uri.EscapeDataString(bootId)}&seq={seq}");
+        return await SendAsync<TesterTestLogLookupDto>(httpRequest, cancellationToken);
+    }
+
+    public async Task<TesterGoldenConfirmationStateDto> GetGoldenConfirmationAsync(CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, "api/v1/tester/golden-confirmation");
+        return await SendAsync<TesterGoldenConfirmationStateDto>(httpRequest, cancellationToken);
+    }
+
+    public async Task ConfirmGoldenAsync(string goldenCrc, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var request = new ConfirmTesterGoldenRequest { WorkStationId = _options.WorkStationId, GoldenCrc = goldenCrc };
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/tester/golden-confirmations")
+        {
+            Content = JsonContent.Create(request, options: JsonDefaults.Options),
+        };
+        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+
+        try
+        {
+            await SendAsync(httpRequest, cancellationToken);
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new ApiException(ex.StatusCode, "Phiên đăng nhập Tổ trưởng dùng để xác nhận mẫu chuẩn đã hết hạn — vui lòng bấm lại để đăng nhập lại.");
+        }
+    }
 }

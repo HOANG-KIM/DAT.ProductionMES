@@ -184,6 +184,10 @@ public partial class AndonBoardViewModel : ObservableObject
 
     public bool NoActivePlan => !HasActivePlan;
 
+    /// <summary>US-34 AC5: đã tải bảng Andon ít nhất 1 lần — trước đó <see cref="HasActivePlan"/> = false chỉ là giá trị mặc định, không phải "chưa có kế hoạch".</summary>
+    private bool _boardLoaded;
+    private (bool HasActivePlan, int? ProductionPlanId) _lastBoardPlanKey;
+
     /// <summary>Header bổ sung theo mockup 13/08/2026 (artifact "Station Andon Board") — Model sản phẩm, rỗng khi <see cref="HasActivePlan"/> = false.</summary>
     [ObservableProperty]
     private string model = string.Empty;
@@ -828,6 +832,15 @@ public partial class AndonBoardViewModel : ObservableObject
 
     private void ApplyBoard(AndonBoardDto board)
     {
+        _boardLoaded = true;
+        var planKey = (board.HasActivePlan, board.ProductionPlanId);
+        if (planKey != _lastBoardPlanKey)
+        {
+            // US-35: kế hoạch đổi (Áp dụng/Tạm dừng) -> đọc lại xác nhận mẫu chuẩn từ server.
+            _lastBoardPlanKey = planKey;
+            _tester.RefreshGoldenConfirmation();
+        }
+
         HasActivePlan = board.HasActivePlan;
         Model = board.Model;
         Revision = board.Revision;
@@ -937,7 +950,7 @@ public partial class AndonBoardViewModel : ObservableObject
         }
 
         // US-29 AC18: Bypass (có máy, công tắc TẮT) — chỉ nhận ĐÚNG mã tem vừa in tay; sai tem -> không lưu.
-        if (TesterModeKind == TesterModeKind.Bypass && !await AcceptBypassLabelScanAsync(tagCode))
+        if (TesterModeKind == TesterModeKind.Bypass && !IsTesterSecondRound && !await AcceptBypassLabelScanAsync(tagCode))
         {
             return;
         }
@@ -1014,6 +1027,13 @@ public partial class AndonBoardViewModel : ObservableObject
     [RelayCommand]
     private Task ActivateNgModeAsync()
     {
+        if (HasTesterMachine)
+        {
+            // US-33 AC8 / US-34: trạm có máy thông điện (công tắc BẬT hoặc TẮT) không dùng Chế độ Scan NG — dây NG do máy báo.
+            ShowTesterNotice(TesterNoticeSeverity.Error, "Trạm thông điện không dùng Chế độ Scan NG — dây NG do máy báo.");
+            return Task.CompletedTask;
+        }
+
         if (IsNgModeActive && PendingNgTagCode is null)
         {
             RestartNgTimeoutTimer();

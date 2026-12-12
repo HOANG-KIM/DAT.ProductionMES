@@ -9,6 +9,7 @@ using ProductionMES.Application.Services.Testers;
 using ProductionMES.Domain.Entities;
 using ProductionMES.Domain.Enums;
 using ProductionMES.Domain.Exceptions;
+using ProductionMES.Shared.Testers;
 
 namespace ProductionMES.Application.Services.Scans;
 
@@ -168,6 +169,96 @@ public class ScanService : IScanService
         return await EvaluateAndMaybeSaveAsync(workStation, request.TagCode, TesterMode.Tester, request, commit: true, cancellationToken);
     }
 
+    public async Task<ScanResultDto> CreateTesterNgScanAsync(
+        int workStationId, CreateTesterScanRequest request, CancellationToken cancellationToken = default)
+    {
+        var workStation = await GetWorkStationAsync(workStationId, cancellationToken);
+
+        if (!workStation.UseArduino)
+        {
+            throw new BusinessRuleException("Trạm này không có máy thông điện — không thể lưu kết quả NG theo máy.");
+        }
+
+        if (!workStation.TesterEnabled)
+        {
+            throw new BusinessRuleException(
+                "Công tắc máy thông điện của trạm đang TẮT (Bypass) — không lưu kết quả NG theo máy. Hãy đồng bộ lại chế độ tại trạm.");
+        }
+
+        if (workStation.TesterRound != TesterRound.Second)
+        {
+            throw new BusinessRuleException("Chỉ trạm Thông điện lần 2 mới lưu NG kèm mã tem (lần 1: dây chưa có tem).");
+        }
+
+        var bootId = request.TesterBootId.Trim().ToUpperInvariant();
+
+        // AC8: cùng (trạm, BOOT, SEQ) đã có Scan NG -> trả bản ghi cũ như thành công (cùng tem); đã có dòng log KHÔNG tem (bỏ qua/mất link)
+        // thì KHÔNG bổ sung tem sau, không ghi đè.
+        var existingScan = (await _unitOfWork.Repository<Scan>().FindAsync(
+                s => s.WorkStationId == workStation.Id && s.TesterBootId == bootId && s.TesterSeq == request.TesterSeq, cancellationToken))
+            .FirstOrDefault();
+        if (existingScan is not null)
+        {
+            if (!string.Equals(existingScan.TagCode, request.TagCode, StringComparison.Ordinal))
+            {
+                throw new BusinessRuleException(
+                    $"Kết quả máy (BOOT {bootId}, SEQ {request.TesterSeq}) đã được lưu cho tem khác ('{existingScan.TagCode}') — không thể gắn cho tem '{request.TagCode}'.");
+            }
+
+            var existingResult = ToDto(existingScan);
+            existingResult.IsPackingStage = false;
+            return existingResult;
+        }
+
+        var existingLog = (await _unitOfWork.Repository<TesterTestLog>().FindAsync(
+                l => l.WorkStationId == workStation.Id && l.TesterBootId == bootId && l.TesterSeq == request.TesterSeq, cancellationToken))
+            .FirstOrDefault();
+        if (existingLog is not null)
+        {
+            throw new BusinessRuleException(
+                $"Kết quả NG của máy (BOOT {bootId}, SEQ {request.TesterSeq}) đã được ghi nhận không kèm mã tem — không bổ sung tem sau.");
+        }
+
+        // AC4/AC5: kiểm tra tem đúng logic FR-08/US-19 (dùng chung lõi, không nhân bản rule), KHÔNG lưu.
+        var check = await EvaluateAndMaybeSaveAsync(workStation, request.TagCode, TesterMode.Tester, tester: null, commit: false, cancellationToken);
+        if (check.Result != ScanResult.Ok)
+        {
+            return check;
+        }
+
+        var runningPlanStage = (await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
+                x => x.LineId == workStation.LineId && x.StageId == workStation.StageId && x.PlanStatus == PlanStatus.Running, cancellationToken))
+            .First();
+        var plan = await _unitOfWork.Repository<ProductionPlan>().GetByIdAsync(runningPlanStage.ProductionPlanId, cancellationToken)
+            ?? throw new EntityNotFoundException($"Không tìm thấy kế hoạch sản xuất với Id = {runningPlanStage.ProductionPlanId}.");
+
+        var golden = await TesterLogSupport.FindGoldenAsync(_unitOfWork, request.GoldenCrc, cancellationToken);
+        var defectText = TesterLogSupport.ComputeDefectText(golden, request.Nets);
+
+        var ngScan = BuildScan(
+            request.TagCode, workStation, plan, ScanResult.Ng, defectText ?? "Thông điện lần 2 NG", DateTime.Now);
+        ngScan.TesterMode = TesterMode.Tester;
+        ngScan.TesterBootId = bootId;
+        ngScan.TesterSeq = request.TesterSeq;
+        ngScan.GoldenCrc = request.GoldenCrc;
+        ngScan.FirmwareVersion = request.FirmwareVersion;
+        ngScan.TestedAtUtc = request.TestedAt;
+
+        // AC4: lịch sử scan NG + dòng log NG kèm tem trong CÙNG giao dịch (cần Scan.Id nên lưu 2 lần trong 1 transaction).
+        return await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var saved = await SaveAndReturnAsync(ngScan, cancellationToken);
+
+            var log = TesterLogSupport.Build(
+                workStation, plan, TesterTestResult.Ng, bootId, request.TesterSeq, request.GoldenCrc, request.Nets, request.FirmwareVersion,
+                request.StartedAt, request.TestedAt, ngScan.TagCode, rejectReason: null, defectText);
+            log.ScanId = ngScan.Id;
+            await _unitOfWork.Repository<TesterTestLog>().AddAsync(log, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return saved;
+        }, cancellationToken);
+    }
+
     private async Task<WorkStation> GetWorkStationAsync(int workStationId, CancellationToken cancellationToken)
         => await _unitOfWork.Repository<WorkStation>().GetByIdAsync(workStationId, cancellationToken)
             ?? throw new EntityNotFoundException($"Không tìm thấy trạm làm việc với Id = {workStationId}.");
@@ -284,8 +375,16 @@ public class ScanService : IScanService
                 var previousStage = await _unitOfWork.Repository<Stage>().GetByIdAsync(previousStageId, cancellationToken);
                 var previousStageName = previousStage?.Name ?? $"#{previousStageId}";
 
+                // US-33 AC6: công đoạn liền trước do trạm thông điện phục vụ -> "CHƯA THÔNG ĐIỆN LẦN n" (n theo cấu hình trạm), công
+                // đoạn thường giữ câu cũ.
+                var previousTesterStations = await _unitOfWork.Repository<WorkStation>().FindAsync(
+                    w => w.StageId == previousStageId && w.UseArduino, cancellationToken);
+                var rejectionReason = previousTesterStations is { Count: > 0 }
+                    ? $"CHƯA THÔNG ĐIỆN LẦN {(int)previousTesterStations.Min(w => w.TesterRound)}"
+                    : $"Chưa qua công đoạn: {previousStageName}";
+
                 var rejectedScan = BuildScan(tagCode, workStation, activeProductionPlan, ScanResult.PreviousStageNotPassed,
-                    $"Chưa qua công đoạn: {previousStageName}", now);
+                    rejectionReason, now);
                 // US-27 AC3/AC10: KHÔNG lưu ngay — xem ghi chú ở 2 nhánh từ chối phía trên.
                 var previousStageResult = ToDto(rejectedScan);
                 previousStageResult.IsPackingStage = isPackingStage;
@@ -316,10 +415,24 @@ public class ScanService : IScanService
             return checkedResult;
         }
 
-        var result = await SaveAndReturnAsync(okScan, cancellationToken);
+        ScanResultDto result;
+        if (tester is not null)
+        {
+            // US-34 AC2: dòng log thông điện OK ghi TRONG CÙNG giao dịch với Scan (cần Scan.Id nên lưu 2 lần trong 1 transaction).
+            result = await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                var saved = await SaveAndReturnAsync(okScan, cancellationToken);
+                await WriteOkTesterLogAsync(workStation, activeProductionPlan, okScan, tester, cancellationToken);
+                return saved;
+            }, cancellationToken);
+        }
+        else
+        {
+            result = await SaveAndReturnAsync(okScan, cancellationToken);
+        }
 
         // US-29 AC12/AC18: quét đúng mã tem vừa in và đã lưu Scan OK -> tem Chờ dán chuyển Đã xác nhận.
-        if (_testerLabelService is not null && workStation.UseArduino)
+        if (_testerLabelService is not null && workStation.UseArduino && workStation.TesterRound == TesterRound.First)
         {
             await _testerLabelService.ConfirmByTagCodeAsync(workStation.Id, tagCode, cancellationToken);
         }
@@ -632,6 +745,61 @@ public class ScanService : IScanService
         }
 
         return dto;
+    }
+
+    /// <summary>
+    /// US-34 AC2/AC4: ghi dòng log thông điện <c>OK</c> (gắn <c>ScanId</c> + <c>TagCode</c>). Nếu trạm đã ghi trước 1 dòng cùng
+    /// (BOOT, SEQ) (vd REJECTED rồi sau đó vẫn lưu được) thì nâng dòng đó lên OK thay vì ghi trùng. NETS khác mẫu chuẩn dù máy
+    /// báo OK -> chỉ ghi event <c>NetsMismatch</c> để kiểm tra firmware, KHÔNG chặn.
+    /// </summary>
+    private async Task WriteOkTesterLogAsync(
+        WorkStation workStation, ProductionPlan plan, Scan okScan, CreateTesterScanRequest tester, CancellationToken cancellationToken)
+    {
+        var logs = _unitOfWork.Repository<TesterTestLog>();
+        var bootId = tester.TesterBootId.Trim().ToUpperInvariant();
+
+        var fresh = TesterLogSupport.Build(
+            workStation, plan, TesterTestResult.Ok, bootId, tester.TesterSeq, tester.GoldenCrc, tester.Nets, tester.FirmwareVersion,
+            tester.StartedAt, tester.TestedAt, okScan.TagCode, rejectReason: null, defectText: null);
+        fresh.ScanId = okScan.Id;
+
+        var existing = (await logs.FindAsync(
+                l => l.WorkStationId == workStation.Id && l.TesterBootId == bootId && l.TesterSeq == tester.TesterSeq, cancellationToken))
+            .FirstOrDefault();
+
+        if (existing is null)
+        {
+            await logs.AddAsync(fresh, cancellationToken);
+        }
+        else
+        {
+            existing.Result = TesterTestResult.Ok;
+            existing.TagCode = fresh.TagCode;
+            existing.ScanId = fresh.ScanId;
+            existing.RejectReason = null;
+            existing.DefectText = null;
+            existing.Nets = fresh.Nets;
+            existing.StartedAtUtc = fresh.StartedAtUtc;
+            existing.EndedAtUtc = fresh.EndedAtUtc;
+            logs.Update(existing);
+        }
+
+        var golden = await TesterLogSupport.FindGoldenAsync(_unitOfWork, tester.GoldenCrc, cancellationToken);
+        if (golden is not null && tester.Nets is not null && !TesterNetlist.AreEquivalent(golden.Nets, tester.Nets))
+        {
+            var detail = $"GM={golden.GoldenCrc} mẫu=[{golden.Nets}] đo=[{tester.Nets}] tem={okScan.TagCode}";
+            await _unitOfWork.Repository<TesterEventLog>().AddAsync(new TesterEventLog
+            {
+                WorkStationId = workStation.Id,
+                OccurredAtUtc = DateTime.Now,
+                EventType = TesterEventType.NetsMismatch,
+                TagCode = okScan.TagCode,
+                TesterSeq = tester.TesterSeq,
+                Detail = detail.Length > 500 ? detail[..500] : detail,
+            }, cancellationToken);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     private static Scan BuildScan(

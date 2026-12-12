@@ -33,16 +33,30 @@ public class TesterStationControllerTests
             Sut.ScanSaved += (tag, payload) => SavedEvents.Add((tag, payload));
         }
 
-        /// <summary>Mở link, máy gửi HELLO + PONG đầu tiên (không giữ kết quả) -> Ready.</summary>
-        public void Connect(string boot = "8F21C04D", string gm = "3A7F", string pong = "#PONG,ST=IDLE,SEQ=0")
+        public const string GoldenNets = "1-2;3-4;5-6;7-8";
+
+        /// <summary>
+        /// Mở link, máy gửi HELLO + (US-34) trả lời #GOLDEN? + PONG đầu tiên (không giữ kết quả) -> Ready. <paramref name="legacy"/> = true:
+        /// firmware cũ (không #GOLDEN, RESULT không NETS).
+        /// </summary>
+        public void Connect(string boot = "8F21C04D", string gm = "3A7F", string pong = "#PONG,ST=IDLE,SEQ=0", bool legacy = false)
         {
+            Legacy = legacy;
             Sut.Start();
             Link.OpenPort();
             Link.Receive($"#HELLO,FW=1.0.0,PINS=16,GM={gm},BOOT={boot}");
+            if (!legacy && gm != "0000")
+            {
+                Link.Receive($"#GOLDEN,GM={gm},PINS=16,NETS={GoldenNets}");
+            }
+
             Link.Receive(pong);
         }
 
-        public void TestOk(int seq = 105, string gm = "3A7F") => Link.Receive($"#RESULT,SEQ={seq},R=OK,GM={gm}");
+        public bool Legacy { get; private set; }
+
+        public void TestOk(int seq = 105, string gm = "3A7F")
+            => Link.Receive(Legacy ? $"#RESULT,SEQ={seq},R=OK,GM={gm}" : $"#RESULT,SEQ={seq},R=OK,GM={gm},NETS={GoldenNets}");
 
         public void ToWaitScan(int seq = 105)
         {
@@ -355,7 +369,7 @@ public class TesterStationControllerTests
         h.Link.Receive("#BIND_FAIL,SEQ=0,REASON=NG");
 
         Assert.Equal(TesterNoticeKind.WireNg, h.LastNotice!.Kind);
-        Assert.Equal("DÂY NG — dùng chế độ Scan NG", h.LastNotice.Message);
+        Assert.Equal("DÂY NG — sửa xong thông điện lại", h.LastNotice.Message);
         var ev = Assert.Single(h.Api.Events);
         Assert.Equal(TesterEventType.ScanOnNg, ev.Type);
         Assert.Equal("TAG-NG", ev.TagCode);

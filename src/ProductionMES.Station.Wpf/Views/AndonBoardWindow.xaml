@@ -131,6 +131,42 @@
                 <TextBlock Text="Máy chưa có mẫu — cần Learn" FontSize="22" FontWeight="Bold"
                            Foreground="#FFC107" HorizontalAlignment="Center"/>
             </Border>
+
+            <!-- US-35 AC1-AC3: chờ Tổ trưởng xác nhận mẫu chuẩn — banner chặn, KHÔNG hiện mã mẫu (GM). -->
+            <Border Background="#6B4E00" BorderBrush="#FFC107" BorderThickness="0,0,0,3" Padding="16,12"
+                    Visibility="{Binding TesterGoldenConfirmRequired, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding TesterGoldenQuestion}" FontSize="30" FontWeight="Bold" Foreground="#FFC107"
+                               TextWrapping="Wrap" TextAlignment="Center"/>
+                    <TextBlock Text="Mẫu trên máy vừa thay đổi — xác nhận lại" FontSize="20" Foreground="#FFE08A"
+                               HorizontalAlignment="Center" Margin="0,4,0,0"
+                               Visibility="{Binding TesterGoldenChanged, Converter={StaticResource BoolToVisibility}}"/>
+                    <Button Content="ĐÃ CÀI ĐÚNG — ĐĂNG NHẬP ĐỂ LƯU" Command="{Binding ConfirmTesterGoldenCommand}"
+                            Margin="0,10,0,0" Padding="28,10" FontSize="22" FontWeight="Bold"
+                            Background="#4CAF50" Foreground="White" BorderBrush="#4CAF50" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- US-34 AC1: máy báo NG — banner đỏ "DÂY NG — <lỗi HỞ/CHẬP>", giữ tới kết quả kế tiếp. -->
+            <Border Background="#B71C1C" BorderBrush="#FF6B63" BorderThickness="0,0,0,2" Padding="12,10"
+                    Visibility="{Binding IsTesterWireNg, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding TesterWireNgText}" FontSize="34" FontWeight="Bold" Foreground="White"
+                           HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+            </Border>
+
+            <!-- US-34 AC3: không đọc được mẫu chuẩn từ máy (đã thử đủ số lần) — khóa quét, tự thử lại khi có HELLO/RESULT kế tiếp. -->
+            <Border Background="#B71C1C" Padding="12,8"
+                    Visibility="{Binding TesterGoldenUnavailable, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Không đọc được mẫu chuẩn từ máy" FontSize="26" FontWeight="Bold" Foreground="White"
+                           HorizontalAlignment="Center"/>
+            </Border>
+
+            <!-- US-34 AC7: firmware cũ chưa gửi NETS — vẫn chạy luồng OK, log không có chi tiết pin. -->
+            <Border Background="#6B4E00" BorderBrush="#FFC107" BorderThickness="0,0,0,2" Padding="12,6"
+                    Visibility="{Binding TesterFirmwareLegacy, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding TesterFirmwareLegacyText}" FontSize="20" FontWeight="Bold"
+                           Foreground="#FFC107" HorizontalAlignment="Center"/>
+            </Border>
         </StackPanel>
 
         <!-- Vùng "số liệu chính" (AC5): tên trạm/công đoạn + số lượng đã scan OK — banner KHÔNG được che vùng này. -->
@@ -197,7 +233,7 @@
                     </StackPanel>
 
                     <!-- US-18 AC1: nút "NG" đỏ, lớn, luôn hiển thị ở trạm có màn hình cảm ứng/chuột — kích hoạt Chế độ Scan NG. -->
-                    <Button Content="NG" Command="{Binding ActivateNgModeCommand}"
+                    <Button Content="NG" Command="{Binding ActivateNgModeCommand}" Visibility="{Binding IsScanNgButtonVisible, Converter={StaticResource BoolToVisibility}}"
                             Margin="0,16,0,0" Padding="32,10" FontSize="24" FontWeight="Bold"
                             Background="#E53935" Foreground="White" BorderBrush="#E53935" HorizontalAlignment="Right"/>
 
@@ -771,6 +807,37 @@
                                     Background="#E53935" Foreground="White" BorderBrush="#E53935"
                                     Command="{Binding ConfirmLabelCancelCommand}"/>
                         </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!--
+          US-37 AC3-AC6: popup "Chờ quét tem NG" — trạm Thông điện Lần 2, máy NGLOCK đang khóa sau NG. Nền tối + khung đỏ (màu trạng thái NG của
+          Andon board, ADR-007). Ô quét ẩn chỉ nhận tem dây lỗi; nút "BỎ QUA QUÉT TEM" chỉ Tổ trưởng (đăng nhập nâng quyền).
+        -->
+        <Grid Grid.RowSpan="4" Background="#CC000000"
+              Visibility="{Binding IsTesterWaitNgTag, Converter={StaticResource BoolToVisibility}}">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="1000" MinWidth="640"
+                    Background="#2B0A0A" BorderBrush="#E53935" BorderThickness="4" CornerRadius="14" ClipToBounds="True">
+                <StackPanel>
+                    <Border Background="#B71C1C" Padding="28,18">
+                        <TextBlock Text="DÂY NG — QUÉT TEM CỦA SỢI DÂY LỖI" FontSize="40" FontWeight="Bold" Foreground="White"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                    </Border>
+                    <StackPanel Margin="36,24,36,30">
+                        <TextBlock Text="{Binding TesterNgPopupDefects}" FontSize="34" FontWeight="Bold" Foreground="#FFB4AE"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding TesterNgPopupStatus}" FontSize="22" Foreground="#D5DAE3"
+                                   HorizontalAlignment="Center" TextAlignment="Center" Margin="0,14,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding TesterNoticeText}" FontSize="26" FontWeight="Bold" Foreground="{Binding TesterNoticeBrush}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" Margin="0,16,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasTesterNotice, Converter={StaticResource BoolToVisibility}}"/>
+                        <Button Content="BỎ QUA QUÉT TEM (TỔ TRƯỞNG)" Margin="0,24,0,0" Padding="26,12" FontSize="20" FontWeight="Bold"
+                                HorizontalAlignment="Center"
+                                Background="#2A3040" Foreground="White" BorderBrush="#E53935" BorderThickness="1.5"
+                                Command="{Binding SkipTesterNgTagCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanSkipTesterNgTag, Converter={StaticResource BoolToVisibility}}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

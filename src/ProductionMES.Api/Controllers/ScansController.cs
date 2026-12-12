@@ -86,6 +86,23 @@ public class ScansController : ControllerBase
     }
 
     /// <summary>
+    /// US-37 AC4/AC5: TĐ2, máy báo NG (NGLOCK) — kiểm tra tem rồi lưu Scan NG + log NG có mã tem trong 1 giao dịch.
+    /// Tem không hợp lệ -> trả kết quả từ chối (không lưu). Idempotent theo (WorkStationId, TesterBootId, TesterSeq). Luôn trả 201.
+    /// </summary>
+    [HttpPost("tester-ng")]
+    public async Task<ActionResult<ScanResultDto>> CreateTesterNgScan([FromBody] CreateTesterScanRequest request, CancellationToken cancellationToken)
+    {
+        var workStationIdClaim = User.FindFirst(StationApiKeyDefaults.WorkStationIdClaimType)?.Value;
+        if (!int.TryParse(workStationIdClaim, out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _scanService.CreateTesterNgScanAsync(workStationId, request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, result);
+    }
+
+    /// <summary>
     /// US-18 AC4: danh sách lý do lỗi đã từng nhập cho đúng công đoạn <paramref name="stageId"/>, dùng làm gợi ý
     /// autocomplete khi nhập lý do Scan NG mới — không bắt buộc chọn từ danh sách này (vẫn free text).
     /// </summary>

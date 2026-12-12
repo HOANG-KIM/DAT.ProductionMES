@@ -20,7 +20,9 @@ public static class ReworkLockCalculator
     public static bool IsLocked(IReadOnlyList<Scan> scansAtTagAndStage, IReadOnlyList<ReworkUnlock> unlocksAtTagAndStage)
     {
         var latestNg = scansAtTagAndStage
-            .Where(s => s.Result == ScanResult.Ng)
+            // US-37 AC9: Ng do MÁY thông điện báo (TĐ2 quét tem dây NG) không khóa rework — dây sửa xong đo lại OK là đủ bằng chứng,
+            // không cần Tổ trưởng mở khóa; vẫn không có bản ghi Ok nên tem bị chặn ở công đoạn sau tới khi đo lại OK.
+            .Where(s => s.Result == ScanResult.Ng && s.TesterMode != TesterMode.Tester)
             .OrderByDescending(s => s.ScannedAtUtc)
             .ThenByDescending(s => s.Id)
             .FirstOrDefault();

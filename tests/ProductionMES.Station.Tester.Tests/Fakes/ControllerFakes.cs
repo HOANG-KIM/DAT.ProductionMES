@@ -127,11 +127,41 @@ public sealed class FakeServerApi : ITesterServerApi
 
     public Func<TesterEvent, Task> OnEvent { get; set; } = _ => Task.CompletedTask;
 
+    public Func<TesterGoldenSave, Task> OnGolden { get; set; } = _ => Task.CompletedTask;
+
+    public Func<TesterTestLogEntry, Task> OnTestLog { get; set; } = _ => Task.CompletedTask;
+
+    /// <summary>Mặc định: trạm chưa có kế hoạch Running -> không cần xác nhận mẫu (US-35 không ảnh hưởng các test cũ).</summary>
+    public Func<Task<TesterGoldenConfirmationState>> OnGetConfirmation { get; set; } =
+        () => Task.FromResult(new TesterGoldenConfirmationState(false, null, string.Empty, null, null, null));
+
+    public Func<string, string, Task> OnConfirmGolden { get; set; } = (_, _) => Task.CompletedTask;
+
+    public Func<TesterScanSave, Task<TesterSaveResult>> OnSaveNg { get; set; } = _ => Task.FromResult(new TesterSaveResult(true, Payload: "ng-payload"));
+
+    public Func<string, TesterTestLogEntry, Task> OnSkipNg { get; set; } = (_, _) => Task.CompletedTask;
+
+    public Func<string, int, Task<TesterLogLookup>> OnLookup { get; set; } = (_, _) => Task.FromResult(new TesterLogLookup(false));
+
+    public List<TesterScanSave> NgSaves { get; } = new();
+
+    public List<(string Token, TesterTestLogEntry Entry)> NgSkips { get; } = new();
+
+    public List<(string Boot, int Seq)> Lookups { get; } = new();
+
+    public int ConfirmationFetches { get; private set; }
+
+    public List<(string Token, string Gm)> ConfirmCalls { get; } = new();
+
     public List<string> Checks { get; } = new();
 
     public List<TesterScanSave> Saves { get; } = new();
 
     public List<TesterEvent> Events { get; } = new();
+
+    public List<TesterGoldenSave> Goldens { get; } = new();
+
+    public List<TesterTestLogEntry> TestLogs { get; } = new();
 
     public Task<TagCheckResult> CheckTagAsync(string tagCode, CancellationToken cancellationToken)
     {
@@ -149,5 +179,47 @@ public sealed class FakeServerApi : ITesterServerApi
     {
         Events.Add(testerEvent);
         return OnEvent(testerEvent);
+    }
+
+    public Task SaveGoldenAsync(TesterGoldenSave golden, CancellationToken cancellationToken)
+    {
+        Goldens.Add(golden);
+        return OnGolden(golden);
+    }
+
+    public Task RecordTestLogAsync(TesterTestLogEntry entry, CancellationToken cancellationToken)
+    {
+        TestLogs.Add(entry);
+        return OnTestLog(entry);
+    }
+
+    public Task<TesterSaveResult> SaveTesterNgScanAsync(TesterScanSave save, CancellationToken cancellationToken)
+    {
+        NgSaves.Add(save);
+        return OnSaveNg(save);
+    }
+
+    public Task SkipNgTagAsync(string supervisorAccessToken, TesterTestLogEntry entry, CancellationToken cancellationToken)
+    {
+        NgSkips.Add((supervisorAccessToken, entry));
+        return OnSkipNg(supervisorAccessToken, entry);
+    }
+
+    public Task<TesterLogLookup> LookupTestLogAsync(string bootId, int seq, CancellationToken cancellationToken)
+    {
+        Lookups.Add((bootId, seq));
+        return OnLookup(bootId, seq);
+    }
+
+    public Task<TesterGoldenConfirmationState> GetGoldenConfirmationAsync(CancellationToken cancellationToken)
+    {
+        ConfirmationFetches++;
+        return OnGetConfirmation();
+    }
+
+    public Task ConfirmGoldenAsync(string supervisorAccessToken, string goldenCrc, CancellationToken cancellationToken)
+    {
+        ConfirmCalls.Add((supervisorAccessToken, goldenCrc));
+        return OnConfirmGolden(supervisorAccessToken, goldenCrc);
     }
 }

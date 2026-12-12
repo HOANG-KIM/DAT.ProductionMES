@@ -19,4 +19,25 @@ public interface ITesterApiClient
 
     /// <summary>US-14 AC12: ghi 1 event log sự kiện máy (API Key trạm).</summary>
     Task RecordEventAsync(RecordTesterEventRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>US-34 AC3: đẩy mẫu chuẩn (GM chưa có trên server) lên server (API Key trạm).</summary>
+    Task SaveGoldenAsync(SaveTesterGoldenRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>US-34 AC1/AC2: ghi 1 dòng log thông điện NG/REJECTED (API Key trạm).</summary>
+    Task RecordTestLogAsync(RecordTesterTestLogRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>US-35: xác nhận mẫu chuẩn còn hiệu lực của trạm cho kế hoạch đang Running (API Key trạm).</summary>
+    Task<TesterGoldenConfirmationStateDto> GetGoldenConfirmationAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>US-35 AC1: lưu xác nhận mẫu chuẩn — Bearer Tổ trưởng của lần đăng nhập này (permission <c>TesterGolden.Confirm</c>).</summary>
+    Task ConfirmGoldenAsync(string goldenCrc, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// US-37 AC6: Tổ trưởng "Bỏ qua quét tem NG" — ghi dòng NG không tem, Bearer Tổ trưởng của lần đăng nhập này (permission <c>Scan.ConfirmReject</c>);
+    /// người duyệt lấy từ token ở server.
+    /// </summary>
+    Task SkipNgTagAsync(RecordTesterTestLogRequest request, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-37 AC8: đã có dòng log cho (BootId, Seq) chưa (API Key trạm).</summary>
+    Task<TesterTestLogLookupDto> LookupTestLogAsync(string bootId, int seq, CancellationToken cancellationToken = default);
 }

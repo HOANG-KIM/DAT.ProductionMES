@@ -49,6 +49,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IScanService, ScanService>();
         services.AddScoped<ITesterStationService, TesterStationService>();
         services.AddScoped<ITesterLabelService, TesterLabelService>();
+        services.AddScoped<ITesterLogService, TesterLogService>();
+        services.AddScoped<ITesterGoldenService, TesterGoldenService>();
+        services.AddScoped<ITesterLogExportService, TesterLogExportService>();
         services.AddScoped<IQrLabelConfigService, QrLabelConfigService>();
         services.AddScoped<IReworkUnlockService, ReworkUnlockService>();
         services.AddScoped<IAndonBoardService, AndonBoardService>();

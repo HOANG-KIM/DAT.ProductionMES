@@ -77,6 +77,7 @@ public static class ProtocolParser
                 "HELLO" => ParseHello(keys),
                 "PONG" => ParsePong(keys),
                 "RESULT" => ParseResultMessage(keys),
+                "GOLDEN" => ParseGolden(keys),
                 "BIND_OK" => TryGetSeq(keys, out var bindOkSeq, out var bindOkErr)
                     ? ParseResult.Success(new BindOkMessage(bindOkSeq))
                     : ParseResult.Invalid(bindOkErr),
@@ -118,7 +119,9 @@ public static class ProtocolParser
             return ParseResult.Invalid("HELLO thiếu BOOT.");
         }
 
-        return ParseResult.Success(new HelloMessage(fw, pins, gm.ToUpperInvariant(), boot.ToUpperInvariant()));
+        // US-37: NGLOCK=1 -> firmware khóa máy khi NG; vắng/khác 1 -> không khóa (tương thích firmware cũ).
+        var ngLock = keys.TryGetValue("NGLOCK", out var ngLockText) && ngLockText == "1";
+        return ParseResult.Success(new HelloMessage(fw, pins, gm.ToUpperInvariant(), boot.ToUpperInvariant(), ngLock));
     }
 
     private static ParseResult ParsePong(Dictionary<string, string> keys)
@@ -153,7 +156,29 @@ public static class ProtocolParser
             return ParseResult.Invalid("RESULT thiếu GM.");
         }
 
-        return ParseResult.Success(new ResultMessage(seq, r.ToUpperInvariant(), gm.ToUpperInvariant()));
+        // NETS vắng mặt (firmware cũ) -> null; NETS= rỗng -> "" (không pin nào thông nhau) — phân biệt được 2 trường hợp (US-34 AC7).
+        keys.TryGetValue("NETS", out var nets);
+        return ParseResult.Success(new ResultMessage(seq, r.ToUpperInvariant(), gm.ToUpperInvariant(), nets));
+    }
+
+    private static ParseResult ParseGolden(Dictionary<string, string> keys)
+    {
+        if (!keys.TryGetValue("GM", out var gm) || gm.Length == 0)
+        {
+            return ParseResult.Invalid("GOLDEN thiếu GM.");
+        }
+
+        if (!keys.TryGetValue("PINS", out var pinsText) || !int.TryParse(pinsText, NumberStyles.None, CultureInfo.InvariantCulture, out var pins))
+        {
+            return ParseResult.Invalid("GOLDEN thiếu hoặc sai PINS.");
+        }
+
+        if (!keys.TryGetValue("NETS", out var nets))
+        {
+            return ParseResult.Invalid("GOLDEN thiếu NETS.");
+        }
+
+        return ParseResult.Success(new GoldenMessage(gm.ToUpperInvariant(), pins, nets));
     }
 
     private static ParseResult ParseBindFail(Dictionary<string, string> keys)
@@ -221,6 +246,7 @@ public static class ProtocolParser
         "WAIT_REMOVE" => MachineState.WaitRemove,
         "BROWSE" => MachineState.Browse,
         "NO_SAMPLE" => MachineState.NoSample,
+        "WAIT_NG" => MachineState.WaitNg,
         _ => MachineState.Unknown,
     };
 

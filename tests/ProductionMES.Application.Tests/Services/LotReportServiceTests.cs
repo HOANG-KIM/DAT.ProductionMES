@@ -15,6 +15,8 @@ public class LotReportServiceTests
     private readonly Mock<IRepository<ProductionPlan>> _productionPlanRepositoryMock = new();
     private readonly Mock<IRepository<ProductionPlanStage>> _productionPlanStageRepositoryMock = new();
     private readonly Mock<IRepository<Scan>> _scanRepositoryMock = new();
+    private readonly Mock<IRepository<TesterTestLog>> _testerLogRepositoryMock = new();
+    private List<TesterTestLog> _testerLogs = new();
     private readonly Mock<IRepository<Line>> _lineRepositoryMock = new();
     private readonly Mock<IRepository<Stage>> _stageRepositoryMock = new();
     private readonly Mock<IRepository<Lot>> _lotRepositoryMock = new();
@@ -26,6 +28,10 @@ public class LotReportServiceTests
         _unitOfWorkMock.Setup(u => u.Repository<ProductionPlan>()).Returns(_productionPlanRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<ProductionPlanStage>()).Returns(_productionPlanStageRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<Scan>()).Returns(_scanRepositoryMock.Object);
+        _unitOfWorkMock.Setup(u => u.Repository<TesterTestLog>()).Returns(_testerLogRepositoryMock.Object);
+        _testerLogRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<TesterTestLog, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Expression<Func<TesterTestLog, bool>> predicate, CancellationToken _) => _testerLogs.Where(predicate.Compile()).ToList());
         _unitOfWorkMock.Setup(u => u.Repository<Line>()).Returns(_lineRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<Stage>()).Returns(_stageRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<Lot>()).Returns(_lotRepositoryMock.Object);
@@ -176,6 +182,41 @@ public class LotReportServiceTests
         Assert.Equal("Lắp ráp", row.StageName);
         Assert.Equal(2, row.OkCount);
         Assert.Equal(1, row.NgCount);
+    }
+
+    // US-34/US-37 (sửa 11/12/2026): trạm thông điện — NG máy báo lấy từ log thông điện (cả trạm chỉ có NG không tem, như TĐ1 toàn NG),
+    // không đếm trùng Scan NG của máy, áp dụng lọc thời gian theo EndedAtUtc.
+    [Fact]
+    public async Task GetLotSummaryAsync_TramThongDien_DemNgTuLogThongDienKhongDemTrungScanNgCuaMay()
+    {
+        SetupPlans(new List<ProductionPlan> { new() { Id = 1, LineId = 1, Lot = "LOT-A", Model = "M1", Customer = "C1" } });
+        SetupPlanStages(new List<ProductionPlanStage>());
+        var t = new DateTime(2026, 12, 11, 8, 0, 0);
+        SetupScans(new List<Scan>
+        {
+            new() { Id = 1, LineId = 1, StageId = 20, Lot = "LOT-A", Result = ScanResult.Ok, TesterMode = TesterMode.Tester, ScannedAtUtc = t },
+            new() { Id = 2, LineId = 1, StageId = 20, Lot = "LOT-A", Result = ScanResult.Ng, TesterMode = TesterMode.Tester, ScannedAtUtc = t },
+        });
+        _testerLogs = new List<TesterTestLog>
+        {
+            new() { LineId = 1, StageId = 10, Lot = "LOT-A", Result = TesterTestResult.Ng, EndedAtUtc = t },               // TĐ1 chỉ có log
+            new() { LineId = 1, StageId = 20, Lot = "LOT-A", Result = TesterTestResult.Ng, TagCode = "B", EndedAtUtc = t }, // trùng Scan NG
+            new() { LineId = 1, StageId = 20, Lot = "LOT-A", Result = TesterTestResult.Ng, EndedAtUtc = t.AddHours(5) },    // ngoài khoảng lọc
+            new() { LineId = 1, StageId = 20, Lot = "LOT-B", Result = TesterTestResult.Ng, EndedAtUtc = t },                // khác Lot
+        };
+        SetupLines(new List<Line> { new() { Id = 1, Name = "Line 1" } });
+        SetupStages(new List<Stage> { new() { Id = 10, Name = "TĐ1" }, new() { Id = 20, Name = "TĐ2" } });
+
+        var result = await _sut.GetLotSummaryAsync("LOT-A", t.AddHours(-1), t.AddHours(1));
+
+        Assert.NotNull(result);
+        Assert.Equal(2, result!.Rows.Count);
+        var td1 = result.Rows.Single(r => r.StageId == 10);
+        Assert.Equal(0, td1.OkCount);
+        Assert.Equal(1, td1.NgCount);
+        var td2 = result.Rows.Single(r => r.StageId == 20);
+        Assert.Equal(1, td2.OkCount);
+        Assert.Equal(1, td2.NgCount);
     }
 
     // AC4: (Line, Công đoạn) có lượt scan nhưng KHÔNG (còn) có ProductionPlanStage nào cấu hình -> vẫn hiển thị dòng (lưới an toàn union).

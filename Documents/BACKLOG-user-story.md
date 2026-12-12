@@ -55,15 +55,17 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-26](./backlog/US-26-theo-doi-tien-do-dong-thung/README.md) | Theo dõi tiến độ đóng thùng ở mức quản lý | ✅ Xong | — | 2026-08-25 |
 | [BUG-01](./backlog/BUG-01-lech-gio-utc-vn/README.md) | Lệch giờ 7 tiếng (UTC/VN) khi hiển thị trên web-admin | ✅ Xong | — | 2026-08-19 |
 | [US-27](./backlog/US-27-xac-nhan-to-truong-truoc-khi-luu-scan-bi-tu-choi/README.md) | Xác nhận Tổ trưởng trước khi lưu lịch sử scan bị từ chối | ✅ Xong | Supersede US-25/AC8 | 2026-08-26 |
-| [US-28](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md) | Barcode/QR trên tem đóng thùng | 🟡 Một phần | Đã code QR + token mới + in Excel/LibreOffice; chưa in thử trên máy in tem thật | 2026-10-09 |
+| [US-28](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md) | Barcode/QR trên tem đóng thùng | 🟡 Một phần | Đã code QR + token mới + in Excel/LibreOffice; chưa in thử trên máy in tem thật | 2026-12-12 |
 | [US-29](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md) | In tem QR tại trạm thông điện sau khi thông điện OK | 🟡 Một phần | Code xong BE/Tester/WPF/web-admin, test pass; in lại cần Tổ trưởng mọi lần (06/11); chưa test máy in USB + máy thông điện thật | 2026-11-06 |
 | [US-30](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md) | Ghi nhớ takt time theo Model | 🟡 Một phần | Backend + Station.Wpf code xong, test Application pass; chưa chạy migration lên DB thật, chưa test tay UI WPF | 2026-11-05 |
 | [US-31](./backlog/US-31-thiet-ke-bo-cuc-tem-qr-thong-dien/README.md) | Thiết kế bố cục tem QR thông điện trong phần mềm + in trực tiếp | 🟡 Một phần | Code + build + test xong; in chọn khổ có sẵn trong driver (06/11); chưa in thử lại trên máy BIXOLON thật | 2026-11-06 |
 | [US-32](./backlog/US-32-revision-bat-buoc-hien-thi-andon-in-tem/README.md) | Revision bắt buộc, hiển thị Andon, in nối sau Model trên tem QR | 🟡 Một phần | Code BE/WPF/web-admin + test pass (522); chưa chạy migration DB thật, chưa test tay WPF/in thật | 2026-12-05 |
-| [US-33](./backlog/US-33-tram-thong-dien-lan-2-khong-in-tem/README.md) | Trạm Thông điện lần 2 — không in tem, quét lại tem lần 1 | ⬜ Chưa làm | Yêu cầu Double Inspection của SELIM | 2026-12-11 |
-| [US-34](./backlog/US-34-ket-qua-ng-chi-tiet-pin-va-log-thong-dien/README.md) | Máy gửi NG + chi tiết pin, App ghi log mọi lượt thông điện | ⬜ Chưa làm | Cần firmware mới (người giao việc tự sửa) | 2026-12-11 |
-| [US-35](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md) | Xác nhận mẫu chuẩn khi áp dụng kế hoạch | ⬜ Chưa làm | — | 2026-12-11 |
-| [US-36](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md) | Xuất log thông điện gửi khách hàng (Excel, theo Lot) | ⬜ Chưa làm | — | 2026-12-11 |
+| [US-33](./backlog/US-33-tram-thong-dien-lan-2-khong-in-tem/README.md) | Trạm Thông điện lần 2 — không in tem, quét lại tem lần 1 | 🟡 Một phần | Đã làm Server + Station.Tester + Station.Wpf + web-admin + test; chưa test máy/firmware thật, migration chưa chạy DB thật, chưa test tay UI | 2026-12-11 |
+| [US-34](./backlog/US-34-ket-qua-ng-chi-tiet-pin-va-log-thong-dien/README.md) | Máy gửi NG + chi tiết pin, App ghi log mọi lượt thông điện | 🟡 Một phần | Đã làm App + Server + web-admin + simulator; chưa test với firmware mới/máy thật, migration chưa chạy DB thật, chưa test tay UI WPF | 2026-12-11 |
+| [US-35](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md) | Xác nhận mẫu chuẩn khi áp dụng kế hoạch | 🟡 Một phần | Đã làm App + Server + test; chưa test firmware/máy thật, migration chưa chạy DB thật, chưa test tay UI WPF | 2026-12-11 |
+| [US-36](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md) | Xuất log thông điện gửi khách hàng (Excel, theo Lot) | 🟡 Một phần | Đã làm Server + web-admin + test (20.000 dòng < 30s); chưa mở file bằng Excel thật/chưa test tay UI | 2026-12-11 |
+| [US-37](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md) | Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log | 🟡 Một phần | Đã làm App (Station.Tester + Station.Wpf popup/nút Tổ trưởng), Server, web-admin, Excel, simulator + test; chưa test máy thật (firmware NGLOCK chưa nạp), chưa test tay UI WPF, migration `AddTesterNgNoTagReason` chưa chạy lên DB | 2026-12-11 |
+| [US-38](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md) | Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp | ⬜ Chưa làm | Story đã duyệt 12/12, chưa code | 2026-12-12 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
@@ -105,10 +107,11 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-29** — In tem QR tại trạm thông điện sau khi thông điện OK (🟡 Một phần) → [chi tiết](./backlog/US-29-in-tem-qr-tai-tram-thong-dien/README.md)
 - **US-31** — Thiết kế bố cục tem QR thông điện trong phần mềm + in trực tiếp (🟡 Một phần) → [chi tiết](./backlog/US-31-thiet-ke-bo-cuc-tem-qr-thong-dien/README.md)
 - **US-32** — Revision bắt buộc, hiển thị Andon, in nối sau Model trên tem QR (🟡 Một phần) → [chi tiết](./backlog/US-32-revision-bat-buoc-hien-thi-andon-in-tem/README.md)
-- **US-33** — Trạm Thông điện lần 2 — không in tem, quét lại tem lần 1 (⬜ Chưa làm) → [chi tiết](./backlog/US-33-tram-thong-dien-lan-2-khong-in-tem/README.md)
-- **US-34** — Máy gửi NG + chi tiết pin, App ghi log mọi lượt thông điện (⬜ Chưa làm) → [chi tiết](./backlog/US-34-ket-qua-ng-chi-tiet-pin-va-log-thong-dien/README.md)
-- **US-35** — Xác nhận mẫu chuẩn khi áp dụng kế hoạch (⬜ Chưa làm) → [chi tiết](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md)
-- **US-36** — Xuất log thông điện gửi khách hàng (Excel, theo Lot) (⬜ Chưa làm) → [chi tiết](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md)
+- **US-33** — Trạm Thông điện lần 2 — không in tem, quét lại tem lần 1 (🟡 Một phần) → [chi tiết](./backlog/US-33-tram-thong-dien-lan-2-khong-in-tem/README.md)
+- **US-34** — Máy gửi NG + chi tiết pin, App ghi log mọi lượt thông điện (🟡 Một phần) → [chi tiết](./backlog/US-34-ket-qua-ng-chi-tiet-pin-va-log-thong-dien/README.md)
+- **US-35** — Xác nhận mẫu chuẩn khi áp dụng kế hoạch (🟡 Một phần) → [chi tiết](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md)
+- **US-36** — Xuất log thông điện gửi khách hàng (Excel, theo Lot) (🟡 Một phần) → [chi tiết](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md)
+- **US-37** — Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log (🟡 Một phần) → [chi tiết](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md)
 
 ## 3.5 Nhóm chức năng: Khôi phục trạng thái & chống mất dữ liệu
 
@@ -137,6 +140,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-25** — Quét tem đóng thùng — đếm số lượng, tự động in tem thùng (🟡 Một phần) → [chi tiết](./backlog/US-25-quet-tem-dong-thung/README.md)
 - **US-26** — Theo dõi tiến độ đóng thùng ở mức quản lý (⬜ Chưa làm) → [chi tiết](./backlog/US-26-theo-doi-tien-do-dong-thung/README.md)
 - **US-28** — Barcode/QR trên tem đóng thùng (🟡 Một phần — chưa in thử trên máy in tem thật) → [chi tiết](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md)
+- **US-38** — Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp (⬜ Chưa làm) → [chi tiết](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md)
 
 ---
 
@@ -210,6 +214,8 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 36. US-35 (Xác nhận mẫu chuẩn) — cần US-34 (bảng mẫu chuẩn, `#GOLDEN`)
 37. US-33 (Trạm Thông điện lần 2) — cần US-34 (REJECTED, NG không dùng Scan NG); song song được với US-35
 38. US-36 (Xuất log gửi khách) — cần US-33 + US-34
+39. US-37 (Khoá máy khi NG, quét tem NG TĐ2) — cần US-33 + US-34 + US-36; App làm trước, firmware nạp sau theo `YC-firmware-khoa-may-khi-NG.md`
+40. US-38 (Thiết kế mẫu tem đóng thùng + in trực tiếp) — cần US-24/US-25/US-28 + US-31 (dùng lại cơ chế in trực tiếp, chọn khổ driver, canh lệch); bổ sung 12/12/2026
 
 *Lý do*: US-29 sửa trực tiếp state machine của US-12 và dùng lại cơ chế in tem đã có của đóng thùng (US-28), nên đặt sau cả 2 nhóm. US-30 nhỏ, không phụ thuộc gì ngoài US-05.
 

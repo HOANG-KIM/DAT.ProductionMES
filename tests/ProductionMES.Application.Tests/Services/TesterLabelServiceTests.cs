@@ -98,6 +98,16 @@ public class TesterLabelServiceTests
 
     // AC10: gọi lại cùng (BootId, Seq) -> đúng mã cũ, KHÔNG cấp số mới.
     [Fact]
+    public async Task IssueAsync_TramLan2_NemBusinessRuleKhongCapTem()
+    {
+        _station.TesterRound = TesterRound.Second;
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.IssueAsync(7, Request()));
+
+        Assert.Empty(_tags);
+    }
+
+    [Fact]
     public async Task IssueAsync_GoiLaiCungBootVaSeq_TraDungMaCuKhongCapSoMoi()
     {
         var first = await _sut.IssueAsync(7, Request(seq: 1));

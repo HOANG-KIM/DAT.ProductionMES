@@ -41,4 +41,10 @@ public interface IScanApiClient
     /// US-12 AC2/AC15: lưu Scan OK gắn kết quả máy thông điện (sau BIND_OK), idempotent theo (BootId, Seq). StationApiKey.
     /// </summary>
     Task<ScanResultDto> CreateTesterScanAsync(CreateTesterScanRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// US-37 AC4/AC5: trạm Thông điện lần 2 lưu NG kèm mã tem (1 giao dịch Scan NG + log NG). Tem không hợp lệ -> <see cref="ScanResultDto.Result"/> khác
+    /// <c>Ng</c>, không lưu gì. StationApiKey.
+    /// </summary>
+    Task<ScanResultDto> CreateTesterNgScanAsync(CreateTesterScanRequest request, CancellationToken cancellationToken = default);
 }

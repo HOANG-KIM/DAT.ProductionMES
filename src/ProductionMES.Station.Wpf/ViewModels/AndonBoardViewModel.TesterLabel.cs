@@ -85,7 +85,7 @@ public partial class AndonBoardViewModel
     private bool isLabelBusy;
 
     /// <summary>AC17: Bypass + chưa có tem chờ dán -> nút "IN TEM" (Tổ trưởng duyệt từng tem).</summary>
-    public bool CanManualPrintLabel => IsTesterBypass && PendingLabel is null && !IsLabelBusy;
+    public bool CanManualPrintLabel => IsTesterBypass && !IsTesterSecondRound && PendingLabel is null && !IsLabelBusy;
 
     /// <summary>AC16: hủy tem Chờ dán khi KHÔNG đang giữ kết quả OK của máy (Ready) hoặc ở Bypass.</summary>
     public bool CanCancelPendingLabel => PendingLabel is not null && !IsLabelBusy

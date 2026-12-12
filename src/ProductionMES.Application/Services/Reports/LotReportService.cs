@@ -96,9 +96,17 @@ public class LotReportService : ILotReportService
                         (fromUtc == null || s.ScannedAtUtc >= fromUtc) && (toUtc == null || s.ScannedAtUtc <= toUtc))
             .ToList();
 
+        // US-34/US-37 (sửa 11/12/2026): NG do máy thông điện báo lấy từ log thông điện (TĐ1 không tem, TĐ2 bỏ qua quét tem/mất link) —
+        // cùng quy tắc với AndonBoardService: NG = Scan NG không phải của máy + log thông điện NG (không đếm trùng Scan NG TesterMode=Tester).
+        var testerNgLogs = (await _unitOfWork.Repository<TesterTestLog>().FindAsync(
+                l => l.Lot == lot && l.Result == TesterTestResult.Ng, cancellationToken))
+            .Where(l => (fromUtc == null || l.EndedAtUtc >= fromUtc) && (toUtc == null || l.EndedAtUtc <= toUtc))
+            .ToList();
+
         // AC4: hợp (union) 2 nguồn (Line, Công đoạn) — xem remarks ở đầu file.
         var pairs = planStages.Select(ps => (ps.LineId, ps.StageId))
             .Concat(scans.Select(s => (s.LineId, s.StageId)))
+            .Concat(testerNgLogs.Select(l => (l.LineId, l.StageId)))
             .Distinct()
             .OrderBy(p => p.LineId).ThenBy(p => p.StageId)
             .ToList();
@@ -123,7 +131,8 @@ public class LotReportService : ILotReportService
         var rows = pairs.Select(p =>
         {
             var okCount = scans.Count(s => s.LineId == p.LineId && s.StageId == p.StageId && s.Result == ScanResult.Ok);
-            var ngCount = scans.Count(s => s.LineId == p.LineId && s.StageId == p.StageId && s.Result == ScanResult.Ng);
+            var ngCount = scans.Count(s => s.LineId == p.LineId && s.StageId == p.StageId && s.Result == ScanResult.Ng && s.TesterMode != TesterMode.Tester)
+                + testerNgLogs.Count(l => l.LineId == p.LineId && l.StageId == p.StageId);
             return new LotStageRowDto
             {
                 LineId = p.LineId,

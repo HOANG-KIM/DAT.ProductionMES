@@ -72,6 +72,15 @@ public class ApplicationDbContext : DbContext
     /// <summary>US-14 AC12: event log sự kiện máy thông điện (VOID_REMOVED, LINK_LOST, SCAN_ON_NG...).</summary>
     public DbSet<TesterEventLog> TesterEventLogs => Set<TesterEventLog>();
 
+    /// <summary>US-34 AC3: mẫu chuẩn (golden) của máy thông điện, 1 dòng mỗi GM.</summary>
+    public DbSet<TesterGoldenSample> TesterGoldenSamples => Set<TesterGoldenSample>();
+
+    /// <summary>US-34 AC4: log thông điện — 1 dòng mỗi kết quả máy (OK/NG/REJECTED).</summary>
+    public DbSet<TesterTestLog> TesterTestLogs => Set<TesterTestLog>();
+
+    /// <summary>US-35 AC4: lịch sử Tổ trưởng xác nhận mẫu chuẩn theo (trạm, kế hoạch).</summary>
+    public DbSet<TesterGoldenConfirmation> TesterGoldenConfirmations => Set<TesterGoldenConfirmation>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

@@ -113,6 +113,12 @@ public class ProductionReportService : IProductionReportService
             s => (s.Result == ScanResult.Ok || s.Result == ScanResult.Ng) && lineIds.Contains(s.LineId) && stageIds.Contains(s.StageId),
             cancellationToken)).ToList();
 
+        // US-34/US-37 (sửa 11/12/2026): NG do máy thông điện báo lấy từ log thông điện (TĐ1 không tem, TĐ2 bỏ qua quét tem/mất link) —
+        // cùng quy tắc với AndonBoardService: NG = Scan NG không phải của máy + log thông điện NG (không đếm trùng Scan NG TesterMode=Tester).
+        var testerNgLogs = (await _unitOfWork.Repository<TesterTestLog>().FindAsync(
+            l => l.Result == TesterTestResult.Ng && lineIds.Contains(l.LineId) && stageIds.Contains(l.StageId),
+            cancellationToken)).ToList();
+
         var rows = new List<ProductionReportRowDto>();
 
         foreach (var (lineId, stageId) in pairs)
@@ -151,7 +157,7 @@ public class ProductionReportService : IProductionReportService
 
                 rows.Add(BuildRow(
                     lineId, lineName, stageId, stageName, runningPlan.Lot, lotGroupPlans,
-                    lineBreakWindows, from: null, at, query, relevantScans));
+                    lineBreakWindows, from: null, at, query, relevantScans, testerNgLogs));
             }
             else
             {
@@ -176,7 +182,7 @@ public class ProductionReportService : IProductionReportService
                 {
                     rows.Add(BuildRow(
                         lineId, lineName, stageId, stageName, lotGroup.Key, lotGroup.ToList(),
-                        lineBreakWindows, from, at, query, relevantScans));
+                        lineBreakWindows, from, at, query, relevantScans, testerNgLogs));
                 }
             }
         }
@@ -198,7 +204,7 @@ public class ProductionReportService : IProductionReportService
     private static ProductionReportRowDto BuildRow(
         int lineId, string lineName, int stageId, string stageName, string lot, IReadOnlyList<ProductionPlan> plans,
         IReadOnlyList<(TimeOnly Start, TimeOnly End)> lineBreakWindows, DateTime? from, DateTime at,
-        ProductionReportQuery query, IReadOnlyList<Scan> relevantScans)
+        ProductionReportQuery query, IReadOnlyList<Scan> relevantScans, IReadOnlyList<TesterTestLog> testerNgLogs)
     {
         var actual = 0;
         var ngCount = 0;
@@ -222,7 +228,12 @@ public class ProductionReportService : IProductionReportService
 
             ngCount += relevantScans.Count(s =>
                 s.ProductionPlanId == productionPlan.Id && s.StageId == stageId && s.Result == ScanResult.Ng &&
+                s.TesterMode != TesterMode.Tester &&
                 (query.FromUtc == null || s.ScannedAtUtc >= query.FromUtc) && s.ScannedAtUtc <= at);
+
+            ngCount += testerNgLogs.Count(l =>
+                l.ProductionPlanId == productionPlan.Id && l.StageId == stageId &&
+                (query.FromUtc == null || l.EndedAtUtc >= query.FromUtc) && l.EndedAtUtc <= at);
         }
 
         return new ProductionReportRowDto

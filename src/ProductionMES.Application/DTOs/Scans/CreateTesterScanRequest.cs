@@ -26,4 +26,13 @@ public class CreateTesterScanRequest
 
     /// <summary>Thời điểm App nhận <c>#RESULT</c> (giờ local PC trạm).</summary>
     public DateTime TestedAt { get; set; }
+
+    /// <summary>
+    /// US-34: <c>NETS</c> đo được của kết quả OK (spec-firmware-app-link.md mục 4.5) — ghi vào dòng log thông điện OK cùng giao dịch
+    /// với <c>Scan</c>. <c>null</c> = firmware cũ không gửi NETS (US-34 AC7).
+    /// </summary>
+    public string? Nets { get; set; }
+
+    /// <summary>US-34: lúc App thấy máy chuyển sang <c>TESTING</c> (giờ local); <c>null</c> -> server tính = <see cref="TestedAt"/> − takt time (cùng cách US-29).</summary>
+    public DateTime? StartedAt { get; set; }
 }

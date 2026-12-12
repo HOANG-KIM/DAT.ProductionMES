@@ -128,6 +128,13 @@ public static class DbSeeder
             // US-31: thiết kế bố cục tem (Admin + Tổ trưởng) và chỉnh lệch in tem theo trạm (Admin + Tổ trưởng).
             (PermissionResource.QrLabelConfig, PermissionAction.Design),
             (PermissionResource.TesterLabel, PermissionAction.Calibrate),
+
+            // US-34 AC6: trang "Log thông điện" — Admin/Manager/Supervisor (cấp 1 lần khi tạo permission, Admin thu hồi được qua UI).
+            (PermissionResource.TesterLog, PermissionAction.View),
+            // US-36: xuất Excel log thông điện gửi khách — Admin/Manager/Supervisor.
+            (PermissionResource.TesterLog, PermissionAction.Export),
+            // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch — Admin/Supervisor/Manager.
+            (PermissionResource.TesterGolden, PermissionAction.Confirm),
         };
 
         var existingPairs = (await dbContext.Permissions
@@ -161,7 +168,9 @@ public static class DbSeeder
                 || p.Resource == PermissionResource.Scan || p.Resource == PermissionResource.Report
                 || p.Resource == PermissionResource.PackingModelConfig || p.Resource == PermissionResource.PackingBox
                 || (p.Resource == PermissionResource.QrLabelConfig && p.Action == PermissionAction.Design)
-                || (p.Resource == PermissionResource.TesterLabel && p.Action == PermissionAction.Calibrate));
+                || (p.Resource == PermissionResource.TesterLabel && p.Action == PermissionAction.Calibrate)
+                || p.Resource == PermissionResource.TesterLog
+                || p.Resource == PermissionResource.TesterGolden);
             rolePermissions.AddRange(newSupervisorPermissions.Select(p => new RolePermission { Role = UserRole.Supervisor, PermissionId = p.Id }));
 
             // Manager: Scan.View (US-10, tra cứu lịch sử scan) + Scan.ConfirmNg (US-18, thay đổi 18/08/2026, xác
@@ -173,7 +182,9 @@ public static class DbSeeder
             // rework", không mở rộng cho Manager như đã làm với ConfirmNg/ConfirmReject.
             var newManagerPermissions = newPermissions.Where(p =>
                 (p.Resource == PermissionResource.Scan && p.Action != PermissionAction.ReworkUnlock)
-                || p.Resource == PermissionResource.Report);
+                || p.Resource == PermissionResource.Report
+                || p.Resource == PermissionResource.TesterLog
+                || p.Resource == PermissionResource.TesterGolden);
             rolePermissions.AddRange(newManagerPermissions.Select(p => new RolePermission { Role = UserRole.Manager, PermissionId = p.Id }));
 
             // Operator: không permission nào (khớp thực tế hiện tại — chưa endpoint nào cho phép role này).

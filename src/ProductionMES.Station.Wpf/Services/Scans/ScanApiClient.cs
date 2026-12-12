@@ -102,6 +102,15 @@ public class ScanApiClient : ApiClientBase, IScanApiClient
         return await SendAsync<ScanResultDto>(httpRequest, cancellationToken);
     }
 
+    public async Task<ScanResultDto> CreateTesterNgScanAsync(CreateTesterScanRequest request, CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/scans/tester-ng")
+        {
+            Content = JsonContent.Create(request, options: JsonDefaults.Options),
+        };
+        return await SendAsync<ScanResultDto>(httpRequest, cancellationToken);
+    }
+
     public async Task<ScanResultDto> CreateTesterScanAsync(CreateTesterScanRequest request, CancellationToken cancellationToken = default)
     {
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/scans/tester")

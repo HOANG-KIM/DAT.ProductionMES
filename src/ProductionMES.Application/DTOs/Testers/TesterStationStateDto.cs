@@ -13,4 +13,7 @@ public class TesterStationStateDto
 
     /// <summary>Công tắc runtime "Đang sử dụng máy thông điện" (<c>WorkStation.TesterEnabled</c>) — mặc định BẬT; chỉ có ý nghĩa khi <see cref="UseArduino"/> = true.</summary>
     public bool TesterEnabled { get; set; }
+
+    /// <summary>US-33: lần thông điện của trạm — Lần 2 không in tem, quét lại tem đã in ở TĐ1.</summary>
+    public ProductionMES.Domain.Enums.TesterRound TesterRound { get; set; } = ProductionMES.Domain.Enums.TesterRound.First;
 }
