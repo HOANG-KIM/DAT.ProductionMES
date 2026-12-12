@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState } from 'react';
 import { PackingModelConfigFormModal } from './PackingModelConfigFormModal';
 import { useDownloadPackingTemplate, usePackingModelConfigs } from './usePackingModelConfigs';
+import { usePackingLabelTemplates } from '../packing-label-templates/usePackingLabelTemplates';
 import { useAuthStore } from '../../store/authStore';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import type { PackingModelConfig } from '../../types/packingModelConfig';
@@ -23,6 +24,8 @@ export function PackingModelConfigListPage() {
   const [editingConfig, setEditingConfig] = useState<PackingModelConfig | null>(null);
 
   const existingModels = useMemo(() => (configsQuery.data ?? []).map((c) => c.model), [configsQuery.data]);
+  const labelTemplatesQuery = usePackingLabelTemplates(true);
+  const labelTemplateNames = useMemo(() => new Map((labelTemplatesQuery.data ?? []).map((t) => [t.id, t.name])), [labelTemplatesQuery.data]);
 
   const openCreateForm = () => {
     setEditingConfig(null);
@@ -70,7 +73,13 @@ export function PackingModelConfigListPage() {
       title: 'Mẫu tem',
       dataIndex: 'hasTemplate',
       key: 'hasTemplate',
-      render: (hasTemplate: boolean) => <Tag color={hasTemplate ? 'green' : 'default'}>{hasTemplate ? 'Đã có' : 'Chưa có'}</Tag>,
+      // US-38/AC1: Model dùng mẫu Thiết kế -> hiện tên mẫu trong thư viện; Excel -> có/chưa có file như cũ.
+      render: (hasTemplate: boolean, config: PackingModelConfig) =>
+        config.labelTemplateType === 'Designed' ? (
+          <Tag color="blue">Thiết kế: {labelTemplateNames.get(config.packingLabelTemplateId ?? -1) ?? `#${config.packingLabelTemplateId}`}</Tag>
+        ) : (
+          <Tag color={hasTemplate ? 'green' : 'default'}>{hasTemplate ? 'Excel: đã có' : 'Excel: chưa có'}</Tag>
+        ),
     },
     {
       title: 'Thao tác',

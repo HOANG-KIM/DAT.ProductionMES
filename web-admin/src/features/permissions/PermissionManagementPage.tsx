@@ -26,6 +26,8 @@ const RESOURCE_LABELS: Record<PermissionResource, string> = {
   QrLabelConfig: 'Cấu hình tem QR',
   TesterLog: 'Log thông điện',
   TesterGolden: 'Mẫu chuẩn máy thông điện',
+  PackingLabelTemplate: 'Mẫu tem đóng thùng',
+  PackingLabel: 'Tem thùng tại trạm',
 };
 
 const ACTION_LABELS: Record<PermissionAction, string> = {

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { InboxOutlined } from '@ant-design/icons';
-import { Alert, AutoComplete, Collapse, Form, Input, InputNumber, message, Modal, Table, Typography, Upload } from 'antd';
+import { Alert, AutoComplete, Collapse, Form, Input, InputNumber, message, Modal, Radio, Select, Table, Typography, Upload } from 'antd';
 import type { AxiosError } from 'axios';
 import type { RcFile } from 'antd/es/upload/interface';
 import { useEffect, useState } from 'react';
@@ -12,6 +12,7 @@ import {
   useUpdatePackingModelConfig,
   useUploadPackingTemplate,
 } from './usePackingModelConfigs';
+import { usePackingLabelTemplates } from '../packing-label-templates/usePackingLabelTemplates';
 import type { PackingModelConfig, PackingTemplateWarning } from '../../types/packingModelConfig';
 
 /** Đối chiếu FluentValidation `CreatePackingModelConfigRequestValidator`/`UpdatePackingModelConfigRequestValidator` (backend, AC7). */
@@ -21,6 +22,12 @@ const packingModelConfigSchema = z.object({
   grossWeight: z.number().positive('Khối lượng phải lớn hơn 0').nullable(),
   partName: z.string().min(1, 'Tên sản phẩm không được để trống').max(200, 'Tên sản phẩm tối đa 200 ký tự'),
   manufacturer: z.string().max(200, 'Nhà sản xuất tối đa 200 ký tự').nullable(),
+  // US-38/AC1: loại mẫu tem; Thiết kế bắt buộc chọn 1 mẫu trong thư viện.
+  labelTemplateType: z.enum(['Excel', 'Designed']),
+  packingLabelTemplateId: z.number().nullable(),
+}).refine((v) => v.labelTemplateType !== 'Designed' || v.packingLabelTemplateId !== null, {
+  message: 'Chọn 1 mẫu tem Thiết kế',
+  path: ['packingLabelTemplateId'],
 });
 
 type PackingModelConfigFormValues = z.infer<typeof packingModelConfigSchema>;
@@ -31,6 +38,8 @@ const EMPTY_VALUES: PackingModelConfigFormValues = {
   grossWeight: null,
   partName: '',
   manufacturer: '',
+  labelTemplateType: 'Excel',
+  packingLabelTemplateId: null,
 };
 
 interface PackingModelConfigFormModalProps {
@@ -55,12 +64,14 @@ export function PackingModelConfigFormModal({ open, editingConfig, existingModel
   const updateMutation = useUpdatePackingModelConfig();
   const uploadMutation = useUploadPackingTemplate();
   const { data: templateTokens = [] } = usePackingTemplateTokens();
+  const { data: labelTemplates = [] } = usePackingLabelTemplates(false);
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   const {
     control,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm<PackingModelConfigFormValues>({
     resolver: zodResolver(packingModelConfigSchema),
@@ -77,6 +88,8 @@ export function PackingModelConfigFormModal({ open, editingConfig, existingModel
               grossWeight: editingConfig.grossWeight,
               partName: editingConfig.partName,
               manufacturer: editingConfig.manufacturer ?? '',
+              labelTemplateType: editingConfig.labelTemplateType ?? 'Excel',
+              packingLabelTemplateId: editingConfig.packingLabelTemplateId ?? null,
             }
           : EMPTY_VALUES,
       );
@@ -97,6 +110,8 @@ export function PackingModelConfigFormModal({ open, editingConfig, existingModel
             grossWeight: values.grossWeight,
             partName: values.partName,
             manufacturer: values.manufacturer || null,
+            labelTemplateType: values.labelTemplateType,
+            packingLabelTemplateId: values.labelTemplateType === 'Designed' ? values.packingLabelTemplateId : null,
           },
         });
       } else {
@@ -106,6 +121,8 @@ export function PackingModelConfigFormModal({ open, editingConfig, existingModel
           grossWeight: values.grossWeight,
           partName: values.partName,
           manufacturer: values.manufacturer || null,
+          labelTemplateType: values.labelTemplateType,
+          packingLabelTemplateId: values.labelTemplateType === 'Designed' ? values.packingLabelTemplateId : null,
         });
       }
       onClose();
@@ -207,6 +224,34 @@ export function PackingModelConfigFormModal({ open, editingConfig, existingModel
 
         <Form.Item label="Nhà sản xuất (không bắt buộc)" validateStatus={errors.manufacturer ? 'error' : ''} help={errors.manufacturer?.message}>
           <Controller name="manufacturer" control={control} render={({ field }) => <Input {...field} value={field.value ?? ''} />} />
+        </Form.Item>
+
+        <Form.Item label="Loại mẫu tem" validateStatus={errors.packingLabelTemplateId ? 'error' : ''} help={errors.packingLabelTemplateId?.message}>
+          <Controller
+            name="labelTemplateType"
+            control={control}
+            render={({ field }) => (
+              <Radio.Group value={field.value} onChange={(e) => field.onChange(e.target.value)}>
+                <Radio value="Excel">Excel (file .xlsx tải lên)</Radio>
+                <Radio value="Designed">Thiết kế (mẫu trong thư viện, in trực tiếp)</Radio>
+              </Radio.Group>
+            )}
+          />
+          {watch('labelTemplateType') === 'Designed' && (
+            <Controller
+              name="packingLabelTemplateId"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  style={{ width: '100%', marginTop: 8 }}
+                  placeholder="Chọn mẫu tem trong thư viện (menu Mẫu tem đóng thùng)"
+                  value={field.value}
+                  onChange={(v) => field.onChange(v)}
+                  options={labelTemplates.map((t) => ({ value: t.id, label: `${t.name} (${t.labelWidthMm} × ${t.labelHeightMm} mm)` }))}
+                />
+              )}
+            />
+          )}
         </Form.Item>
 
         <Form.Item label="Mẫu tem in (template .xlsx)">
