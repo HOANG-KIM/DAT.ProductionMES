@@ -212,6 +212,8 @@ public partial class App : Application
         // US-31: tem thiết kế trạm tự vẽ + in (GDI+), canh tem tại trạm.
         services.AddSingleton<IDesignedLabelPrinter, DesignedLabelPrinter>();
         services.AddSingleton<ITesterLabelCalibrationService, TesterLabelCalibrationService>();
+        // US-38/AC6: tem thùng mẫu Thiết kế in trực tiếp (GDI+), dùng chung semaphore in tuần tự trong 1 instance.
+        services.AddSingleton<IPackingDesignedLabelPrinter, PackingDesignedLabelPrinter>();
         services.AddSingleton<IPackingLabelPrintService, PackingLabelPrintService>();
 
         // US-11/US-12/US-14: máy thông điện ESP32. Cấu hình COM cục bộ ở section "Tester" của appsettings.json (Options
@@ -265,6 +267,8 @@ public partial class App : Application
         services.AddTransient<PackingModelConfigViewModel>();
         services.AddTransient<TesterLabelCalibrationPage>();
         services.AddTransient<TesterLabelCalibrationViewModel>();
+        services.AddTransient<PackingLabelCalibrationPage>();
+        services.AddTransient<PackingLabelCalibrationViewModel>();
         services.AddTransient<StationConfigPage>();
         services.AddTransient<StationConfigViewModel>();
         services.AddTransient<LoginDialog>();
