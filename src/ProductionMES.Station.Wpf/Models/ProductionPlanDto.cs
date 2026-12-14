@@ -27,6 +27,9 @@ public class ProductionPlanDto
     /// <summary>US-39: công đoạn mà <see cref="OperatorNames"/> thuộc về (server echo lại stageId đã gửi).</summary>
     public int? StageId { get; set; }
 
+    /// <summary>US-40: trạng thái vòng đời tại công đoạn <see cref="StageId"/> (chưa có bản ghi = Draft); null nếu không gửi stageId.</summary>
+    public PlanStatus? PlanStatus { get; set; }
+
     public decimal StandardQuantityPerHour { get; set; }
 
     /// <summary>

@@ -14,7 +14,10 @@ public interface IProductionPlanStageApiClient
         int lineId, int stageId, bool includeClosed = false, CancellationToken cancellationToken = default);
 
     /// <param name="testerLabelTemplateId">US-29 AC9: template tem QR cho công đoạn có trạm thông điện (bắt buộc ở lần áp dụng đầu — server kiểm tra).</param>
-    Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, int? testerLabelTemplateId = null, CancellationToken cancellationToken = default);
+    /// <summary>US-05b AC6: <paramref name="pauseCurrentRunning"/> = true (chỉ gửi sau khi Tổ trưởng xác nhận) để server tự Tạm dừng kế hoạch đang chạy ở công đoạn này.</summary>
+    Task<ProductionPlanStageDto> ApplyAsync(
+        int productionPlanId, int stageId, int? testerLabelTemplateId = null, bool pauseCurrentRunning = false,
+        CancellationToken cancellationToken = default);
 
     Task<ProductionPlanStageDto> PauseAsync(int productionPlanId, int stageId, CancellationToken cancellationToken = default);
 

@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Globalization;
+using System.Windows.Data;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
@@ -64,6 +66,21 @@ public partial class PlanSettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private ProductionPlanDto? selectedPlan;
+
+    /// <summary>US-40 AC4: ô tìm kiếm — lọc ngay trên client theo Khách hàng / Model / Lot (xem <see cref="PlanSearchFilter"/>).</summary>
+    [ObservableProperty]
+    private string searchText = string.Empty;
+
+    /// <summary>US-40 AC1: mặc định server ẩn kế hoạch đã Hoàn thành/Đã đóng tại công đoạn của trạm; bật để xem lại.</summary>
+    [ObservableProperty]
+    private bool includeClosed;
+
+    /// <summary>US-40 AC6: "Hiển thị X / Y kế hoạch" — X sau khi lọc tìm kiếm, Y = số kế hoạch đã nạp từ server.</summary>
+    [ObservableProperty]
+    private string planCountText = string.Empty;
+
+    /// <summary>US-40: trạm có cấu hình công đoạn (<see cref="StationOptions.StageId"/>) thì mới có trạng thái để lọc/hiển thị.</summary>
+    public bool HasStationStage => _stageId > 0;
 
     [ObservableProperty]
     private string formTitle = "Tạo kế hoạch mới";
@@ -354,6 +371,36 @@ public partial class PlanSettingsViewModel : ObservableObject
         AvailableLines = new ObservableCollection<LineDto>(items);
     }
 
+    /// <summary>US-40 AC4: gắn bộ lọc tìm kiếm vào view mặc định của danh sách mới (DataGrid bind cùng view này).</summary>
+    partial void OnPlansChanged(ObservableCollection<ProductionPlanDto>? oldValue, ObservableCollection<ProductionPlanDto> newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.CollectionChanged -= OnPlansCollectionChanged;
+        }
+
+        newValue.CollectionChanged += OnPlansCollectionChanged;
+        CollectionViewSource.GetDefaultView(newValue).Filter = item =>
+            item is ProductionPlanDto p && PlanSearchFilter.Matches(SearchText, p.Customer, p.Model, p.Lot);
+        UpdatePlanCountText();
+    }
+
+    private void OnPlansCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdatePlanCountText();
+
+    partial void OnSearchTextChanged(string value)
+    {
+        CollectionViewSource.GetDefaultView(Plans).Refresh();
+        UpdatePlanCountText();
+    }
+
+    partial void OnIncludeClosedChanged(bool value) => _ = LoadAsync();
+
+    private void UpdatePlanCountText()
+    {
+        var visible = CollectionViewSource.GetDefaultView(Plans).Cast<object>().Count();
+        PlanCountText = $"Hiển thị {visible} / {Plans.Count} kế hoạch";
+    }
+
     [RelayCommand]
     private async Task LoadAsync()
     {
@@ -362,7 +409,8 @@ public partial class PlanSettingsViewModel : ObservableObject
         try
         {
             // US-39 AC2: kèm stageId của trạm để mỗi kế hoạch mang người vận hành của ĐÚNG công đoạn này.
-            var items = await _apiClient.GetAllAsync(_stageId > 0 ? _stageId : null);
+            // US-40: server đã lọc (ẩn kế hoạch đã kết thúc tại công đoạn trạm) và sắp xếp (Running → Paused → mới nhất).
+            var items = await _apiClient.GetAllAsync(_stageId > 0 ? _stageId : null, IncludeClosed);
             Plans = new ObservableCollection<ProductionPlanDto>(items);
         }
         catch (ApiException ex)
@@ -612,7 +660,7 @@ public partial class PlanSettingsViewModel : ObservableObject
         try
         {
             var created = await _apiClient.CreateAsync(request);
-            Plans.Add(created);
+            Plans.Insert(0, created); // US-40: kế hoạch vừa tạo hiện ngay đầu danh sách (danh sách sắp mới nhất trước).
             StatusMessage = $"✓ Đã tạo kế hoạch {created.Lot}.";
             New();
         }

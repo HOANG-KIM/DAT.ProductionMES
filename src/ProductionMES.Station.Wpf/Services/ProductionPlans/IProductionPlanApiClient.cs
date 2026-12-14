@@ -6,7 +6,9 @@ namespace ProductionMES.Station.Wpf.Services.ProductionPlans;
 public interface IProductionPlanApiClient
 {
     /// <summary>US-39: <paramref name="stageId"/> = công đoạn của trạm, để server kèm người vận hành của đúng công đoạn đó.</summary>
-    Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(int? stageId = null, CancellationToken cancellationToken = default);
+    /// <summary>US-40: có <paramref name="stageId"/> thì server mặc định ẩn kế hoạch đã Completed/Cancelled tại công đoạn đó, trừ khi <paramref name="includeClosed"/>.</summary>
+    Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(
+        int? stageId = null, bool includeClosed = false, CancellationToken cancellationToken = default);
 
     Task<ProductionPlanDto> CreateAsync(CreateProductionPlanRequest request, CancellationToken cancellationToken = default);
 

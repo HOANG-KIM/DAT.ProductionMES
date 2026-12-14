@@ -332,31 +332,47 @@ public class ProductionPlanService : IProductionPlanService
         return productionPlan is null ? null : await ToDtoAsync(productionPlan, stageId, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(int? stageId = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(
+        int? stageId = null, bool includeClosed = false, CancellationToken cancellationToken = default)
     {
-        var productionPlans = await _unitOfWork.Repository<ProductionPlan>().GetAllAsync(cancellationToken);
-        if (productionPlans.Count == 0)
+        IEnumerable<ProductionPlan> productionPlans = await _unitOfWork.Repository<ProductionPlan>().GetAllAsync(cancellationToken);
+
+        // US-39: người vận hành của công đoạn được hỏi (nếu có) — 1 truy vấn cho toàn bộ danh sách.
+        // US-40: cùng truy vấn đó cho trạng thái vòng đời tại công đoạn này (chưa có bản ghi = Draft, giống US-05b).
+        var planStageByPlanId = new Dictionary<int, ProductionPlanStage>();
+        if (stageId is { } sid)
+        {
+            var planStages = await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(x => x.StageId == sid, cancellationToken);
+            planStageByPlanId = planStages.ToDictionary(x => x.ProductionPlanId);
+        }
+
+        PlanStatus? StatusOf(ProductionPlan plan) => stageId is null
+            ? null
+            : planStageByPlanId.TryGetValue(plan.Id, out var planStage) ? planStage.PlanStatus : PlanStatus.Draft;
+
+        // US-40 AC1: mặc định ẩn kế hoạch đã kết thúc vòng đời (Completed/Cancelled) tại công đoạn của trạm. Không
+        // gửi stageId thì không có trạng thái để xét -> không lọc (giữ hành vi cũ cho client khác).
+        if (stageId is not null && !includeClosed)
+        {
+            productionPlans = productionPlans.Where(p => StatusOf(p) is not (PlanStatus.Completed or PlanStatus.Cancelled));
+        }
+
+        var visiblePlans = PlanListOrdering.Order(productionPlans, StatusOf, p => p.StartTime, p => p.Id).ToList();
+        if (visiblePlans.Count == 0)
         {
             return Array.Empty<ProductionPlanDto>();
         }
 
         // AC9/US-21a: tra "Tổng số lượng Lot" theo tập hợp Code, tránh N+1 khi liệt kê nhiều kế hoạch cùng lúc.
-        var codes = productionPlans.Select(p => p.Lot).Distinct().ToList();
+        var codes = visiblePlans.Select(p => p.Lot).Distinct().ToList();
         var lotByCode = await _lotService.GetByCodesAsync(codes, cancellationToken);
 
-        // US-39: người vận hành của công đoạn được hỏi (nếu có) — 1 truy vấn cho toàn bộ danh sách.
-        var operatorNamesByPlanId = new Dictionary<int, string>();
-        if (stageId is { } sid)
-        {
-            var planStages = await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(x => x.StageId == sid, cancellationToken);
-            operatorNamesByPlanId = planStages.ToDictionary(x => x.ProductionPlanId, x => x.OperatorNames);
-        }
-
-        return productionPlans.Select(p => ToDto(
+        return visiblePlans.Select(p => ToDto(
             p,
             lotByCode.TryGetValue(p.Lot, out var lotDto) ? lotDto.TotalQuantity : null,
             stageId,
-            operatorNamesByPlanId.TryGetValue(p.Id, out var names) ? names : string.Empty)).ToList();
+            planStageByPlanId.TryGetValue(p.Id, out var planStage) ? planStage.OperatorNames : string.Empty,
+            StatusOf(p))).ToList();
     }
 
     /// <summary>
@@ -387,17 +403,21 @@ public class ProductionPlanService : IProductionPlanService
     {
         var lotDto = await _lotService.GetByCodeAsync(productionPlan.Lot, cancellationToken);
         var operatorNames = string.Empty;
+        PlanStatus? planStatus = null;
         if (stageId is { } sid)
         {
-            operatorNames = (await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
+            var planStage = (await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
                     x => x.ProductionPlanId == productionPlan.Id && x.StageId == sid, cancellationToken))
-                .FirstOrDefault()?.OperatorNames ?? string.Empty;
+                .FirstOrDefault();
+            operatorNames = planStage?.OperatorNames ?? string.Empty;
+            planStatus = planStage?.PlanStatus ?? PlanStatus.Draft; // US-40
         }
 
-        return ToDto(productionPlan, lotDto?.TotalQuantity, stageId, operatorNames);
+        return ToDto(productionPlan, lotDto?.TotalQuantity, stageId, operatorNames, planStatus);
     }
 
-    private static ProductionPlanDto ToDto(ProductionPlan productionPlan, int? lotTotalQuantity, int? stageId, string operatorNames) => new()
+    private static ProductionPlanDto ToDto(
+        ProductionPlan productionPlan, int? lotTotalQuantity, int? stageId, string operatorNames, PlanStatus? planStatus) => new()
     {
         Id = productionPlan.Id,
         LineId = productionPlan.LineId,
@@ -410,6 +430,7 @@ public class ProductionPlanService : IProductionPlanService
         StartTime = productionPlan.StartTime,
         OperatorNames = operatorNames,
         StageId = stageId,
+        PlanStatus = planStatus,
         StandardQuantityPerHour = productionPlan.TaktTimeSeconds > 0 ? Math.Round(SecondsPerHour / productionPlan.TaktTimeSeconds, 2) : 0,
         LotTotalQuantity = lotTotalQuantity,
     };

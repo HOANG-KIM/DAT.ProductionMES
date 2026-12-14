@@ -30,7 +30,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-04a](./backlog/US-04a-quan-ly-api-key-theo-tram/README.md) | Quản lý API Key theo trạm | ✅ Xong | — | 2026-08-14 |
 | [US-05](./backlog/US-05-tao-cap-nhat-ke-hoach-san-xuat/README.md) | Tạo/cập nhật kế hoạch sản xuất | ✅ Xong | — | 2026-08-19 |
 | [US-05a](./backlog/US-05a-vong-doi-trang-thai-ke-hoach/README.md) | Vòng đời trạng thái kế hoạch theo công đoạn | ✅ Xong | — | 2026-08-17 |
-| [US-05b](./backlog/US-05b-chon-ap-dung-ke-hoach/README.md) | Chọn & áp dụng kế hoạch tại trạm | ✅ Xong | — | 2026-08-17 |
+| [US-05b](./backlog/US-05b-chon-ap-dung-ke-hoach/README.md) | Chọn & áp dụng kế hoạch tại trạm | ✅ Xong | Bổ sung 14/12/2026 AC6: bấm Áp dụng khi công đoạn đang chạy kế hoạch khác thì hỏi xác nhận, tự Tạm dừng kế hoạch cũ (cần cả quyền Tạm dừng). Người giao việc đã test OK 14/12/2026 | 2026-12-14 |
 | [US-06](./backlog/US-06-san-luong-chuan-theo-gio/README.md) | Tính sản lượng chuẩn theo giờ | ✅ Xong | — | 2026-08-14 |
 | [US-07](./backlog/US-07-scan-tem-tai-tram/README.md) | Scan tem tại trạm (luồng cơ bản) | ✅ Xong | — | 2026-08-26 |
 | [US-08](./backlog/US-08-kiem-tra-hop-le-khi-scan/README.md) | Kiểm tra hợp lệ khi scan | ✅ Xong | — | 2026-08-14 |
@@ -67,6 +67,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-37](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md) | Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log | 🟡 Một phần | Đã làm App (Station.Tester + Station.Wpf popup/nút Tổ trưởng), Server, web-admin, Excel, simulator + test; chưa test máy thật (firmware NGLOCK chưa nạp), chưa test tay UI WPF, migration `AddTesterNgNoTagReason` chưa chạy lên DB | 2026-12-11 |
 | [US-38](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md) | Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp | 🟡 Một phần | Code BE/WPF/web-admin + test pass (670 + 353); chưa chạy migration DB thật, chưa in thử máy in thật | 2026-12-12 |
 | [US-39](./backlog/US-39-nguoi-van-hanh-theo-cong-doan/README.md) | Người vận hành theo từng công đoạn của kế hoạch (không dùng chung cả kế hoạch) | 🟡 Một phần | Bổ sung 14/12/2026: sửa lỗi sửa người vận hành ở 1 trạm làm đổi cả công đoạn khác; chuyển `OperatorNames` xuống `ProductionPlanStage` + migration copy dữ liệu. Backend + Station.Wpf + test xong; chưa chạy migration trên DB thật, chưa nghiệm thu trên trạm | 2026-12-14 |
+| [US-40](./backlog/US-40-loc-sap-xep-danh-sach-ke-hoach/README.md) | Lọc, sắp xếp, tìm kiếm danh sách kế hoạch (tab Cài đặt + Chọn kế hoạch) | ✅ Xong | Bổ sung 14/12/2026: ẩn kế hoạch đã kết thúc tại công đoạn trạm, Running/Paused lên đầu rồi mới nhất, ô tìm kiếm, cột trạng thái có màu. Người giao việc đã test OK 14/12/2026 | 2026-12-14 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
@@ -89,6 +90,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 - **US-06** — Tính sản lượng chuẩn theo giờ (✅ Xong) → [chi tiết](./backlog/US-06-san-luong-chuan-theo-gio/README.md)
 - **US-30** — Ghi nhớ takt time theo Model (🟡 Một phần) → [chi tiết](./backlog/US-30-ghi-nho-takt-time-theo-model/README.md)
 - **US-39** — Người vận hành theo từng công đoạn của kế hoạch (🟡 Một phần) → [chi tiết](./backlog/US-39-nguoi-van-hanh-theo-cong-doan/README.md)
+- **US-40** — Lọc, sắp xếp, tìm kiếm danh sách kế hoạch (✅ Xong) → [chi tiết](./backlog/US-40-loc-sap-xep-danh-sach-ke-hoach/README.md)
 
 ## 3.3 Nhóm chức năng: Scan tem & theo dõi sản xuất
 
@@ -219,6 +221,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 39. US-37 (Khoá máy khi NG, quét tem NG TĐ2) — cần US-33 + US-34 + US-36; App làm trước, firmware nạp sau theo `YC-firmware-khoa-may-khi-NG.md`
 40. US-38 (Thiết kế mẫu tem đóng thùng + in trực tiếp) — cần US-24/US-25/US-28 + US-31 (dùng lại cơ chế in trực tiếp, chọn khổ driver, canh lệch); bổ sung 12/12/2026
 41. US-39 (Người vận hành theo công đoạn) — cần US-05/US-05a/US-05b + US-03; đụng Scan snapshot (US-10), Andon, log thông điện (US-34), tem đóng thùng (US-28/US-38); cần backup DB + migration copy dữ liệu; bổ sung 14/12/2026
+42. US-40 (Lọc, sắp xếp, tìm kiếm danh sách kế hoạch) — cần US-05/US-05a/US-05b + US-39 (`stageId` ở `GET production-plans`); không đổi schema DB; bổ sung 14/12/2026
 
 *Lý do*: US-29 sửa trực tiếp state machine của US-12 và dùng lại cơ chế in tem đã có của đóng thùng (US-28), nên đặt sau cả 2 nhóm. US-30 nhỏ, không phụ thuộc gì ngoài US-05.
 

@@ -20,11 +20,13 @@ public class ProductionPlanStageApiClient : ApiClientBase, IProductionPlanStageA
         return await SendAsync<IReadOnlyList<ProductionPlanStageSelectionDto>>(request, cancellationToken);
     }
 
-    public async Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, int? testerLabelTemplateId = null, CancellationToken cancellationToken = default)
+    public async Task<ProductionPlanStageDto> ApplyAsync(
+        int productionPlanId, int stageId, int? testerLabelTemplateId = null, bool pauseCurrentRunning = false,
+        CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"api/v1/production-plans/{productionPlanId}/stages/{stageId}/apply")
         {
-            Content = JsonContent.Create(new { testerLabelTemplateId }, options: JsonDefaults.Options),
+            Content = JsonContent.Create(new { testerLabelTemplateId, pauseCurrentRunning }, options: JsonDefaults.Options),
         };
         return await SendAsync<ProductionPlanStageDto>(request, cancellationToken);
     }
