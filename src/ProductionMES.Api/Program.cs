@@ -235,6 +235,8 @@ try
         AddPermissionPolicy(PermissionPolicies.TesterLogView, PermissionResource.TesterLog, PermissionAction.View);
         AddPermissionPolicy(PermissionPolicies.TesterLogExport, PermissionResource.TesterLog, PermissionAction.Export);
         AddPermissionPolicy(PermissionPolicies.TesterGoldenConfirm, PermissionResource.TesterGolden, PermissionAction.Confirm);
+        AddPermissionPolicy(PermissionPolicies.PackingLabelTemplateDesign, PermissionResource.PackingLabelTemplate, PermissionAction.Design);
+        AddPermissionPolicy(PermissionPolicies.PackingLabelCalibrate, PermissionResource.PackingLabel, PermissionAction.Calibrate);
     });
     builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
@@ -303,6 +305,17 @@ try
         catch (Exception ex)
         {
             Log.Warning(ex, "Không seed được Permission/RolePermission mặc định (có thể do chưa kết nối được MySQL).");
+        }
+
+        // US-38/AC2: mẫu tem đóng thùng "SELIM HQ 80x45" dựng sẵn (chỉ khi thư viện còn trống).
+        try
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await DbSeeder.SeedPackingLabelSampleTemplateAsync(dbContext);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Không seed được mẫu tem đóng thùng dựng sẵn (có thể do chưa chạy migration US-38).");
         }
     }
 

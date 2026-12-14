@@ -296,4 +296,75 @@ public class PackingModelConfigServiceTests
         Assert.Single(result);
         Assert.Equal("ABC-123", result[0]);
     }
+
+    private PackingModelConfig SetupExisting(Domain.Enums.PackingLabelTemplateType type = Domain.Enums.PackingLabelTemplateType.Excel, int? templateId = null)
+    {
+        var existing = new PackingModelConfig
+        {
+            Id = 1, Model = "ABC-123", ModelNormalized = "ABC-123", PackingQuantity = 10, PartName = "A",
+            LabelTemplateType = type, PackingLabelTemplateId = templateId,
+        };
+        _repositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+        return existing;
+    }
+
+    private void SetupTemplate(int id, bool isActive)
+    {
+        var templateRepository = new Mock<IRepository<PackingLabelTemplate>>();
+        templateRepository.Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PackingLabelTemplate { Id = id, Name = "T", IsActive = isActive });
+        _unitOfWorkMock.Setup(u => u.Repository<PackingLabelTemplate>()).Returns(templateRepository.Object);
+    }
+
+    // US-38/AC1 — client cũ (Station.Wpf) không gửi loại mẫu -> giữ nguyên mẫu Thiết kế đang chọn.
+    [Fact]
+    public async Task UpdateAsync_KhongGuiLoaiMauTem_GiuNguyenMauDangChon()
+    {
+        var existing = SetupExisting(Domain.Enums.PackingLabelTemplateType.Designed, 5);
+
+        await _sut.UpdateAsync(1, new UpdatePackingModelConfigRequest { PackingQuantity = 20, PartName = "A" }, "admin");
+
+        Assert.Equal(Domain.Enums.PackingLabelTemplateType.Designed, existing.LabelTemplateType);
+        Assert.Equal(5, existing.PackingLabelTemplateId);
+    }
+
+    // US-38/AC1 — chọn mẫu Thiết kế đang dùng -> lưu; mẫu đã ngừng dùng hoặc không chọn mẫu -> từ chối.
+    [Fact]
+    public async Task UpdateAsync_ChonMauThietKe_KiemTraMauDangDung()
+    {
+        var existing = SetupExisting();
+        SetupTemplate(5, isActive: true);
+
+        await _sut.UpdateAsync(1, new UpdatePackingModelConfigRequest
+        {
+            PackingQuantity = 10, PartName = "A", LabelTemplateType = Domain.Enums.PackingLabelTemplateType.Designed, PackingLabelTemplateId = 5,
+        }, "admin");
+        Assert.Equal(5, existing.PackingLabelTemplateId);
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.UpdateAsync(1, new UpdatePackingModelConfigRequest
+        {
+            PackingQuantity = 10, PartName = "A", LabelTemplateType = Domain.Enums.PackingLabelTemplateType.Designed, PackingLabelTemplateId = null,
+        }, "admin"));
+
+        SetupTemplate(6, isActive: false);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.UpdateAsync(1, new UpdatePackingModelConfigRequest
+        {
+            PackingQuantity = 10, PartName = "A", LabelTemplateType = Domain.Enums.PackingLabelTemplateType.Designed, PackingLabelTemplateId = 6,
+        }, "admin"));
+    }
+
+    // US-38/AC1 — đổi về Excel -> bỏ chọn mẫu Thiết kế.
+    [Fact]
+    public async Task UpdateAsync_DoiVeExcel_BoChonMauThietKe()
+    {
+        var existing = SetupExisting(Domain.Enums.PackingLabelTemplateType.Designed, 5);
+
+        await _sut.UpdateAsync(1, new UpdatePackingModelConfigRequest
+        {
+            PackingQuantity = 10, PartName = "A", LabelTemplateType = Domain.Enums.PackingLabelTemplateType.Excel,
+        }, "admin");
+
+        Assert.Equal(Domain.Enums.PackingLabelTemplateType.Excel, existing.LabelTemplateType);
+        Assert.Null(existing.PackingLabelTemplateId);
+    }
 }

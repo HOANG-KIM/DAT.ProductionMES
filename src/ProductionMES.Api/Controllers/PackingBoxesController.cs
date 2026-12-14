@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ProductionMES.Api.Authentication;
 using ProductionMES.Application.DTOs.PackingBoxes;
+using ProductionMES.Application.DTOs.PackingLabelTemplates;
+using ProductionMES.Application.Services.PackingLabelTemplates;
 using ProductionMES.Application.Services.PackingBoxes;
 
 namespace ProductionMES.Api.Controllers;
@@ -60,6 +62,50 @@ public class PackingBoxesController : ControllerBase
         var (content, fileName) = await _packingBoxService.GenerateLabelAsync(id, cancellationToken);
         return File(content, XlsxContentType, fileName);
     }
+
+    /// <summary>US-38/AC6: dữ liệu in tem của thùng — mẫu Excel trả <c>templateType = Excel</c> (trạm tải file qua <c>/label</c>), mẫu Thiết kế trả bố cục đã thay token + lệch của trạm đang gọi.</summary>
+    [HttpGet("{id:int}/print-spec")]
+    public async Task<ActionResult<PackingLabelPrintSpecDto>> GetPrintSpec(int id, CancellationToken cancellationToken)
+    {
+        if (!TryGetWorkStationId(out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await _packingBoxService.GetPrintSpecAsync(id, workStationId, cancellationToken));
+    }
+
+    /// <summary>US-38/AC7 "In thử": dữ liệu mẫu theo mẫu tem chỉ định, hoặc mẫu Thiết kế của Model đang chạy tại trạm. Không tạo thùng.</summary>
+    [HttpGet("test-print-spec")]
+    public async Task<ActionResult<PackingLabelPrintSpecDto>> GetTestPrintSpec(
+        [FromQuery] int? templateId, [FromServices] IPackingLabelTemplateService templateService, CancellationToken cancellationToken)
+    {
+        if (!TryGetWorkStationId(out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await templateService.GetTestPrintSpecAsync(workStationId, templateId, cancellationToken));
+    }
+
+    /// <summary>US-38/AC7: lệch in tem thùng hiện tại của trạm.</summary>
+    [HttpGet("label-calibration")]
+    public async Task<ActionResult<PackingLabelCalibrationDto>> GetLabelCalibration(
+        [FromServices] IPackingLabelTemplateService templateService, CancellationToken cancellationToken)
+    {
+        if (!TryGetWorkStationId(out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await templateService.GetStationCalibrationAsync(workStationId, cancellationToken));
+    }
+
+    /// <summary>US-38/AC7: danh sách mẫu tem Thiết kế đang dùng — trang Canh tem thùng chọn mẫu để In thử.</summary>
+    [HttpGet("label-templates")]
+    public async Task<ActionResult<IReadOnlyList<PackingLabelTemplateDto>>> GetLabelTemplates(
+        [FromServices] IPackingLabelTemplateService templateService, CancellationToken cancellationToken)
+        => Ok(await templateService.GetAllAsync(includeInactive: false, cancellationToken));
 
     /// <summary>ADR-005: WorkStationId THẬT lấy từ danh tính trạm đã xác thực (claim), không tin request body.</summary>
     private bool TryGetWorkStationId(out int workStationId)

@@ -71,6 +71,14 @@ export function AppLayout() {
       });
     }
 
+    if (hasPermission('PackingModelConfig.View')) {
+      catalogItems.push({
+        key: '/packing-label-templates',
+        icon: <InboxOutlined />,
+        label: 'Mẫu tem đóng thùng',
+      });
+    }
+
     if (hasPermission('QrLabelConfig.View')) {
       catalogItems.push({
         key: '/qr-label-config',

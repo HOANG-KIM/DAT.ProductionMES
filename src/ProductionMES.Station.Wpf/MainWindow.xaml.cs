@@ -119,6 +119,9 @@ public partial class MainWindow : Window
 
     public void NavigateToTesterLabelCalibration() => MainFrame.Navigate(_serviceProvider.GetRequiredService<TesterLabelCalibrationPage>());
 
+    /// <summary>US-38/AC7: trang "Canh tem thùng" — chỉ có lối vào ở trạm Đóng thùng.</summary>
+    public void NavigateToPackingLabelCalibration() => MainFrame.Navigate(_serviceProvider.GetRequiredService<PackingLabelCalibrationPage>());
+
     /// <summary>Gỡ khóa Closing đúng 1 lần cho luồng "Thoát ứng dụng" chủ động — gọi từ <c>WindowCoordinator.ExitApplication</c>.</summary>
     public void AllowExit() => _exitAllowed = true;
 

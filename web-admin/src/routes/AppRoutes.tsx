@@ -6,6 +6,7 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { HomePage } from '../features/home/HomePage';
 import { LineListPage } from '../features/lines/LineListPage';
 import { PackingModelConfigListPage } from '../features/packing-model-configs/PackingModelConfigListPage';
+import { PackingLabelTemplateListPage } from '../features/packing-label-templates/PackingLabelTemplateListPage';
 import { QrLabelConfigPage } from '../features/qr-label-config/QrLabelConfigPage';
 import { PermissionManagementPage } from '../features/permissions/PermissionManagementPage';
 import { ProductionReportPage } from '../features/reports/ProductionReportPage';
@@ -58,6 +59,14 @@ export function AppRoutes() {
             element={
               <PermissionGuard permission="PackingModelConfig.View">
                 <PackingModelConfigListPage />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/packing-label-templates"
+            element={
+              <PermissionGuard permission="PackingModelConfig.View">
+                <PackingLabelTemplateListPage />
               </PermissionGuard>
             }
           />

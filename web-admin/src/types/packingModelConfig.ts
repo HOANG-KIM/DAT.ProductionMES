@@ -12,6 +12,10 @@ export interface PackingModelConfig {
   manufacturer: string | null;
   /** true nếu đã có file mẫu tem (template .xlsx) được tải lên (AC3). */
   hasTemplate: boolean;
+  /** US-38/AC1: loại mẫu tem (Excel/Designed). */
+  labelTemplateType: 'Excel' | 'Designed';
+  /** US-38/AC1: mẫu Thiết kế đang chọn. */
+  packingLabelTemplateId: number | null;
   templateUpdatedAtUtc: string | null;
   templateUpdatedByUserName: string | null;
   createdAtUtc: string;
@@ -26,6 +30,8 @@ export interface CreatePackingModelConfigRequest {
   grossWeight?: number | null;
   partName: string;
   manufacturer?: string | null;
+  labelTemplateType?: 'Excel' | 'Designed';
+  packingLabelTemplateId?: number | null;
 }
 
 /** Khớp `UpdatePackingModelConfigRequest` — KHÔNG có `model` (không đổi được sau khi tạo, xem AC2). */
@@ -34,6 +40,9 @@ export interface UpdatePackingModelConfigRequest {
   grossWeight?: number | null;
   partName: string;
   manufacturer?: string | null;
+  /** US-38: bỏ trống = giữ nguyên loại mẫu hiện tại. */
+  labelTemplateType?: 'Excel' | 'Designed';
+  packingLabelTemplateId?: number | null;
 }
 
 /** Khớp `PackingLabelTokenDto` (AC10) — 1 token hợp lệ dùng trong file mẫu tem, hiển thị tham chiếu trên UI. */

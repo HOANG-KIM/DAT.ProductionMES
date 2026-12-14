@@ -14,6 +14,7 @@ using ProductionMES.Application.Services.Lines;
 using ProductionMES.Application.Services.LineStageSequences;
 using ProductionMES.Application.Services.Lots;
 using ProductionMES.Application.Services.PackingBoxes;
+using ProductionMES.Application.Services.PackingLabelTemplates;
 using ProductionMES.Application.Services.PackingModelConfigs;
 using ProductionMES.Application.Services.Reports;
 using ProductionMES.Application.Services.QrLabels;
@@ -63,6 +64,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ILotService, LotService>();
         services.AddScoped<IPackingModelConfigService, PackingModelConfigService>();
         services.AddScoped<IPackingLabelGenerator, PackingLabelGenerator>();
+        services.AddScoped<IPackingLabelTemplateService, PackingLabelTemplateService>();
         services.AddScoped<IPackingBoxService, PackingBoxService>();
 
         // US-22: PasswordHasher<TUser> (Microsoft.Extensions.Identity.Core) — không cần cả hệ thống

@@ -93,7 +93,7 @@ Story này **bổ sung** loại mẫu tem "Thiết kế" bên cạnh template Ex
 
 ## Trạng thái triển khai
 
-- **Trạng thái:** ⬜ Chưa làm
+- **Trạng thái:** 🟡 Một phần (code + build + test xong, chưa chạy migration DB thật, chưa in thử trên máy in thật)
 - **Cập nhật:** 2026-12-12
 
 ## Lịch sử triển khai (ghi chú backlog)
@@ -104,3 +104,18 @@ Story này **bổ sung** loại mẫu tem "Thiết kế" bên cạnh template Ex
 
 #### 2026-12-12 (claude, người giao việc duyệt story)
 - Duyệt 3 điểm đề xuất (quyết định 7–9); điểm ngừng dùng mẫu đổi thành "cho ngừng ngay + chọn mẫu thay thế" (AC2).
+
+#### 2026-12-12 (claude, triển khai toàn bộ code US-38 — commit 73e69b7, c0cf5b2, f2bb9c0)
+- **Domain:** entity `PackingLabelTemplate` (+ `PackingLabelTemplateRevision`), `PackingLabelStationCalibration` (+ `PackingLabelCalibrationLog`); `PackingModelConfig.LabelTemplateType` (mặc định Excel) + `PackingLabelTemplateId`; enum `PackingLabelTemplateType`, `PackingLabelElementKind`; permission resource `PackingLabelTemplate` (Design), `PackingLabel` (Calibrate).
+- **Application:** `PackingLabelLayoutHelper` (validate/chuẩn hoá 0,1 mm, thay token, liệt kê token sai, mẫu dựng sẵn "SELIM HQ 80x45"); `PackingLabelTemplateService` (CRUD, tên duy nhất, nhân bản, ngừng dùng kèm mẫu thay thế trong 1 lần lưu, lịch sử trước/sau, lệch theo trạm + log, In thử theo mẫu chỉ định hoặc mẫu của Model đang chạy); `PackingBoxService.GetPrintSpecAsync` (dữ liệu snapshot thùng, lệch của trạm đang in); Quy cách đóng gói chọn loại mẫu (Update không gửi loại = giữ nguyên, để Station.Wpf cũ không ghi đè); `PackingLabelGenerator.BuildReplacements` public để 2 loại mẫu dùng chung ánh xạ token.
+- **Infrastructure:** migration `20261212093325_AddPackingLabelDesign` (chỉ generate, CHƯA chạy `database update`); seed permission (Admin + Tổ trưởng, cấp 1 lần khi tạo) + mẫu "SELIM HQ 80x45" (chỉ khi thư viện trống).
+- **Api:** `api/v1/packing-label-templates` (GET/POST/PUT, duplicate, deactivate, revisions, calibrations, station-calibration); `api/v1/packing-boxes/{id}/print-spec`, `test-print-spec`, `label-calibration`, `label-templates` (StationApiKey). `GET .../label` trả lỗi rõ khi Model dùng mẫu Thiết kế.
+- **Station.Wpf:** `PackingDesignedLabelPrinter` (GDI+ theo DPI máy in: chữ căn lề/xoay/tự co, đường kẻ tâm nét, khung viền trong, QR số nguyên chấm/ô ECC M UTF-8, xoay cả tem 180°, chọn khổ có sẵn trong driver ±0,03 inch — khai báo inch hay mm đều được); `PackingLabelPrintService` hỏi print-spec trước (Thiết kế in trực tiếp, Excel giữ luồng US-28) cho cả in tự động lẫn In lại; trang "Canh tem thùng" (tile Trang chủ chỉ ở trạm `IsPackingStage`): lệch X/Y, xoay 180°, chọn mẫu In thử, In thử, Lưu (đăng nhập lại khi thiếu `PackingLabel.Calibrate`). Đã render thử bằng chính hàm vẽ ra PNG 300 dpi: mẫu SELIM HQ đúng bố cục, Model dài tự co, xoay 180° đúng.
+- **web-admin:** menu "Mẫu tem đóng thùng": bảng mẫu (Model đang dùng, trạng thái), thiết kế kéo thả SVG tỉ lệ thật (bắt lưới 0,5 mm, Alt tắt, mũi tên 0,1/1 mm, kéo góc đổi kích thước, thêm/nhân bản/xoá/đổi lớp, chèn token, cảnh báo tràn khổ/QR nhỏ/token sai/chữ co nhiều), lịch sử sửa, nhân bản, ngừng dùng có chọn mẫu thay thế, kích hoạt lại, tab lệch in theo trạm; form Quy cách đóng gói chọn Excel/Thiết kế + mẫu; nhãn permission mới.
+- **Test:** Application.Tests 670 pass (+27: `PackingLabelTemplateServiceTests`, print-spec ở `PackingBoxServiceTests`, chọn loại mẫu ở `PackingModelConfigServiceTests`); Station.Tester.Tests 353 pass (+16 `PackingLabelGeometryTests`, gồm khổ 3,15 × 1,77 inch khớp tem 80 × 45 mm).
+- **Build:** `dotnet build ProductionMES.sln` 0 lỗi / 0 cảnh báo; web-admin `npm run build` + `npm run lint` sạch.
+- **Còn thiếu / lý do giữ 🟡:**
+  - Chưa chạy migration trên DB thật/dev, chưa chạy thử màn web-admin và trang WPF với API thật (cần migration trước).
+  - Chưa in thử trên BIXOLON SLP-TX403 thật: cần tạo khổ 80 × 45 mm (≈ 3,15 × 1,77 inch) trong driver, In thử, quét QR (nếu dùng).
+  - Xem trước web chỉ gần đúng (font trình duyệt, chiều cao dòng xấp xỉ) — "In thử" tại trạm là chuẩn.
+  - Chưa bổ sung FR mới vào SRS cho US-38.

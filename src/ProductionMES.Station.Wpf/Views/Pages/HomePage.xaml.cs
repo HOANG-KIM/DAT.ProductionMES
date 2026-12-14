@@ -42,6 +42,14 @@ public partial class HomePage : Page
         }
     }
 
+    private void PackingLabelCalibrationTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (RequireAuth())
+        {
+            ((MainWindow)Window.GetWindow(this)!).NavigateToPackingLabelCalibration();
+        }
+    }
+
     private void PlanSettingsTile_Click(object sender, RoutedEventArgs e)
     {
         if (RequireAuth())

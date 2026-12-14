@@ -157,7 +157,7 @@ public class PackingLabelGenerator : IPackingLabelGenerator
     /// <see cref="PackingLabelTokens.All"/>), chỉ ánh xạ token -> giá trị để tránh 2 nơi lệch nhau nếu sau này
     /// thêm/bớt token. Token ảnh <see cref="PackingLabelTokens.QrCodeToken"/> xử lý riêng, không nằm trong ánh xạ này.
     /// </summary>
-    private static IReadOnlyList<(string Token, string Value)> BuildReplacements(PackingLabelData data)
+    public static IReadOnlyList<(string Token, string Value)> BuildReplacements(PackingLabelData data)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {

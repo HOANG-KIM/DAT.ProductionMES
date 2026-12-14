@@ -13,4 +13,10 @@ public class UpdatePackingModelConfigRequest
     public string PartName { get; set; } = string.Empty;
 
     public string? Manufacturer { get; set; }
+
+    /// <summary>US-38/AC1: null = giữ nguyên loại mẫu hiện tại (client cũ, vd Station.Wpf, không gửi trường này).</summary>
+    public ProductionMES.Domain.Enums.PackingLabelTemplateType? LabelTemplateType { get; set; }
+
+    /// <summary>US-38/AC1: bắt buộc khi loại mẫu (sau khi áp dụng) là Designed; bỏ qua khi loại Excel.</summary>
+    public int? PackingLabelTemplateId { get; set; }
 }

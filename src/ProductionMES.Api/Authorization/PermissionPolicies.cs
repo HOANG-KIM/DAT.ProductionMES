@@ -99,6 +99,12 @@ public static class PermissionPolicies
     public const string QrLabelConfigDesign = "QrLabelConfig.Design";
     public const string TesterLabelCalibrate = "TesterLabel.Calibrate";
 
+    /// <summary>US-38: thiết kế mẫu tem đóng thùng (tạo/sửa/nhân bản/ngừng dùng).</summary>
+    public const string PackingLabelTemplateDesign = "PackingLabelTemplate.Design";
+
+    /// <summary>US-38: chỉnh lệch in tem đóng thùng theo trạm.</summary>
+    public const string PackingLabelCalibrate = "PackingLabel.Calibrate";
+
     // US-34 AC6: xem log thông điện (web-admin) — Admin/Manager/Supervisor.
     public const string TesterLogView = "TesterLog.View";
 

@@ -5,6 +5,8 @@ using ProductionMES.Application.Abstractions.Persistence;
 using ProductionMES.Application.Abstractions.Storage;
 using ProductionMES.Application.DTOs.PackingModelConfigs;
 using ProductionMES.Application.Services.PackingBoxes;
+using ProductionMES.Application.DTOs.PackingLabelTemplates;
+using ProductionMES.Application.Services.PackingLabelTemplates;
 using ProductionMES.Application.Services.PackingModelConfigs;
 using ProductionMES.Domain.Entities;
 using ProductionMES.Domain.Enums;
@@ -30,6 +32,8 @@ public class PackingBoxServiceTests
     private readonly Mock<IRepository<PackingBox>> _packingBoxRepositoryMock = new();
     private readonly Mock<IRepository<Line>> _lineRepositoryMock = new();
     private readonly Mock<IRepository<Lot>> _lotRepositoryMock = new();
+    private readonly Mock<IRepository<PackingModelConfig>> _packingModelConfigRepositoryMock = new();
+    private readonly Mock<IPackingLabelTemplateService> _labelTemplateServiceMock = new();
 
     /// <summary>Tổng số lượng Lot (US-21a) của "LOT-A" — mặc định đủ lớn để các test không liên quan AC17 không bị giới hạn.</summary>
     private int? _lotTotalQuantity = 100000;
@@ -51,12 +55,13 @@ public class PackingBoxServiceTests
         _unitOfWorkMock.Setup(u => u.Repository<PackingBox>()).Returns(_packingBoxRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<Line>()).Returns(_lineRepositoryMock.Object);
         _unitOfWorkMock.Setup(u => u.Repository<Lot>()).Returns(_lotRepositoryMock.Object);
+        _unitOfWorkMock.Setup(u => u.Repository<PackingModelConfig>()).Returns(_packingModelConfigRepositoryMock.Object);
         _lotRepositoryMock
             .Setup(r => r.FindAsync(It.IsAny<Expression<Func<Lot, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Expression<Func<Lot, bool>> predicate, CancellationToken _) =>
                 new List<Lot> { new() { Id = 1, Code = "LOT-A", TotalQuantity = _lotTotalQuantity } }.Where(predicate.Compile()).ToList());
 
-        _sut = new PackingBoxService(_unitOfWorkMock.Object, _packingModelConfigServiceMock.Object, _templateStorageMock.Object, _labelGeneratorMock.Object);
+        _sut = new PackingBoxService(_unitOfWorkMock.Object, _packingModelConfigServiceMock.Object, _templateStorageMock.Object, _labelGeneratorMock.Object, _labelTemplateServiceMock.Object);
 
         _workStationRepositoryMock.Setup(r => r.GetByIdAsync(WorkStationId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new WorkStation { Id = WorkStationId, LineId = LineId, StageId = StageId, Name = "Trạm đóng thùng" });
@@ -306,6 +311,58 @@ public class PackingBoxServiceTests
         _templateStorageMock.Setup(s => s.OpenReadAsync(9, It.IsAny<CancellationToken>())).ReturnsAsync((Stream?)null);
 
         await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.GenerateLabelAsync(1));
+    }
+
+    private PackingBox SetupLabelBox(PackingLabelTemplateType type, int? templateId)
+    {
+        var box = new PackingBox
+        {
+            Id = 1, ProductionPlanId = ProductionPlanId, LineId = LineId, StageId = StageId, WorkStationId = WorkStationId,
+            BoxNo = 7, PackingModelConfigId = 9, ModelSnapshot = "ABC-123", PartNameSnapshot = "A", TargetQuantity = 37,
+        };
+        _packingBoxRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(box);
+        _packingModelConfigRepositoryMock.Setup(r => r.GetByIdAsync(9, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PackingModelConfig { Id = 9, Model = "ABC-123", LabelTemplateType = type, PackingLabelTemplateId = templateId });
+        return box;
+    }
+
+    // US-38/AC1 — Model dùng mẫu Excel -> print-spec chỉ báo loại Excel (trạm tải file .xlsx), không dựng bố cục.
+    [Fact]
+    public async Task GetPrintSpecAsync_ModelDungMauExcel_TraLoaiExcel()
+    {
+        SetupLabelBox(PackingLabelTemplateType.Excel, null);
+
+        var spec = await _sut.GetPrintSpecAsync(1, 55);
+
+        Assert.Equal(PackingLabelTemplateType.Excel, spec.TemplateType);
+        Assert.Equal(7, spec.BoxNo);
+        _labelTemplateServiceMock.Verify(s => s.BuildPrintSpecAsync(It.IsAny<int>(), It.IsAny<PackingLabelData>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // US-38/AC6 — Model dùng mẫu Thiết kế -> dựng print-spec từ dữ liệu snapshot của thùng + lệch của trạm ĐANG IN (không phải trạm mở thùng).
+    [Fact]
+    public async Task GetPrintSpecAsync_ModelDungMauThietKe_DungDuLieuThungVaLechTramDangIn()
+    {
+        SetupLabelBox(PackingLabelTemplateType.Designed, 3);
+        _labelTemplateServiceMock
+            .Setup(s => s.BuildPrintSpecAsync(3, It.IsAny<PackingLabelData>(), 55, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PackingLabelPrintSpecDto { TemplateType = PackingLabelTemplateType.Designed });
+
+        var spec = await _sut.GetPrintSpecAsync(1, 55);
+
+        Assert.Equal(1, spec.BoxId);
+        _labelTemplateServiceMock.Verify(s => s.BuildPrintSpecAsync(
+            3, It.Is<PackingLabelData>(d => d.BoxNo == 7 && d.PackingQuantity == 37 && d.Model == "ABC-123"), 55, false, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // US-38 — Model dùng mẫu Thiết kế mà trạm cũ gọi tải file .xlsx -> báo lỗi rõ ràng.
+    [Fact]
+    public async Task GenerateLabelAsync_ModelDungMauThietKe_NemBusinessRuleException()
+    {
+        SetupLabelBox(PackingLabelTemplateType.Designed, 3);
+
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.GenerateLabelAsync(1));
+        Assert.Contains("Thiết kế", ex.Message);
     }
 
     // AC4 — Có mẫu tem -> merge dữ liệu qua IPackingLabelGenerator, trả về đúng file.

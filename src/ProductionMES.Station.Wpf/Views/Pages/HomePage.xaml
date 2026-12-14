@@ -81,13 +81,23 @@
             </Button>
         </UniformGrid>
 
-        <!-- US-31/AC6: chỉ hiện ở trạm có máy thông điện (HasTesterMachine đọc từ server khi trang nạp). -->
+        <!-- US-31/AC6: "Canh tem QR" chỉ ở trạm có máy thông điện (HasTesterMachine đọc từ server khi trang nạp).
+             US-38/AC7: "Canh tem thùng" chỉ ở trạm Đóng thùng (IsPackingStage). -->
         <UniformGrid Grid.Row="2" Columns="5" Rows="1" Margin="0,14,0,0"
-                     Visibility="{Binding HasTesterMachine, Converter={StaticResource BoolToVisibility}}">
-            <Button x:Name="TesterLabelCalibrationTile" Height="Auto" Margin="0,0,7,0" Padding="18" HorizontalContentAlignment="Left" Click="TesterLabelCalibrationTile_Click">
+                     Visibility="{Binding HasLabelTiles, Converter={StaticResource BoolToVisibility}}">
+            <Button x:Name="TesterLabelCalibrationTile" Height="Auto" Margin="0,0,7,0" Padding="18" HorizontalContentAlignment="Left" Click="TesterLabelCalibrationTile_Click"
+                    Visibility="{Binding HasTesterMachine, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Text="🏷  Canh tem QR" FontWeight="Bold" FontSize="14"/>
                     <TextBlock Text="Chỉnh lệch X/Y, xoay 180° của tem QR tại trạm này, In thử rồi Lưu"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11"/>
+                </StackPanel>
+            </Button>
+            <Button x:Name="PackingLabelCalibrationTile" Height="Auto" Margin="0,0,7,0" Padding="18" HorizontalContentAlignment="Left" Click="PackingLabelCalibrationTile_Click"
+                    Visibility="{Binding IsPackingStage, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="📦  Canh tem thùng" FontWeight="Bold" FontSize="14"/>
+                    <TextBlock Text="Chỉnh lệch X/Y, xoay 180° của tem thùng (mẫu Thiết kế) tại trạm này, In thử rồi Lưu"
                                Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11"/>
                 </StackPanel>
             </Button>

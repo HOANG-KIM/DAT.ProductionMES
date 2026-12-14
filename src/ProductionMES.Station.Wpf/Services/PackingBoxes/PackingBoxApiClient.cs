@@ -75,4 +75,42 @@ public class PackingBoxApiClient : ApiClientBase, IPackingBoxApiClient
         await using var fileStream = new FileStream(destinationFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
         await httpStream.CopyToAsync(fileStream, cancellationToken);
     }
+
+    public async Task<PackingLabelPrintSpecDto> GetPrintSpecAsync(int boxId, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{BasePath}/{boxId}/print-spec");
+        return await SendAsync<PackingLabelPrintSpecDto>(request, cancellationToken);
+    }
+
+    public async Task<PackingLabelPrintSpecDto> GetTestPrintSpecAsync(int? templateId, CancellationToken cancellationToken = default)
+    {
+        var url = templateId is { } id ? $"{BasePath}/test-print-spec?templateId={id}" : $"{BasePath}/test-print-spec";
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        return await SendAsync<PackingLabelPrintSpecDto>(request, cancellationToken);
+    }
+
+    public async Task<PackingLabelCalibrationDto> GetLabelCalibrationAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{BasePath}/label-calibration");
+        return await SendAsync<PackingLabelCalibrationDto>(request, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PackingLabelTemplateSummaryDto>> GetLabelTemplatesAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{BasePath}/label-templates");
+        return await SendAsync<List<PackingLabelTemplateSummaryDto>>(request, cancellationToken);
+    }
+
+    /// <summary>Cùng idiom <see cref="UpdateCurrentBoxNoAsync"/>: Bearer Tổ trưởng gắn tường minh vào đúng request này.</summary>
+    public async Task<PackingLabelCalibrationDto> UpdateLabelCalibrationAsync(
+        int workStationId, decimal offsetXMm, decimal offsetYMm, bool rotate180, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var body = new StationPackingLabelCalibrationRequest { WorkStationId = workStationId, OffsetXMm = offsetXMm, OffsetYMm = offsetYMm, Rotate180 = rotate180 };
+        using var request = new HttpRequestMessage(HttpMethod.Put, "api/v1/packing-label-templates/station-calibration")
+        {
+            Content = JsonContent.Create(body, options: JsonDefaults.Options),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+        return await SendAsync<PackingLabelCalibrationDto>(request, cancellationToken);
+    }
 }
