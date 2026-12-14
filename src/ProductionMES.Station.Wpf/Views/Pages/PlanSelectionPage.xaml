@@ -90,8 +90,8 @@
                 <TextBlock Text="Thời gian bắt đầu" Foreground="{StaticResource TextMutedBrush}" FontSize="10"/>
                 <TextBlock Text="{Binding StartTimeDisplay}" Margin="0,0,0,8"/>
 
-                <TextBlock Text="Nhân viên vận hành" Foreground="{StaticResource TextMutedBrush}" FontSize="10"/>
-                <TextBlock Text="{Binding OperatorNames}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <TextBlock Text="Nhân viên vận hành (theo công đoạn đang chọn)" Foreground="{StaticResource TextMutedBrush}" FontSize="10"/>
+                <TextBlock Text="{Binding OperatorNamesDisplay}" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
                 <TextBlock Text="Trạng thái / Tiến độ" Foreground="{StaticResource TextMutedBrush}" FontSize="10"/>
                 <TextBlock Foreground="{StaticResource StatusWarningBrush}" Margin="0,0,0,16">

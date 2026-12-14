@@ -127,8 +127,9 @@
                              LostFocus="StartTimeOfDayTextBox_LostFocus"/>
                 </StackPanel>
 
-                <TextBlock Text="Tên nhân viên vận hành (phân tách bằng dấu phẩy)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
-                <TextBox Text="{Binding OperatorNames, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,16"/>
+                <TextBlock Text="{Binding OperatorNamesLabel}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
+                <TextBox Text="{Binding OperatorNames, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsOperatorNamesEnabled}" Margin="0,2,0,4"/>
+                <TextBlock Text="{Binding OperatorNamesNote}" Foreground="{StaticResource StatusWarningBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
                 <StackPanel Orientation="Horizontal">
                     <Button Content="Lưu" Command="{Binding SaveCommand}" Margin="0,0,8,0" Padding="14,6"/>
