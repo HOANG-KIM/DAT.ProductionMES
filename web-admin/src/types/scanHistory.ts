@@ -25,7 +25,7 @@ export interface ScanHistoryItem {
   revision: string | null;
   plannedQuantity: number;
   taktTimeSeconds: number;
-  /** US-21 AC12 — snapshot ProductionPlan.OperatorNames tại thời điểm scan, KHÔNG phải định danh cá nhân theo lượt. */
+  /** US-21 AC12 — snapshot ProductionPlanStage.OperatorNames (theo Kế hoạch + Công đoạn, US-39) tại thời điểm scan, KHÔNG phải định danh cá nhân theo lượt. */
   operatorNames: string;
   scannedAtUtc: string;
   result: ScanResult;

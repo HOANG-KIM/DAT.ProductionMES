@@ -48,7 +48,7 @@ public class AndonBoardDto
     /// <summary>Thời gian bắt đầu kế hoạch (STARTING TIME, <c>ProductionPlan.StartTime</c>) — chỉ có giá trị khi <see cref="HasActivePlan"/> = true.</summary>
     public DateTime? PlanStartTime { get; set; }
 
-    /// <summary>Tên nhân viên vận hành (ô PER, <c>ProductionPlan.OperatorNames</c>, free text) — chỉ có giá trị khi <see cref="HasActivePlan"/> = true.</summary>
+    /// <summary>Tên nhân viên vận hành (ô PER, <c>ProductionPlanStage.OperatorNames</c> của công đoạn trạm, US-39; free text; rỗng -> "(chưa khai báo)") — chỉ có giá trị khi <see cref="HasActivePlan"/> = true.</summary>
     public string OperatorNames { get; set; } = string.Empty;
 
     /// <summary>AC1: số lượng đã scan OK lũy kế đến hiện tại (đúng cặp Kế hoạch, Công đoạn của trạm).</summary>

@@ -52,10 +52,5 @@ public class ProductionPlan
     /// </summary>
     public DateTime StartTime { get; set; }
 
-    /// <summary>
-    /// Tên nhân viên vận hành tại trạm/công đoạn phụ trách lô này — có thể nhiều người, nhập tự do (free text,
-    /// vd phân tách bằng dấu phẩy). KHÔNG phải người đăng nhập thao tác màn hình cấu hình kế hoạch (tài khoản đó
-    /// đã có audit riêng) — xem FR-05.
-    /// </summary>
-    public string OperatorNames { get; set; } = string.Empty;
+    // US-39 (14/12/2026): OperatorNames đã chuyển xuống ProductionPlanStage (theo cặp Kế hoạch, Công đoạn).
 }

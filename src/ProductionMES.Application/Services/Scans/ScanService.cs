@@ -236,7 +236,7 @@ public class ScanService : IScanService
         var defectText = TesterLogSupport.ComputeDefectText(golden, request.Nets);
 
         var ngScan = BuildScan(
-            request.TagCode, workStation, plan, ScanResult.Ng, defectText ?? "Thông điện lần 2 NG", DateTime.Now);
+            request.TagCode, workStation, plan, runningPlanStage, ScanResult.Ng, defectText ?? "Thông điện lần 2 NG", DateTime.Now);
         ngScan.TesterMode = TesterMode.Tester;
         ngScan.TesterBootId = bootId;
         ngScan.TesterSeq = request.TesterSeq;
@@ -250,7 +250,7 @@ public class ScanService : IScanService
             var saved = await SaveAndReturnAsync(ngScan, cancellationToken);
 
             var log = TesterLogSupport.Build(
-                workStation, plan, TesterTestResult.Ng, bootId, request.TesterSeq, request.GoldenCrc, request.Nets, request.FirmwareVersion,
+                workStation, plan, ngScan.OperatorNames, TesterTestResult.Ng, bootId, request.TesterSeq, request.GoldenCrc, request.Nets, request.FirmwareVersion,
                 request.StartedAt, request.TestedAt, ngScan.TagCode, rejectReason: null, defectText);
             log.ScanId = ngScan.Id;
             await _unitOfWork.Repository<TesterTestLog>().AddAsync(log, cancellationToken);
@@ -337,7 +337,7 @@ public class ScanService : IScanService
 
         if (ReworkLockCalculator.IsLocked(scansAtCurrentStage, reworkUnlocksAtCurrentStage))
         {
-            var lockedScan = BuildScan(tagCode, workStation, activeProductionPlan, ScanResult.WaitingReworkUnlock,
+            var lockedScan = BuildScan(tagCode, workStation, activeProductionPlan, runningPlanStage, ScanResult.WaitingReworkUnlock,
                 "Sản phẩm đang chờ mở khóa rework.", now);
             // US-27 AC3/AC10: kết quả bị từ chối TỰ ĐỘNG -> KHÔNG lưu ngay (đảo ngược FR-10 cũ) — chỉ trả DTO để
             // client hiển thị banner Lưu/Thoát, lưu thật sự chỉ xảy ra qua ConfirmRejectedScanAsync (AC5/AC6).
@@ -351,7 +351,7 @@ public class ScanService : IScanService
 
         if (duplicateAtCurrentStage.Count > 0)
         {
-            var rejectedScan = BuildScan(tagCode, workStation, activeProductionPlan, ScanResult.DuplicateTag,
+            var rejectedScan = BuildScan(tagCode, workStation, activeProductionPlan, runningPlanStage, ScanResult.DuplicateTag,
                 "Trùng tem tại công đoạn này.", now);
             // US-27 AC3/AC10/AC12: KHÔNG lưu ngay (áp dụng đồng nhất kể cả tại "Đóng thùng" — AC12 thay thế hoàn
             // toàn cơ chế PackingDuplicateScanConfirmation cũ của US-25 AC8) — chỉ trả DTO để client hiển thị
@@ -383,7 +383,7 @@ public class ScanService : IScanService
                     ? $"CHƯA THÔNG ĐIỆN LẦN {(int)previousTesterStations.Min(w => w.TesterRound)}"
                     : $"Chưa qua công đoạn: {previousStageName}";
 
-                var rejectedScan = BuildScan(tagCode, workStation, activeProductionPlan, ScanResult.PreviousStageNotPassed,
+                var rejectedScan = BuildScan(tagCode, workStation, activeProductionPlan, runningPlanStage, ScanResult.PreviousStageNotPassed,
                     rejectionReason, now);
                 // US-27 AC3/AC10: KHÔNG lưu ngay — xem ghi chú ở 2 nhánh từ chối phía trên.
                 var previousStageResult = ToDto(rejectedScan);
@@ -393,7 +393,7 @@ public class ScanService : IScanService
         }
 
         // US-08 AC4: qua đủ 2 bước kiểm tra -> ghi nhận OK.
-        var okScan = BuildScan(tagCode, workStation, activeProductionPlan, ScanResult.Ok, rejectionReason: null, now);
+        var okScan = BuildScan(tagCode, workStation, activeProductionPlan, runningPlanStage, ScanResult.Ok, rejectionReason: null, now);
         // US-26 AC7/AC8: gắn liên kết thùng NGAY tại đây (currentPackingBox đã xác định trước khi lưu Scan, ở
         // trên) — null khi không phải công đoạn Đóng thùng, đúng bất biến đã ghi ở remarks entity Scan.
         okScan.PackingBoxId = currentPackingBox?.Id;
@@ -513,7 +513,7 @@ public class ScanService : IScanService
         // hành CHỦ ĐỘNG xác nhận đây là sản phẩm lỗi, không phải luồng tự động phát hiện của FR-08. Tem bị khóa ở
         // công đoạn kế tiếp tự động xảy ra vì công đoạn này không có bản ghi Ok (xem IScanService.CreateNgAsync).
         var ngScan = BuildScan(
-            tagCode, workStation, activeProductionPlan, ScanResult.Ng, rejectionReason.Trim(), DateTime.Now,
+            tagCode, workStation, activeProductionPlan, runningPlanStage, ScanResult.Ng, rejectionReason.Trim(), DateTime.Now,
             confirmedByUserId, confirmedByUserName);
         return await SaveAndReturnAsync(ngScan, cancellationToken);
     }
@@ -759,7 +759,7 @@ public class ScanService : IScanService
         var bootId = tester.TesterBootId.Trim().ToUpperInvariant();
 
         var fresh = TesterLogSupport.Build(
-            workStation, plan, TesterTestResult.Ok, bootId, tester.TesterSeq, tester.GoldenCrc, tester.Nets, tester.FirmwareVersion,
+            workStation, plan, okScan.OperatorNames, TesterTestResult.Ok, bootId, tester.TesterSeq, tester.GoldenCrc, tester.Nets, tester.FirmwareVersion,
             tester.StartedAt, tester.TestedAt, okScan.TagCode, rejectReason: null, defectText: null);
         fresh.ScanId = okScan.Id;
 
@@ -803,7 +803,7 @@ public class ScanService : IScanService
     }
 
     private static Scan BuildScan(
-        string tagCode, WorkStation workStation, ProductionPlan productionPlan, ScanResult result, string? rejectionReason, DateTime scannedAtUtc,
+        string tagCode, WorkStation workStation, ProductionPlan productionPlan, ProductionPlanStage planStage, ScanResult result, string? rejectionReason, DateTime scannedAtUtc,
         int? confirmedByUserId = null, string? confirmedByUserName = null)
         => new()
         {
@@ -819,7 +819,7 @@ public class ScanService : IScanService
             Revision = productionPlan.Revision,
             PlannedQuantity = productionPlan.PlannedQuantity,
             TaktTimeSeconds = productionPlan.TaktTimeSeconds,
-            OperatorNames = productionPlan.OperatorNames,
+            OperatorNames = planStage.OperatorNames, // US-39: người vận hành của cặp (Kế hoạch, Công đoạn) của lượt scan
             ScannedAtUtc = scannedAtUtc,
             Result = result,
             RejectionReason = rejectionReason,

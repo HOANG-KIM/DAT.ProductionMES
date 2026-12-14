@@ -22,6 +22,9 @@ public class ProductionPlanStageDto
     /// <summary>Trạng thái vòng đời của cặp (Kế hoạch, Công đoạn) này (FR-05a/US-05a).</summary>
     public PlanStatus PlanStatus { get; set; }
 
+    /// <summary>US-39: người vận hành của đúng cặp (Kế hoạch, Công đoạn) này; rỗng = chưa khai báo.</summary>
+    public string OperatorNames { get; set; } = string.Empty;
+
     /// <summary>
     /// "Đã chạy" — tổng số lượt scan kết quả OK tại đúng cặp (Kế hoạch, Công đoạn) này, tính động từ lịch sử
     /// scan (US-05a AC4), KHÔNG đọc từ 1 cột số liệu lưu sẵn.

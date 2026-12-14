@@ -34,7 +34,7 @@ public class TesterTestLog
 
     public string? Revision { get; set; }
 
-    /// <summary>Snapshot <c>ProductionPlan.OperatorNames</c> (cùng cách <c>Scan.OperatorNames</c>).</summary>
+    /// <summary>Snapshot <c>ProductionPlanStage.OperatorNames (theo cặp Kế hoạch-Công đoạn, US-39)</c> (cùng cách <c>Scan.OperatorNames</c>).</summary>
     public string OperatorNames { get; set; } = string.Empty;
 
     /// <summary>

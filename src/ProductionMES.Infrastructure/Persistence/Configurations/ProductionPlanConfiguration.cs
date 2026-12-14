@@ -29,10 +29,6 @@ public class ProductionPlanConfiguration : IEntityTypeConfiguration<ProductionPl
         builder.Property(k => k.Revision)
             .HasMaxLength(50);
 
-        builder.Property(k => k.OperatorNames)
-            .IsRequired()
-            .HasMaxLength(500);
-
         builder.Property(k => k.TaktTimeSeconds)
             .IsRequired()
             .HasColumnType("decimal(10,2)");

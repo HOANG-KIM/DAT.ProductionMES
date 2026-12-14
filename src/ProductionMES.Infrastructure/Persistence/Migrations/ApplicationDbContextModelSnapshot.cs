@@ -680,11 +680,6 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
-                    b.Property<string>("OperatorNames")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
-
                     b.Property<int>("PlannedQuantity")
                         .HasColumnType("int");
 
@@ -718,6 +713,11 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("LineId")
                         .HasColumnType("int");
+
+                    b.Property<string>("OperatorNames")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
 
                     b.Property<string>("PlanStatus")
                         .IsRequired()

@@ -221,6 +221,20 @@ public partial class PlanSelectionViewModel : ObservableObject
             return;
         }
 
+        // US-39 AC10: cảnh báo mềm (không chặn cứng) khi công đoạn này chưa khai báo người vận hành.
+        if (string.IsNullOrWhiteSpace(SelectedPlan.OperatorNames))
+        {
+            var proceed = MessageBox.Show(
+                "Công đoạn này chưa khai báo người vận hành — các lượt scan sẽ lưu tên trống. Vào Cài đặt kế hoạch để nhập.\n\nTiếp tục áp dụng?",
+                "Chưa khai báo người vận hành",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) == MessageBoxResult.Yes;
+            if (!proceed)
+            {
+                return;
+            }
+        }
+
         IsBusy = true;
         StatusMessage = string.Empty;
         try

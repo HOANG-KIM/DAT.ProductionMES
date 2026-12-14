@@ -5,7 +5,8 @@ namespace ProductionMES.Station.Wpf.Services.ProductionPlans;
 /// <summary>Gọi <c>api/v1/production-plans</c> (US-05) — yêu cầu đã đăng nhập Supervisor (ADR-005).</summary>
 public interface IProductionPlanApiClient
 {
-    Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(CancellationToken cancellationToken = default);
+    /// <summary>US-39: <paramref name="stageId"/> = công đoạn của trạm, để server kèm người vận hành của đúng công đoạn đó.</summary>
+    Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(int? stageId = null, CancellationToken cancellationToken = default);
 
     Task<ProductionPlanDto> CreateAsync(CreateProductionPlanRequest request, CancellationToken cancellationToken = default);
 

@@ -326,6 +326,26 @@ public class ProductionPlanStageServiceTests
         Assert.Equal(1, plan.ProductionPlanId);
     }
 
+    // US-39 AC4 — người vận hành hiển thị theo công đoạn đang chọn: cùng 1 kế hoạch, công đoạn khác nhau cho giá trị khác nhau.
+    [Fact]
+    public async Task GetByLineAndStageAsync_NguoiVanHanhTheoCongDoanDangChon()
+    {
+        SetupProductionPlans(new List<ProductionPlan>
+        {
+            new() { Id = 1, LineId = 1, PlannedQuantity = 1000, TaktTimeSeconds = 12, StartTime = new DateTime(2026, 8, 14) },
+        });
+        SetupPlanStages(new List<ProductionPlanStage>
+        {
+            new() { Id = 1, ProductionPlanId = 1, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Running, OperatorNames = "XXX" },
+            new() { Id = 2, ProductionPlanId = 1, StageId = 20, LineId = 1, PlanStatus = PlanStatus.Draft, OperatorNames = "YYY" },
+        });
+
+        Assert.Equal("XXX", Assert.Single(await _sut.GetByLineAndStageAsync(1, 10)).OperatorNames);
+        Assert.Equal("YYY", Assert.Single(await _sut.GetByLineAndStageAsync(1, 20)).OperatorNames);
+        // Công đoạn chưa có bản ghi -> rỗng, không lấy mặc định từ công đoạn khác (AC1/AC11).
+        Assert.Equal(string.Empty, Assert.Single(await _sut.GetByLineAndStageAsync(1, 30)).OperatorNames);
+    }
+
     // US-05b AC2 — includeClosed = true hiển thị đầy đủ, kể cả Completed/Cancelled.
     [Fact]
     public async Task GetByLineAndStageAsync_IncludeClosedTrue_HienDayDuKeCaDaDong()

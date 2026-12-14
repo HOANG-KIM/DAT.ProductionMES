@@ -27,6 +27,11 @@ public class ProductionPlanStageConfiguration : IEntityTypeConfiguration<Product
             .HasConversion<string>()
             .HasMaxLength(20);
 
+        // US-39: người vận hành theo cặp (Kế hoạch, Công đoạn) — rỗng = chưa khai báo.
+        builder.Property(k => k.OperatorNames)
+            .IsRequired()
+            .HasMaxLength(500);
+
         // Không trùng công đoạn trong cùng 1 kế hoạch — mỗi cặp (Kế hoạch, Công đoạn) chỉ có đúng 1 bản ghi vòng đời.
         builder.HasIndex(k => new { k.ProductionPlanId, k.StageId }).IsUnique();
 

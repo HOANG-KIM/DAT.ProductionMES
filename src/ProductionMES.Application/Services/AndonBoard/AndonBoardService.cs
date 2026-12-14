@@ -127,7 +127,8 @@ public class AndonBoardService : IAndonBoardService
             LotTotalQuantity = lotTotalQuantity,
             TaktTimeSeconds = productionPlan.TaktTimeSeconds,
             PlanStartTime = productionPlan.StartTime,
-            OperatorNames = productionPlan.OperatorNames,
+            // US-39 AC7: người vận hành của đúng cặp (Kế hoạch Running, Công đoạn của trạm); rỗng -> "(chưa khai báo)".
+            OperatorNames = string.IsNullOrWhiteSpace(runningPlanStage.OperatorNames) ? "(chưa khai báo)" : runningPlanStage.OperatorNames,
             ActualCumulative = actualNow,
             PlanCumulative = planNow,
             Balance = actualNow - planNow,

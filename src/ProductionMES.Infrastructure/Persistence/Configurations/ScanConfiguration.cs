@@ -51,7 +51,7 @@ public class ScanConfiguration : IEntityTypeConfiguration<Scan>
             .IsRequired()
             .HasColumnType("decimal(10,2)");
 
-        // US-10 AC1/AC5 (bổ sung 19/08/2026): snapshot ProductionPlan.OperatorNames tại thời điểm scan — maxlength
+        // US-10 AC1/AC5 (bổ sung 19/08/2026): snapshot ProductionPlanStage.OperatorNames (theo cặp Kế hoạch-Công đoạn, US-39) tại thời điểm scan — maxlength
         // khớp đúng ProductionPlanConfiguration, cùng nguyên tắc với 6 field snapshot ở trên.
         builder.Property(s => s.OperatorNames)
             .IsRequired()

@@ -307,11 +307,17 @@ public class ScanServiceTests
         var runningPlanStage = new ProductionPlanStage
         {
             Id = 1, ProductionPlanId = 1, StageId = LapRapStageId, LineId = 1, PlanStatus = PlanStatus.Running,
+            OperatorNames = "Nguyễn Văn A, Trần Thị B",
+        };
+        // US-39 AC5: công đoạn khác của CÙNG kế hoạch có người vận hành khác — snapshot chỉ lấy theo công đoạn của lượt scan.
+        var otherStagePlanStage = new ProductionPlanStage
+        {
+            Id = 2, ProductionPlanId = 1, StageId = LapRapStageId + 1, LineId = 1, PlanStatus = PlanStatus.Running, OperatorNames = "Người khác",
         };
         _productionPlanStageRepositoryMock
             .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ProductionPlanStage, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Expression<Func<ProductionPlanStage, bool>> predicate, CancellationToken _) =>
-                new List<ProductionPlanStage> { runningPlanStage }.Where(predicate.Compile()).ToList());
+                new List<ProductionPlanStage> { otherStagePlanStage, runningPlanStage }.Where(predicate.Compile()).ToList());
 
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ProductionPlan
@@ -324,7 +330,6 @@ public class ScanServiceTests
                 Revision = "B",
                 PlannedQuantity = 500,
                 TaktTimeSeconds = 25.5m,
-                OperatorNames = "Nguyễn Văn A, Trần Thị B",
             });
 
         _productionPlanStageServiceMock.Setup(s => s.GetByProductionPlanAsync(1, It.IsAny<CancellationToken>()))

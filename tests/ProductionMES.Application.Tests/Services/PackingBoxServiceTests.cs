@@ -66,7 +66,7 @@ public class PackingBoxServiceTests
         _workStationRepositoryMock.Setup(r => r.GetByIdAsync(WorkStationId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new WorkStation { Id = WorkStationId, LineId = LineId, StageId = StageId, Name = "Trạm đóng thùng" });
 
-        var runningPlanStage = new ProductionPlanStage { Id = 1, ProductionPlanId = ProductionPlanId, LineId = LineId, StageId = StageId, PlanStatus = PlanStatus.Running };
+        var runningPlanStage = new ProductionPlanStage { Id = 1, ProductionPlanId = ProductionPlanId, LineId = LineId, StageId = StageId, PlanStatus = PlanStatus.Running, OperatorNames = "Nguyễn Văn A" };
         _productionPlanStageRepositoryMock
             .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ProductionPlanStage, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ProductionPlanStage> { runningPlanStage });
@@ -406,7 +406,7 @@ public class PackingBoxServiceTests
         _templateStorageMock.Setup(s => s.OpenReadAsync(9, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(ProductionPlanId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductionPlan { Id = ProductionPlanId, Customer = "SELIM", Lot = "LOT-01", OperatorNames = "Nguyễn Văn A" });
+            .ReturnsAsync(new ProductionPlan { Id = ProductionPlanId, Customer = "SELIM", Lot = "LOT-01" });
 
         PackingLabelData? captured = null;
         _labelGeneratorMock

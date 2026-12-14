@@ -21,7 +21,11 @@ public class ProductionPlanDto
 
     public DateTime StartTime { get; set; }
 
+    /// <summary>US-39: người vận hành của công đoạn <see cref="StageId"/> (cặp Kế hoạch, Công đoạn) — rỗng nếu chưa khai báo.</summary>
     public string OperatorNames { get; set; } = string.Empty;
+
+    /// <summary>US-39: công đoạn mà <see cref="OperatorNames"/> thuộc về (server echo lại stageId đã gửi).</summary>
+    public int? StageId { get; set; }
 
     public decimal StandardQuantityPerHour { get; set; }
 

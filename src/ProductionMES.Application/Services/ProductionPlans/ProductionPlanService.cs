@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using ProductionMES.Application.Abstractions.Persistence;
 using ProductionMES.Application.DTOs.ProductionPlans;
 using ProductionMES.Application.Services.Lots;
@@ -20,11 +21,13 @@ public class ProductionPlanService : IProductionPlanService
 
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILotService _lotService;
+    private readonly ILogger<ProductionPlanService>? _logger;
 
-    public ProductionPlanService(IUnitOfWork unitOfWork, ILotService lotService)
+    public ProductionPlanService(IUnitOfWork unitOfWork, ILotService lotService, ILogger<ProductionPlanService>? logger = null)
     {
         _unitOfWork = unitOfWork;
         _lotService = lotService;
+        _logger = logger;
     }
 
     public async Task<ProductionPlanDto> CreateAsync(CreateProductionPlanRequest request, string? updatedByUserName, CancellationToken cancellationToken = default)
@@ -37,6 +40,10 @@ public class ProductionPlanService : IProductionPlanService
         {
             throw new BusinessRuleException($"Line \"{line.Name}\" đang ngưng hoạt động, không thể tạo kế hoạch sản xuất mới.");
         }
+
+        // US-39 AC3/AC12/AC14: kiểm tra người vận hành theo công đoạn của trạm TRƯỚC khi lưu bất cứ thứ gì.
+        var operatorUpdate = await ValidateOperatorNamesAsync(
+            line.Id, existingPlanId: null, request.StageId, request.OperatorNames, request.Confirm, updatedByUserName, cancellationToken);
 
         // US-05 AC7 (=US-21a AC1): bắt buộc "Tổng số lượng Lot" khi Lot hoàn toàn mới — kiểm tra TRƯỚC khi tạo
         // kế hoạch (chính kế hoạch đang tạo chưa persist nên chưa tính vào "đã có ProductionPlan").
@@ -52,7 +59,6 @@ public class ProductionPlanService : IProductionPlanService
             PlannedQuantity = request.PlannedQuantity,
             TaktTimeSeconds = request.TaktTimeSeconds,
             StartTime = request.StartTime,
-            OperatorNames = request.OperatorNames,
         };
 
         var repository = _unitOfWork.Repository<ProductionPlan>();
@@ -60,7 +66,10 @@ public class ProductionPlanService : IProductionPlanService
         await RememberModelTaktTimeAsync(request.Model, request.TaktTimeSeconds, updatedByUserName, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await ToDtoAsync(productionPlan, cancellationToken);
+        // US-39 AC3: ghi người vận hành cho ĐÚNG cặp (kế hoạch mới, công đoạn của trạm) — sau khi kế hoạch có Id.
+        await ApplyOperatorNamesAsync(productionPlan, operatorUpdate, updatedByUserName, cancellationToken);
+
+        return await ToDtoAsync(productionPlan, operatorUpdate.StageId, cancellationToken);
     }
 
     public async Task<ProductionPlanDto> UpdateAsync(int id, UpdateProductionPlanRequest request, string? updatedByUserName, CancellationToken cancellationToken = default)
@@ -68,6 +77,10 @@ public class ProductionPlanService : IProductionPlanService
         var repository = _unitOfWork.Repository<ProductionPlan>();
         var productionPlan = await repository.GetByIdAsync(id, cancellationToken)
             ?? throw new EntityNotFoundException($"Không tìm thấy kế hoạch sản xuất với Id = {id}.");
+
+        // US-39 AC9/AC12/AC14: kiểm tra/xác nhận đổi người vận hành của công đoạn trạm TRƯỚC khi sửa bất cứ thứ gì.
+        var operatorUpdate = await ValidateOperatorNamesAsync(
+            productionPlan.LineId, id, request.StageId, request.OperatorNames, request.Confirm, updatedByUserName, cancellationToken);
 
         // AC5: sửa Số lượng kế hoạch/Takt time trong khi kế hoạch đã có công đoạn Running/Paused là tình huống
         // "chạy dở" — cần Tổ trưởng xác nhận rõ ràng trước khi lưu, tránh sửa nhầm làm sai lệch cách tính "còn
@@ -131,13 +144,133 @@ public class ProductionPlanService : IProductionPlanService
         productionPlan.PlannedQuantity = request.PlannedQuantity;
         productionPlan.TaktTimeSeconds = request.TaktTimeSeconds;
         productionPlan.StartTime = request.StartTime;
-        productionPlan.OperatorNames = request.OperatorNames;
 
         repository.Update(productionPlan);
         await RememberModelTaktTimeAsync(request.Model, request.TaktTimeSeconds, updatedByUserName, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await ToDtoAsync(productionPlan, cancellationToken);
+        await ApplyOperatorNamesAsync(productionPlan, operatorUpdate, updatedByUserName, cancellationToken);
+
+        return await ToDtoAsync(productionPlan, operatorUpdate.StageId, cancellationToken);
+    }
+
+    /// <summary>Kết quả kiểm tra người vận hành (US-39): <see cref="StageId"/> null = không ghi gì (không có công đoạn áp dụng).</summary>
+    private readonly record struct OperatorUpdate(int? StageId, string Names);
+
+    /// <summary>
+    /// US-39 AC3/AC9/AC12/AC14: kiểm tra yêu cầu ghi người vận hành. Trả <see cref="OperatorUpdate"/> với StageId = null nếu
+    /// KHÔNG phải ghi gì (không gửi công đoạn, hoặc công đoạn không thuộc trình tự Line mà tên rỗng). Từ chối (409):
+    /// (a) có tên mà thiếu StageId — trạm chưa cập nhật phần mềm (AC14); (b) có tên mà công đoạn không thuộc trình tự
+    /// Line (AC3/AC12); (c) công đoạn thuộc Line mà tên rỗng (bắt buộc, AC3); (d) AC9: cặp đang Running/Paused, đã có
+    /// scan, tên cũ khác rỗng và đổi sang giá trị khác mà chưa <paramref name="confirm"/>.
+    /// </summary>
+    private async Task<OperatorUpdate> ValidateOperatorNamesAsync(
+        int lineId, int? existingPlanId, int? stageId, string? operatorNames, bool confirm, string? userName, CancellationToken cancellationToken)
+    {
+        var names = (operatorNames ?? string.Empty).Trim();
+
+        if (stageId is null)
+        {
+            if (names.Length > 0)
+            {
+                throw new BusinessRuleException(
+                    "Cập nhật phần mềm trạm: yêu cầu có Người vận hành nhưng thiếu Công đoạn của trạm — " +
+                    "phiên bản Station.Wpf này đã cũ, không thể lưu để tránh ghi nhầm công đoạn (US-39).");
+            }
+
+            return new OperatorUpdate(null, string.Empty);
+        }
+
+        var lineSequence = await _unitOfWork.Repository<LineStageSequence>().FindAsync(x => x.LineId == lineId, cancellationToken);
+        var inSequence = lineSequence.Any(x => x.StageId == stageId.Value);
+
+        if (!inSequence)
+        {
+            if (names.Length > 0)
+            {
+                throw new EntityNotFoundException("Công đoạn này không thuộc trình tự cấu hình của Line.");
+            }
+
+            return new OperatorUpdate(null, string.Empty);
+        }
+
+        if (names.Length == 0)
+        {
+            throw new BusinessRuleException("Tên nhân viên vận hành không được để trống.");
+        }
+
+        if (existingPlanId is not null && !confirm)
+        {
+            var current = (await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
+                    x => x.ProductionPlanId == existingPlanId.Value && x.StageId == stageId.Value, cancellationToken))
+                .FirstOrDefault();
+
+            var oldNames = (current?.OperatorNames ?? string.Empty).Trim();
+            if (current is not null
+                && oldNames.Length > 0
+                && oldNames != names
+                && current.PlanStatus is PlanStatus.Running or PlanStatus.Paused)
+            {
+                var hasScans = (await _unitOfWork.Repository<Scan>().FindAsync(
+                        s => s.ProductionPlanId == existingPlanId.Value && s.StageId == stageId.Value, cancellationToken))
+                    .Count > 0;
+
+                if (hasScans)
+                {
+                    var stage = await _unitOfWork.Repository<Stage>().GetByIdAsync(stageId.Value, cancellationToken);
+                    throw new BusinessRuleException(
+                        $"Đổi người vận hành công đoạn {stage?.Name ?? $"#{stageId.Value}"} từ '{oldNames}' sang '{names}'. " +
+                        "Các lượt scan đã lưu giữ nguyên tên cũ.");
+                }
+            }
+        }
+
+        return new OperatorUpdate(stageId, names);
+    }
+
+    /// <summary>US-39 AC1/AC11: ghi người vận hành vào cặp (kế hoạch, công đoạn) — get-or-create bản ghi Draft nếu chưa có, không đổi PlanStatus.</summary>
+    private async Task ApplyOperatorNamesAsync(
+        ProductionPlan productionPlan, OperatorUpdate update, string? userName, CancellationToken cancellationToken)
+    {
+        if (update.StageId is not { } stageId)
+        {
+            return;
+        }
+
+        var repository = _unitOfWork.Repository<ProductionPlanStage>();
+        var item = (await repository.FindAsync(
+                x => x.ProductionPlanId == productionPlan.Id && x.StageId == stageId, cancellationToken))
+            .FirstOrDefault();
+
+        if (item is null)
+        {
+            await repository.AddAsync(new ProductionPlanStage
+            {
+                ProductionPlanId = productionPlan.Id,
+                StageId = stageId,
+                LineId = productionPlan.LineId,
+                PlanStatus = PlanStatus.Draft,
+                OperatorNames = update.Names,
+            }, cancellationToken);
+            _logger?.LogInformation(
+                "US-39: {User} khai báo người vận hành Kế hoạch {PlanId} Công đoạn {StageId}: '' -> '{New}'",
+                userName, productionPlan.Id, stageId, update.Names);
+        }
+        else
+        {
+            if (item.OperatorNames == update.Names)
+            {
+                return;
+            }
+
+            _logger?.LogInformation(
+                "US-39: {User} đổi người vận hành Kế hoạch {PlanId} Công đoạn {StageId}: '{Old}' -> '{New}'",
+                userName, productionPlan.Id, stageId, item.OperatorNames, update.Names);
+            item.OperatorNames = update.Names;
+            repository.Update(item);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<ModelTaktTimeDto?> GetModelTaktTimeAsync(string model, CancellationToken cancellationToken = default)
@@ -193,13 +326,13 @@ public class ProductionPlanService : IProductionPlanService
 
     private static string NormalizeModel(string model) => model.Trim().ToUpperInvariant();
 
-    public async Task<ProductionPlanDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<ProductionPlanDto?> GetByIdAsync(int id, int? stageId = null, CancellationToken cancellationToken = default)
     {
         var productionPlan = await _unitOfWork.Repository<ProductionPlan>().GetByIdAsync(id, cancellationToken);
-        return productionPlan is null ? null : await ToDtoAsync(productionPlan, cancellationToken);
+        return productionPlan is null ? null : await ToDtoAsync(productionPlan, stageId, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(int? stageId = null, CancellationToken cancellationToken = default)
     {
         var productionPlans = await _unitOfWork.Repository<ProductionPlan>().GetAllAsync(cancellationToken);
         if (productionPlans.Count == 0)
@@ -210,7 +343,20 @@ public class ProductionPlanService : IProductionPlanService
         // AC9/US-21a: tra "Tổng số lượng Lot" theo tập hợp Code, tránh N+1 khi liệt kê nhiều kế hoạch cùng lúc.
         var codes = productionPlans.Select(p => p.Lot).Distinct().ToList();
         var lotByCode = await _lotService.GetByCodesAsync(codes, cancellationToken);
-        return productionPlans.Select(p => ToDto(p, lotByCode.TryGetValue(p.Lot, out var lotDto) ? lotDto.TotalQuantity : null)).ToList();
+
+        // US-39: người vận hành của công đoạn được hỏi (nếu có) — 1 truy vấn cho toàn bộ danh sách.
+        var operatorNamesByPlanId = new Dictionary<int, string>();
+        if (stageId is { } sid)
+        {
+            var planStages = await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(x => x.StageId == sid, cancellationToken);
+            operatorNamesByPlanId = planStages.ToDictionary(x => x.ProductionPlanId, x => x.OperatorNames);
+        }
+
+        return productionPlans.Select(p => ToDto(
+            p,
+            lotByCode.TryGetValue(p.Lot, out var lotDto) ? lotDto.TotalQuantity : null,
+            stageId,
+            operatorNamesByPlanId.TryGetValue(p.Id, out var names) ? names : string.Empty)).ToList();
     }
 
     /// <summary>
@@ -237,13 +383,21 @@ public class ProductionPlanService : IProductionPlanService
     }
 
     /// <summary>US-06/FR-06/AC-04: Sản lượng chuẩn/giờ = 3600 / Takt time (vd takt = 30s -> 120 sản phẩm/giờ). AC7/AC9: nạp kèm "Tổng số lượng Lot" hiện có.</summary>
-    private async Task<ProductionPlanDto> ToDtoAsync(ProductionPlan productionPlan, CancellationToken cancellationToken)
+    private async Task<ProductionPlanDto> ToDtoAsync(ProductionPlan productionPlan, int? stageId, CancellationToken cancellationToken)
     {
         var lotDto = await _lotService.GetByCodeAsync(productionPlan.Lot, cancellationToken);
-        return ToDto(productionPlan, lotDto?.TotalQuantity);
+        var operatorNames = string.Empty;
+        if (stageId is { } sid)
+        {
+            operatorNames = (await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
+                    x => x.ProductionPlanId == productionPlan.Id && x.StageId == sid, cancellationToken))
+                .FirstOrDefault()?.OperatorNames ?? string.Empty;
+        }
+
+        return ToDto(productionPlan, lotDto?.TotalQuantity, stageId, operatorNames);
     }
 
-    private static ProductionPlanDto ToDto(ProductionPlan productionPlan, int? lotTotalQuantity) => new()
+    private static ProductionPlanDto ToDto(ProductionPlan productionPlan, int? lotTotalQuantity, int? stageId, string operatorNames) => new()
     {
         Id = productionPlan.Id,
         LineId = productionPlan.LineId,
@@ -254,7 +408,8 @@ public class ProductionPlanService : IProductionPlanService
         PlannedQuantity = productionPlan.PlannedQuantity,
         TaktTimeSeconds = productionPlan.TaktTimeSeconds,
         StartTime = productionPlan.StartTime,
-        OperatorNames = productionPlan.OperatorNames,
+        OperatorNames = operatorNames,
+        StageId = stageId,
         StandardQuantityPerHour = productionPlan.TaktTimeSeconds > 0 ? Math.Round(SecondsPerHour / productionPlan.TaktTimeSeconds, 2) : 0,
         LotTotalQuantity = lotTotalQuantity,
     };

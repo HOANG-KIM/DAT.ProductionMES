@@ -242,6 +242,7 @@ public class ProductionPlanStageService : IProductionPlanStageService
         var planStages = await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
             x => x.LineId == lineId && x.StageId == stageId, cancellationToken);
         var planStatusByPlanId = planStages.ToDictionary(x => x.ProductionPlanId, x => x.PlanStatus);
+        var operatorNamesByPlanId = planStages.ToDictionary(x => x.ProductionPlanId, x => x.OperatorNames); // US-39
 
         // US-05a AC4: "đã chạy" tính động từ lịch sử scan OK, đúng công đoạn này, gộp 1 truy vấn cho toàn bộ danh sách.
         var okScans = await _unitOfWork.Repository<Scan>().FindAsync(
@@ -278,7 +279,7 @@ public class ProductionPlanStageService : IProductionPlanStageService
                     TaktTimeSeconds = x.plan.TaktTimeSeconds,
                     StandardQuantityPerHour = x.plan.TaktTimeSeconds > 0 ? Math.Round(3600m / x.plan.TaktTimeSeconds, 2) : 0,
                     StartTime = x.plan.StartTime,
-                    OperatorNames = x.plan.OperatorNames,
+                    OperatorNames = operatorNamesByPlanId.TryGetValue(x.plan.Id, out var operatorNames) ? operatorNames : string.Empty, // US-39 AC4: theo công đoạn đang chọn
                     PlanStatus = x.planStatus,
                     RunCount = runCount,
                     RemainingCount = Math.Max(0, x.plan.PlannedQuantity - runCount),
@@ -374,6 +375,7 @@ public class ProductionPlanStageService : IProductionPlanStageService
                     SequenceNumber = sequenceNumber,
                     PreviousStageId = previousStageId,
                     PlanStatus = x.PlanStatus,
+                    OperatorNames = x.OperatorNames,
                     RunCount = runCount,
                     RemainingCount = Math.Max(0, productionPlan.PlannedQuantity - runCount),
                 };

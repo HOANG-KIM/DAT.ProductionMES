@@ -25,7 +25,11 @@ public class ProductionPlanStageSelectionDto
 
     public DateTime StartTime { get; set; }
 
+    /// <summary>US-39: người vận hành của công đoạn đang chọn (cặp Kế hoạch, Công đoạn); rỗng = chưa khai báo.</summary>
     public string OperatorNames { get; set; } = string.Empty;
+
+    /// <summary>US-39 AC1/AC4: hiển thị "(chưa khai báo)" khi công đoạn chưa có người vận hành.</summary>
+    public string OperatorNamesDisplay => string.IsNullOrWhiteSpace(OperatorNames) ? "(chưa khai báo)" : OperatorNames;
 
     public PlanStatus PlanStatus { get; set; }
 

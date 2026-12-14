@@ -131,8 +131,8 @@ export function ScanHistoryDrilldownDrawer({ target, onClose }: ScanHistoryDrill
       render: (value: string) => value || '—',
     },
     {
-      // AC12 (bổ sung 19/08/2026): snapshot ProductionPlan.OperatorNames tại thời điểm scan — khai báo CHUNG cho
-      // cả kế hoạch, KHÔNG phải định danh cá nhân theo từng lượt scan (xem mục 8.2 SRS).
+      // AC12 (bổ sung 19/08/2026): snapshot người vận hành tại thời điểm scan — khai báo theo (Kế hoạch, Công đoạn)
+      // (US-39, 14/12/2026), KHÔNG phải định danh cá nhân theo từng lượt scan (xem mục 8.2 SRS).
       title: 'Nhân viên',
       dataIndex: 'operatorNames',
       key: 'operatorNames',

@@ -33,7 +33,7 @@ public static class PackingLabelTokens
         new PackingLabelTokenInfo("{{WorkStationName}}", "Tên trạm làm việc"),
         new PackingLabelTokenInfo("{{Customer}}", "Khách hàng (theo kế hoạch sản xuất)"),
         new PackingLabelTokenInfo("{{Lot}}", "Lot sản xuất (theo kế hoạch sản xuất)"),
-        new PackingLabelTokenInfo("{{OperatorNames}}", "Nhân viên vận hành (theo kế hoạch sản xuất)"),
+        new PackingLabelTokenInfo("{{OperatorNames}}", "Nhân viên vận hành (theo công đoạn Đóng thùng của kế hoạch)"),
         new PackingLabelTokenInfo(QrCodeToken,
             @"Ảnh mã QR — đặt vào ô (hoặc vùng ô gộp) muốn in QR, ảnh tự co vừa vùng đó. Nội dung mã hoá: Model\Lot\Số thùng\Nhân viên\Số lượng\yyyyMMdd"),
     };

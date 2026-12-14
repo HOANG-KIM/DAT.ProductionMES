@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using ProductionMES.Station.Wpf.Configuration;
 using ProductionMES.Station.Wpf.Models;
 using ProductionMES.Station.Wpf.Services.Http;
+using ProductionMES.Station.Wpf.Services.LineStageSequences;
 using ProductionMES.Station.Wpf.Services.Lines;
 using ProductionMES.Station.Wpf.Services.ProductionPlans;
 using ProductionMES.Station.Wpf.Services.Reports;
@@ -50,6 +51,13 @@ public partial class PlanSettingsViewModel : ObservableObject
     private readonly IProductionPlanApiClient _apiClient;
     private readonly ILineApiClient _lineApiClient;
     private readonly ILotReportApiClient _lotReportApiClient;
+    private readonly ILineStageSequenceApiClient _lineStageSequenceApiClient;
+
+    /// <summary>US-39: công đoạn cố định của trạm (<see cref="StationOptions.StageId"/>) — chỉ đọc/ghi người vận hành của công đoạn này.</summary>
+    private readonly int _stageId;
+
+    /// <summary>Cache trình tự công đoạn theo Line (US-39 AC3/AC12) — để biết công đoạn của trạm có thuộc Line đang chọn không.</summary>
+    private readonly Dictionary<int, HashSet<int>> _lineStageIdsCache = new();
 
     [ObservableProperty]
     private ObservableCollection<ProductionPlanDto> plans = new();
@@ -86,7 +94,66 @@ public partial class PlanSettingsViewModel : ObservableObject
 
     partial void OnEditingIdChanged(int? value) => OnPropertyChanged(nameof(CanEditLine));
 
-    partial void OnSelectedLineChanged(LineDto? value) => LineId = value?.Id ?? default;
+    partial void OnSelectedLineChanged(LineDto? value)
+    {
+        LineId = value?.Id ?? default;
+        _ = RefreshOperatorNamesApplicabilityAsync(value?.Id);
+    }
+
+    /// <summary>Nhãn ô nhập người vận hành, ghi rõ công đoạn của trạm (US-39 AC2).</summary>
+    public string OperatorNamesLabel =>
+        string.IsNullOrWhiteSpace(_stageName)
+            ? "Người vận hành (phân tách bằng dấu phẩy)"
+            : $"Người vận hành — công đoạn {_stageName} (phân tách bằng dấu phẩy)";
+
+    /// <summary>
+    /// US-39 AC3/AC12: false khi công đoạn của trạm KHÔNG thuộc trình tự công đoạn của Line đang chọn — ô người vận hành bị
+    /// vô hiệu hóa (server cũng từ chối nếu vẫn gửi tên). Mặc định true (kể cả khi chưa tải được trình tự — server validate lại).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OperatorNamesNote))]
+    private bool isOperatorNamesEnabled = true;
+
+    public string OperatorNamesNote => IsOperatorNamesEnabled
+        ? string.Empty
+        : "Công đoạn của trạm này không thuộc Line đã chọn — người vận hành sẽ được khai báo tại trạm của từng công đoạn.";
+
+    private async Task RefreshOperatorNamesApplicabilityAsync(int? lineId)
+    {
+        if (lineId is null || _stageId <= 0)
+        {
+            IsOperatorNamesEnabled = true;
+            return;
+        }
+
+        try
+        {
+            if (!_lineStageIdsCache.TryGetValue(lineId.Value, out var stageIds))
+            {
+                var sequence = await _lineStageSequenceApiClient.GetByLineAsync(lineId.Value);
+                stageIds = sequence.Select(x => x.StageId).ToHashSet();
+                _lineStageIdsCache[lineId.Value] = stageIds;
+            }
+
+            // Bỏ qua kết quả trễ nếu người dùng đã chọn Line khác trong lúc chờ.
+            if (SelectedLine?.Id == lineId)
+            {
+                IsOperatorNamesEnabled = stageIds.Contains(_stageId);
+            }
+        }
+        catch (ApiException)
+        {
+            IsOperatorNamesEnabled = true; // không chặn nhập liệu vì lỗi tải trình tự — server vẫn validate (AC12)
+        }
+        catch (HttpRequestException)
+        {
+            IsOperatorNamesEnabled = true;
+        }
+        catch (TaskCanceledException)
+        {
+            IsOperatorNamesEnabled = true;
+        }
+    }
 
     [ObservableProperty]
     private string customer = string.Empty;
@@ -223,13 +290,19 @@ public partial class PlanSettingsViewModel : ObservableObject
     partial void OnTaktTimeSecondsChanged(decimal value) => OnPropertyChanged(nameof(StandardQuantityPerHour));
 
     private readonly int _defaultLineId;
+    private readonly string _stageName;
 
-    public PlanSettingsViewModel(IProductionPlanApiClient apiClient, ILineApiClient lineApiClient, ILotReportApiClient lotReportApiClient, StationOptions options)
+    public PlanSettingsViewModel(
+        IProductionPlanApiClient apiClient, ILineApiClient lineApiClient, ILotReportApiClient lotReportApiClient,
+        ILineStageSequenceApiClient lineStageSequenceApiClient, StationOptions options)
     {
         _apiClient = apiClient;
         _lineApiClient = lineApiClient;
         _lotReportApiClient = lotReportApiClient;
+        _lineStageSequenceApiClient = lineStageSequenceApiClient;
         _defaultLineId = options.LineId;
+        _stageId = options.StageId;
+        _stageName = options.StageName;
         LineId = options.LineId;
     }
 
@@ -288,7 +361,8 @@ public partial class PlanSettingsViewModel : ObservableObject
         StatusMessage = string.Empty;
         try
         {
-            var items = await _apiClient.GetAllAsync();
+            // US-39 AC2: kèm stageId của trạm để mỗi kế hoạch mang người vận hành của ĐÚNG công đoạn này.
+            var items = await _apiClient.GetAllAsync(_stageId > 0 ? _stageId : null);
             Plans = new ObservableCollection<ProductionPlanDto>(items);
         }
         catch (ApiException ex)
@@ -460,6 +534,13 @@ public partial class PlanSettingsViewModel : ObservableObject
             return;
         }
 
+        // US-39 AC3: người vận hành bắt buộc khi công đoạn của trạm thuộc trình tự của Line đã chọn.
+        if (IsOperatorNamesEnabled && _stageId > 0 && string.IsNullOrWhiteSpace(OperatorNames))
+        {
+            StatusMessage = "Vui lòng nhập Người vận hành (bắt buộc).";
+            return;
+        }
+
         // US-05 AC7 (=US-21a AC1): chặn sớm phía client khi Lot HOÀN TOÀN MỚI (IsLotNew — cập nhật qua
         // LoadLotInfoAsync, LostFocus ô Lot) mà chưa nhập "Tổng số lượng Lot" — tránh gọi API rồi hiện nhầm popup
         // "Xác nhận lưu thay đổi?" (dành cho AC8 soft-confirm, KHÔNG áp dụng cho rule bắt buộc này — AC7 không có
@@ -521,7 +602,9 @@ public partial class PlanSettingsViewModel : ObservableObject
             PlannedQuantity = PlannedQuantity,
             TaktTimeSeconds = taktTimeSecondsValue,
             StartTime = startTimeValue,
-            OperatorNames = OperatorNames,
+            // US-39: chỉ ghi người vận hành cho công đoạn của trạm; ô bị vô hiệu hóa (AC3) -> gửi rỗng.
+            OperatorNames = IsOperatorNamesEnabled ? OperatorNames.Trim() : string.Empty,
+            StageId = _stageId > 0 ? _stageId : null,
             LotTotalQuantity = LotTotalQuantity,
             Confirm = confirm,
         };
@@ -559,7 +642,8 @@ public partial class PlanSettingsViewModel : ObservableObject
             PlannedQuantity = PlannedQuantity,
             TaktTimeSeconds = taktTimeSecondsValue,
             StartTime = startTimeValue,
-            OperatorNames = OperatorNames,
+            OperatorNames = IsOperatorNamesEnabled ? OperatorNames.Trim() : string.Empty,
+            StageId = _stageId > 0 ? _stageId : null,
             LotTotalQuantity = LotTotalQuantity,
             Confirm = confirm,
         };
