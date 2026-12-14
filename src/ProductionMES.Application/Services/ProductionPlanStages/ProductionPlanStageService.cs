@@ -1,6 +1,7 @@
 using ProductionMES.Application.Abstractions.Persistence;
 using ProductionMES.Application.DTOs.ProductionPlanStages;
 using ProductionMES.Application.Services.Lots;
+using ProductionMES.Application.Services.ProductionPlans;
 using ProductionMES.Domain.Entities;
 using ProductionMES.Domain.Enums;
 using ProductionMES.Domain.Exceptions;
@@ -62,7 +63,9 @@ public class ProductionPlanStageService : IProductionPlanStageService
         return await ToDtoListAsync(existingItems, lineSequence, productionPlan, cancellationToken);
     }
 
-    public async Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, int? testerLabelTemplateId = null, CancellationToken cancellationToken = default)
+    public async Task<ProductionPlanStageDto> ApplyAsync(
+        int productionPlanId, int stageId, int? testerLabelTemplateId = null, bool pauseCurrentRunning = false,
+        CancellationToken cancellationToken = default)
     {
         var productionPlan = await GetProductionPlanOrThrowAsync(productionPlanId, cancellationToken);
         var repository = _unitOfWork.Repository<ProductionPlanStage>();
@@ -104,17 +107,29 @@ public class ProductionPlanStageService : IProductionPlanStageService
             x => x.LineId == productionPlan.LineId && x.StageId == stageId && x.PlanStatus == PlanStatus.Running && x.Id != item.Id,
             cancellationToken);
 
-        if (runningAtSameLineStage.Count > 0)
+        if (runningAtSameLineStage.Count > 0 && !pauseCurrentRunning)
         {
+            var runningPlan = await _unitOfWork.Repository<ProductionPlan>()
+                .GetByIdAsync(runningAtSameLineStage[0].ProductionPlanId, cancellationToken);
+            var runningLabel = runningPlan is null ? $"Id = {runningAtSameLineStage[0].ProductionPlanId}" : $"Lot {runningPlan.Lot}";
             throw new BusinessRuleException(
-                $"(Line Id = {productionPlan.LineId}, Công đoạn Id = {stageId}) đang có 1 kế hoạch khác " +
-                $"(Kế hoạch Id = {runningAtSameLineStage[0].ProductionPlanId}) ở trạng thái Running. Cần Tạm dừng/Đóng " +
-                "kế hoạch đó trước khi Áp dụng kế hoạch này.");
+                $"Công đoạn này đang chạy kế hoạch khác ({runningLabel}). Tải lại danh sách rồi bấm Áp dụng lại để " +
+                "chuyển kế hoạch (kế hoạch đang chạy sẽ tự Tạm dừng).");
+        }
+
+        // US-05b AC6: đã xác nhận chuyển -> kế hoạch đang chạy (tối đa 1, nhưng xử lý mọi bản ghi Running nếu dữ liệu cũ
+        // lỡ có nhiều) chuyển Paused, tiến độ giữ nguyên (tính động từ scan). Mọi kiểm tra chặn (Completed/Cancelled,
+        // Revision, template/tem chờ dán US-29) đã chạy ở trên -> nếu bị chặn thì kế hoạch cũ vẫn Running.
+        foreach (var running in runningAtSameLineStage)
+        {
+            running.PlanStatus = PlanStatus.Paused;
+            repository.Update(running);
         }
 
         item.PlanStatus = PlanStatus.Running;
         item.AppliedAtUtc = DateTime.Now; // US-35: giờ local, xem remarks ở entity
         repository.Update(item);
+        // 1 lần SaveChanges = 1 transaction: tạm dừng kế hoạch cũ và chạy kế hoạch mới cùng thành công hoặc cùng không.
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return (await ToDtoListAsync(new[] { item }, lineSequence, productionPlan, cancellationToken)).Single();
@@ -254,15 +269,17 @@ public class ProductionPlanStageService : IProductionPlanStageService
         var lots = plans.Select(p => p.Lot).Distinct().ToList();
         var lotByCode = await _lotService.GetByCodesAsync(lots, cancellationToken);
 
-        return plans
+        var visibleRows = plans
             .Select(plan =>
             {
                 var planStatus = planStatusByPlanId.TryGetValue(plan.Id, out var status) ? status : PlanStatus.Draft;
                 return (plan, planStatus);
             })
             // US-05a AC7: mặc định ẩn các cặp đã kết thúc vòng đời tại công đoạn này.
-            .Where(x => includeClosed || x.planStatus is not (PlanStatus.Completed or PlanStatus.Cancelled))
-            .OrderBy(x => x.plan.StartTime)
+            .Where(x => includeClosed || x.planStatus is not (PlanStatus.Completed or PlanStatus.Cancelled));
+
+        // US-40: Running → Paused ghim đầu, còn lại Thời gian bắt đầu mới nhất trước (dùng chung với tab Cài đặt kế hoạch).
+        return PlanListOrdering.Order(visibleRows, x => x.planStatus, x => x.plan.StartTime, x => x.plan.Id)
             .Select(x =>
             {
                 var runCount = runCountByPlanId.TryGetValue(x.plan.Id, out var count) ? count : 0;

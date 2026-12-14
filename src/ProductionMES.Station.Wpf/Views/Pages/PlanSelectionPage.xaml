@@ -49,13 +49,23 @@
                 <ColumnDefinition Width="1*"/>
             </Grid.ColumnDefinitions>
 
-            <DataGrid Grid.Column="0" ItemsSource="{Binding Plans}" SelectedItem="{Binding SelectedPlan, Mode=TwoWay}"
+            <!-- US-40: ô tìm kiếm + bộ đếm phía trên danh sách. -->
+            <DockPanel Grid.Column="0">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
+                <TextBlock Text="Tìm:" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"
+                         ToolTip="Lọc theo Khách hàng / Model / Lot (không phân biệt hoa thường, bỏ qua dấu)"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding PlanCountText}" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <DataGrid ItemsSource="{Binding Plans}" SelectedItem="{Binding SelectedPlan, Mode=TwoWay}"
                       AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" CanUserAddRows="False">
                 <DataGrid.Columns>
+                    <!-- US-40 AC5: trạng thái tiếng Việt có màu (Themes/PlanStatusTemplates.xaml), đưa lên cột đầu. -->
+                    <DataGridTemplateColumn Header="Trạng thái" CellTemplate="{StaticResource PlanStatusCellTemplate}"/>
                     <DataGridTextColumn Header="Lot" Binding="{Binding Lot}"/>
                     <DataGridTextColumn Header="Khách hàng" Binding="{Binding Customer}"/>
                     <DataGridTextColumn Header="Model" Binding="{Binding Model}"/>
-                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding PlanStatus}"/>
+                    <DataGridTextColumn Header="Bắt đầu" Binding="{Binding StartTimeDisplay}"/>
                     <DataGridTextColumn Header="Đã chạy" Binding="{Binding RunCount}"/>
                     <DataGridTextColumn Header="Còn lại" Binding="{Binding RemainingCount}"/>
                     <DataGridTextColumn Header="SL kế hoạch" Binding="{Binding PlannedQuantity}"/>
@@ -63,6 +73,7 @@
                     <DataGridTextColumn Header="SL Lot" Binding="{Binding LotTotalQuantityValueDisplay}"/>
                 </DataGrid.Columns>
             </DataGrid>
+            </DockPanel>
 
             <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
             <StackPanel DataContext="{Binding SelectedPlan}" Margin="0,0,10,20">
@@ -95,7 +106,7 @@
 
                 <TextBlock Text="Trạng thái / Tiến độ" Foreground="{StaticResource TextMutedBrush}" FontSize="10"/>
                 <TextBlock Foreground="{StaticResource StatusWarningBrush}" Margin="0,0,0,16">
-                    <Run Text="{Binding PlanStatus, Mode=OneWay}"/> — đã chạy <Run Text="{Binding RunCount, Mode=OneWay}"/>/<Run Text="{Binding PlannedQuantity, Mode=OneWay}"/>
+                    <Run Text="{Binding PlanStatus, Mode=OneWay, Converter={StaticResource PlanStatusToTextConverter}}"/> — đã chạy <Run Text="{Binding RunCount, Mode=OneWay}"/>/<Run Text="{Binding PlannedQuantity, Mode=OneWay}"/>
                     (còn <Run Text="{Binding RemainingCount, Mode=OneWay}"/>)
                 </TextBlock>
 

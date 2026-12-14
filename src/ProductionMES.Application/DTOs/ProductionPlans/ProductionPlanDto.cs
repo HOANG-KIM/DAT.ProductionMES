@@ -1,3 +1,5 @@
+using ProductionMES.Domain.Enums;
+
 namespace ProductionMES.Application.DTOs.ProductionPlans;
 
 /// <summary>
@@ -30,6 +32,12 @@ public class ProductionPlanDto
 
     /// <summary>US-39: công đoạn mà <see cref="OperatorNames"/> thuộc về (echo lại tham số stageId đã gửi); null nếu không gửi.</summary>
     public int? StageId { get; set; }
+
+    /// <summary>
+    /// US-40: trạng thái vòng đời của cặp (kế hoạch, <see cref="StageId"/>) — chưa có bản ghi = Draft; null nếu
+    /// không gửi stageId. Chỉ để hiển thị/lọc ở danh sách, nguồn sự thật vẫn là <c>ProductionPlanStage.PlanStatus</c>.
+    /// </summary>
+    public PlanStatus? PlanStatus { get; set; }
 
     /// <summary>
     /// Sản lượng chuẩn theo giờ = 3600 / Takt time (FR-06/US-06/AC-04) — giá trị dẫn xuất, tính lúc map

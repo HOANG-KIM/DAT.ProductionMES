@@ -199,6 +199,66 @@ public class ProductionPlanStageServiceTests
 
         await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ApplyAsync(1, 10));
         Assert.Equal(PlanStatus.Draft, item.PlanStatus); // không đổi trạng thái khi bị từ chối
+        Assert.Equal(PlanStatus.Running, runningOther.PlanStatus);
+    }
+
+    private (ProductionPlanStage Item, ProductionPlanStage RunningOther) SetupSwitchScenario(PlanStatus itemStatus = PlanStatus.Draft)
+    {
+        SetupLineSequence(new List<LineStageSequence> { new() { Id = 1, LineId = 1, StageId = 10, SequenceNumber = 1 } });
+        var item = new ProductionPlanStage { Id = 2, ProductionPlanId = 1, StageId = 10, LineId = 1, PlanStatus = itemStatus };
+        var runningOther = new ProductionPlanStage { Id = 1, ProductionPlanId = 99, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Running };
+        SetupPlanStages(new List<ProductionPlanStage> { item, runningOther });
+        return (item, runningOther);
+    }
+
+    // US-05b AC6 — đã xác nhận chuyển: kế hoạch đang chạy -> Paused, kế hoạch được chọn -> Running, lưu trong 1 lần SaveChanges.
+    [Theory]
+    [InlineData(PlanStatus.Draft)]
+    [InlineData(PlanStatus.Paused)]
+    public async Task ApplyAsync_PauseCurrentRunning_TamDungKeHoachCuVaChayKeHoachMoiTrong1LanLuu(PlanStatus itemStatus)
+    {
+        var (item, runningOther) = SetupSwitchScenario(itemStatus);
+
+        var result = await _sut.ApplyAsync(1, 10, pauseCurrentRunning: true);
+
+        Assert.Equal(PlanStatus.Running, result.PlanStatus);
+        Assert.Equal(PlanStatus.Running, item.PlanStatus);
+        Assert.Equal(PlanStatus.Paused, runningOther.PlanStatus);
+        _repositoryMock.Verify(r => r.Update(runningOther), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // US-05b AC6 điểm 4 — bị chặn bởi quy tắc khác (thiếu Revision) thì kế hoạch cũ vẫn Running, không lưu gì.
+    [Fact]
+    public async Task ApplyAsync_PauseCurrentRunning_BiChanVaoQuyTacKhac_KeHoachCuVanChay()
+    {
+        _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductionPlan { Id = 1, LineId = 1, Lot = "LOT-A", Revision = null, PlannedQuantity = 1000 });
+        var (item, runningOther) = SetupSwitchScenario();
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ApplyAsync(1, 10, pauseCurrentRunning: true));
+
+        Assert.Equal(PlanStatus.Draft, item.PlanStatus);
+        Assert.Equal(PlanStatus.Running, runningOther.PlanStatus);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // US-05b AC6 điểm 4 — còn tem chờ dán của kế hoạch cũ (US-29 AC16) thì không cho chuyển, kế hoạch cũ vẫn Running.
+    [Fact]
+    public async Task ApplyAsync_PauseCurrentRunning_ConTemChoDan_KeHoachCuVanChay()
+    {
+        SetupTesterStation();
+        _templateRepositoryMock.Setup(r => r.GetByIdAsync(5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TesterLabelTemplate { Id = 5, Name = "Tem A", IsActive = true });
+        _generatedTagRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<GeneratedTag, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GeneratedTag> { new() { Id = 1, WorkStationId = 7, ProductionPlanId = 99, SequenceNumber = 7, Status = GeneratedTagStatus.Pending } });
+        var (item, runningOther) = SetupSwitchScenario();
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ApplyAsync(1, 10, testerLabelTemplateId: 5, pauseCurrentRunning: true));
+
+        Assert.Equal(PlanStatus.Draft, item.PlanStatus);
+        Assert.Equal(PlanStatus.Running, runningOther.PlanStatus);
     }
 
     // US-05a AC2 — Công đoạn KHÁC của cùng Line được áp dụng kế hoạch khác song song, không bị chặn.
@@ -364,6 +424,28 @@ public class ProductionPlanStageServiceTests
         var result = await _sut.GetByLineAndStageAsync(1, 10, includeClosed: true);
 
         Assert.Equal(2, result.Count);
+    }
+
+    // US-40 AC3 — Running → Paused ghim đầu, còn lại Thời gian bắt đầu mới nhất trước (trước đây: cũ nhất trước).
+    [Fact]
+    public async Task GetByLineAndStageAsync_SapXep_RunningPausedGhimDau_ConLaiMoiNhatTruoc()
+    {
+        SetupProductionPlans(new List<ProductionPlan>
+        {
+            new() { Id = 1, LineId = 1, PlannedQuantity = 100, TaktTimeSeconds = 10, StartTime = new DateTime(2026, 12, 1) },
+            new() { Id = 2, LineId = 1, PlannedQuantity = 100, TaktTimeSeconds = 10, StartTime = new DateTime(2026, 12, 5) },
+            new() { Id = 3, LineId = 1, PlannedQuantity = 100, TaktTimeSeconds = 10, StartTime = new DateTime(2026, 11, 1) },
+            new() { Id = 4, LineId = 1, PlannedQuantity = 100, TaktTimeSeconds = 10, StartTime = new DateTime(2026, 10, 1) },
+        });
+        SetupPlanStages(new List<ProductionPlanStage>
+        {
+            new() { Id = 1, ProductionPlanId = 3, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Paused },
+            new() { Id = 2, ProductionPlanId = 4, StageId = 10, LineId = 1, PlanStatus = PlanStatus.Running },
+        });
+
+        var result = await _sut.GetByLineAndStageAsync(1, 10);
+
+        Assert.Equal(new[] { 4, 3, 2, 1 }, result.Select(p => p.ProductionPlanId));
     }
 
     // US-03 — kế hoạch trên Line tự động áp dụng mọi Stage trong trình tự Line kể cả khi CHƯA có bản ghi vòng

@@ -12,9 +12,12 @@ public class ProductionPlanApiClient : ApiClientBase, IProductionPlanApiClient
     {
     }
 
-    public async Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(int? stageId = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(
+        int? stageId = null, bool includeClosed = false, CancellationToken cancellationToken = default)
     {
-        var url = stageId is { } sid ? $"api/v1/production-plans?stageId={sid}" : "api/v1/production-plans";
+        var url = stageId is { } sid
+            ? $"api/v1/production-plans?stageId={sid}&includeClosed={includeClosed}"
+            : "api/v1/production-plans";
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         return await SendAsync<IReadOnlyList<ProductionPlanDto>>(request, cancellationToken);
     }

@@ -22,8 +22,12 @@ public interface IProductionPlanStageService
     /// (Line, Công đoạn) đó đang có 1 kế hoạch KHÁC ở Running — không ràng buộc theo cả Line (AC2), vì các công
     /// đoạn khác nhau của cùng 1 Line được phép chạy kế hoạch khác nhau song song. Nếu cặp này đang Completed/
     /// Cancelled, từ chối (AC7) — không tự "Áp dụng" lại được như Paused.
+    /// US-05b AC6: <paramref name="pauseCurrentRunning"/> = true thì thay vì từ chối, kế hoạch đang Running ở cùng (Line,
+    /// Công đoạn) được chuyển Paused và kế hoạch này Running, lưu cùng 1 lần (kiểm tra quyền Tạm dừng do caller làm).
     /// </summary>
-    Task<ProductionPlanStageDto> ApplyAsync(int productionPlanId, int stageId, int? testerLabelTemplateId = null, CancellationToken cancellationToken = default);
+    Task<ProductionPlanStageDto> ApplyAsync(
+        int productionPlanId, int stageId, int? testerLabelTemplateId = null, bool pauseCurrentRunning = false,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Tạm dừng — Running → Paused, giữ nguyên tiến độ vì tính động từ lịch sử scan (US-05a AC3).</summary>
     Task<ProductionPlanStageDto> PauseAsync(int productionPlanId, int stageId, CancellationToken cancellationToken = default);

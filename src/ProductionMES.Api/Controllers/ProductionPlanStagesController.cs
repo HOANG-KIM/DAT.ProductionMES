@@ -17,10 +17,12 @@ namespace ProductionMES.Api.Controllers;
 public class ProductionPlanStagesController : ControllerBase
 {
     private readonly IProductionPlanStageService _productionPlanStageService;
+    private readonly IAuthorizationService _authorizationService;
 
-    public ProductionPlanStagesController(IProductionPlanStageService productionPlanStageService)
+    public ProductionPlanStagesController(IProductionPlanStageService productionPlanStageService, IAuthorizationService authorizationService)
     {
         _productionPlanStageService = productionPlanStageService;
+        _authorizationService = authorizationService;
     }
 
     /// <summary>Lấy danh sách công đoạn (kèm trình tự, suy từ trình tự cấu hình của Line) áp dụng cho kế hoạch, sắp theo SequenceNumber.</summary>
@@ -35,13 +37,27 @@ public class ProductionPlanStagesController : ControllerBase
     /// <summary>
     /// Áp dụng kế hoạch cho công đoạn này, chuyển Draft/Paused → Running (US-05a AC1) — từ chối nếu (Line, Công
     /// đoạn) đang có 1 kế hoạch khác Running (AC1/AC2) hoặc cặp này đã Completed/Cancelled (AC7).
+    /// US-05b AC6: <c>PauseCurrentRunning</c> = true thì tự Tạm dừng kế hoạch đang chạy rồi Áp dụng kế hoạch này —
+    /// khi đó tài khoản phải có thêm quyền Tạm dừng (ADR-004), thiếu thì 403 và không đổi gì.
     /// </summary>
     [HttpPost("{stageId:int}/apply")]
     [Authorize(Policy = PermissionPolicies.ProductionPlanStageApply)]
     public async Task<ActionResult<ProductionPlanStageDto>> Apply(
         int productionPlanId, int stageId, [FromBody] ApplyProductionPlanStageRequest? request, CancellationToken cancellationToken)
     {
-        var result = await _productionPlanStageService.ApplyAsync(productionPlanId, stageId, request?.TesterLabelTemplateId, cancellationToken);
+        var pauseCurrentRunning = request?.PauseCurrentRunning ?? false;
+        if (pauseCurrentRunning
+            && !(await _authorizationService.AuthorizeAsync(User, PermissionPolicies.ProductionPlanStagePause)).Succeeded)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Không đủ quyền",
+                detail: "Tài khoản không có quyền Tạm dừng kế hoạch nên không thể chuyển kế hoạch. " +
+                        "Nhờ người có quyền Tạm dừng kế hoạch đang chạy trước, hoặc liên hệ Admin cấp quyền.");
+        }
+
+        var result = await _productionPlanStageService.ApplyAsync(
+            productionPlanId, stageId, request?.TesterLabelTemplateId, pauseCurrentRunning, cancellationToken);
         return Ok(result);
     }
 

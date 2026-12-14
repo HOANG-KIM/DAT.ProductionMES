@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProductionMES.Station.Wpf.Configuration;
@@ -50,6 +51,14 @@ public partial class PlanSelectionViewModel : ObservableObject
 
     [ObservableProperty]
     private bool includeClosed;
+
+    /// <summary>US-40 AC4: ô tìm kiếm — lọc ngay trên client theo Khách hàng / Model / Lot (xem <see cref="PlanSearchFilter"/>).</summary>
+    [ObservableProperty]
+    private string searchText = string.Empty;
+
+    /// <summary>US-40 AC6: "Hiển thị X / Y kế hoạch" — X sau khi lọc tìm kiếm, Y = số kế hoạch đã nạp từ server.</summary>
+    [ObservableProperty]
+    private string planCountText = string.Empty;
 
     [ObservableProperty]
     private string statusMessage = string.Empty;
@@ -235,19 +244,48 @@ public partial class PlanSelectionViewModel : ObservableObject
             }
         }
 
+        // US-05b AC6: công đoạn đang chạy kế hoạch KHÁC -> hỏi xác nhận chuyển ngay tại trạm (danh sách đã có trạng thái,
+        // không cần gọi server). Đồng ý thì server tự Tạm dừng kế hoạch đó và chạy kế hoạch này trong 1 lần lưu.
+        // Duyệt Plans (danh sách gốc), không phải view đã lọc tìm kiếm, để không bỏ sót kế hoạch đang chạy bị ẩn.
+        var selected = SelectedPlan;
+        var stage = SelectedStage;
+        var currentRunning = Plans.FirstOrDefault(p =>
+            p.PlanStatus == PlanStatus.Running && p.ProductionPlanId != selected.ProductionPlanId);
+        if (currentRunning is not null)
+        {
+            var confirmSwitch = MessageBox.Show(
+                $"Công đoạn {stage.Name} đang chạy kế hoạch Lot {currentRunning.Lot} " +
+                $"(đã chạy {currentRunning.RunCount}/{currentRunning.PlannedQuantity}).\n\n" +
+                $"Áp dụng Lot {selected.Lot} sẽ chuyển Lot {currentRunning.Lot} sang Tạm dừng " +
+                "(giữ nguyên tiến độ, có thể Áp dụng lại sau).\n\nTiếp tục?",
+                "Chuyển kế hoạch",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) == MessageBoxResult.Yes;
+            if (!confirmSwitch)
+            {
+                return;
+            }
+        }
+
         IsBusy = true;
         StatusMessage = string.Empty;
         try
         {
-            await _apiClient.ApplyAsync(SelectedPlan.ProductionPlanId, SelectedStage.Id, SelectedTemplate?.Id);
-            StatusMessage = $"✓ Đã áp dụng {SelectedPlan.Lot} cho {SelectedStage.Name}.";
+            await _apiClient.ApplyAsync(
+                selected.ProductionPlanId, stage.Id, SelectedTemplate?.Id, pauseCurrentRunning: currentRunning is not null);
+            StatusMessage = currentRunning is null
+                ? $"✓ Đã áp dụng {selected.Lot} cho {stage.Name}."
+                : $"✓ Đã chuyển {stage.Name} sang {selected.Lot} (Lot {currentRunning.Lot} đã Tạm dừng).";
             await LoadAsync();
         }
         catch (ApiException ex)
         {
-            // US-05a AC1: server từ chối nếu (Line, Công đoạn) đang có kế hoạch KHÁC Running — không có đường
-            // ghi đè, chỉ có thể Tạm dừng/Đóng kế hoạch đang chạy trước rồi thử lại (đúng như message server trả về).
+            // Bị chặn (thiếu Revision/template, còn tem chờ dán, không có quyền Tạm dừng, hoặc danh sách cũ chưa thấy
+            // kế hoạch đang chạy) -> server không đổi gì, kế hoạch cũ vẫn chạy. Tải lại để thấy trạng thái mới nhất và
+            // giữ nguyên dòng đang chọn để Tổ trưởng bấm Áp dụng lại được ngay.
             MessageBox.Show(ex.Message, "Không thể áp dụng", MessageBoxButton.OK, MessageBoxImage.Warning);
+            await LoadAsync();
+            SelectedPlan = Plans.FirstOrDefault(p => p.ProductionPlanId == selected.ProductionPlanId);
         }
         catch (HttpRequestException ex)
         {
@@ -355,6 +393,27 @@ public partial class PlanSelectionViewModel : ObservableObject
     }
 
     partial void OnIncludeClosedChanged(bool value) => _ = LoadAsync();
+
+    /// <summary>US-40 AC4: gắn bộ lọc tìm kiếm vào view mặc định của danh sách mới (DataGrid bind cùng view này).
+    /// Thứ tự (Running → Paused → mới nhất) do server sắp sẵn.</summary>
+    partial void OnPlansChanged(ObservableCollection<ProductionPlanStageSelectionDto> value)
+    {
+        CollectionViewSource.GetDefaultView(value).Filter = item =>
+            item is ProductionPlanStageSelectionDto p && PlanSearchFilter.Matches(SearchText, p.Customer, p.Model, p.Lot);
+        UpdatePlanCountText();
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        CollectionViewSource.GetDefaultView(Plans).Refresh();
+        UpdatePlanCountText();
+    }
+
+    private void UpdatePlanCountText()
+    {
+        var visible = CollectionViewSource.GetDefaultView(Plans).Cast<object>().Count();
+        PlanCountText = $"Hiển thị {visible} / {Plans.Count} kế hoạch";
+    }
 
     /// <summary>Đổi công đoạn (AC1) thì tự tải lại danh sách kế hoạch của (Line, công đoạn mới) — gọi sau khi
     /// <see cref="LoadStagesAsync"/> gán giá trị mặc định lần đầu, và mỗi khi người dùng chọn lại trên combobox.</summary>

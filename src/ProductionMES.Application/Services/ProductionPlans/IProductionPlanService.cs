@@ -28,8 +28,14 @@ public interface IProductionPlanService
     /// <summary>US-39: <paramref name="stageId"/> (tùy chọn) = công đoạn cần đọc <c>OperatorNames</c> (theo cặp Kế hoạch, Công đoạn); null -> OperatorNames rỗng.</summary>
     Task<ProductionPlanDto?> GetByIdAsync(int id, int? stageId = null, CancellationToken cancellationToken = default);
 
-    /// <summary>US-39: xem <see cref="GetByIdAsync"/> — <paramref name="stageId"/> quyết định công đoạn nào được đọc <c>OperatorNames</c>.</summary>
-    Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(int? stageId = null, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// US-39: xem <see cref="GetByIdAsync"/> — <paramref name="stageId"/> quyết định công đoạn nào được đọc
+    /// <c>OperatorNames</c> và <c>PlanStatus</c>. US-40: khi có <paramref name="stageId"/>, mặc định ẩn kế hoạch đã
+    /// Completed/Cancelled tại công đoạn đó (<paramref name="includeClosed"/> = true để xem lại); kết quả sắp
+    /// Running → Paused → còn lại, trong mỗi nhóm Thời gian bắt đầu mới nhất trước.
+    /// </summary>
+    Task<IReadOnlyList<ProductionPlanDto>> GetAllAsync(
+        int? stageId = null, bool includeClosed = false, CancellationToken cancellationToken = default);
 
     /// <summary>US-30/AC2: tra takt time đã ghi nhớ theo Model (trim + không phân biệt hoa/thường); null nếu Model chưa có (AC3).</summary>
     Task<ModelTaktTimeDto?> GetModelTaktTimeAsync(string model, CancellationToken cancellationToken = default);

@@ -28,9 +28,10 @@ public class ProductionPlansController : ControllerBase
     /// <summary>Lấy danh sách toàn bộ kế hoạch sản xuất. US-39: <c>?stageId=</c> để kèm người vận hành của công đoạn đó.</summary>
     [HttpGet]
     [Authorize(Policy = PermissionPolicies.ProductionPlanView)]
-    public async Task<ActionResult<IReadOnlyList<ProductionPlanDto>>> GetAll([FromQuery] int? stageId, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<ProductionPlanDto>>> GetAll(
+        [FromQuery] int? stageId, [FromQuery] bool includeClosed, CancellationToken cancellationToken)
     {
-        var productionPlans = await _productionPlanService.GetAllAsync(stageId, cancellationToken);
+        var productionPlans = await _productionPlanService.GetAllAsync(stageId, includeClosed, cancellationToken);
         return Ok(productionPlans);
     }
 

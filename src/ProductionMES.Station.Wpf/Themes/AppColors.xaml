@@ -22,5 +22,7 @@
     <SolidColorBrush x:Key="StatusOkBrush" Color="#2E7D32"/>
     <SolidColorBrush x:Key="StatusNgBrush" Color="#C62828"/>
     <SolidColorBrush x:Key="StatusWarningBrush" Color="#EF6C00"/>
+    <!-- US-40: kế hoạch đã Hoàn thành (đủ số lượng) — phân biệt với "Đang chạy" (xanh lá) -->
+    <SolidColorBrush x:Key="StatusInfoBrush" Color="#1565C0"/>
 
 </ResourceDictionary>
