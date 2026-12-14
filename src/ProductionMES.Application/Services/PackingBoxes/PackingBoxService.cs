@@ -228,6 +228,15 @@ public class PackingBoxService : IPackingBoxService
         // đã bị khoá khi kế hoạch có scan (FR-05), riêng OperatorNames sửa được nên "In lại" thùng cũ sau khi Tổ
         // trưởng đổi tên nhân viên sẽ in tên MỚI.
         var productionPlan = await _unitOfWork.Repository<ProductionPlan>().GetByIdAsync(box.ProductionPlanId, cancellationToken);
+        // US-39 AC8: OperatorNames lấy theo cặp (kế hoạch của thùng, công đoạn của trạm đóng thùng), không còn là
+        // giá trị chung của cả kế hoạch.
+        var operatorNames = string.Empty;
+        if (workStation is not null)
+        {
+            operatorNames = (await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
+                    x => x.ProductionPlanId == box.ProductionPlanId && x.StageId == workStation.StageId, cancellationToken))
+                .FirstOrDefault()?.OperatorNames ?? string.Empty;
+        }
 
         return new PackingLabelData
         {
@@ -242,7 +251,7 @@ public class PackingBoxService : IPackingBoxService
             WorkStationName = workStation?.Name ?? $"#{box.WorkStationId}",
             Customer = productionPlan?.Customer ?? string.Empty,
             Lot = productionPlan?.Lot ?? string.Empty,
-            OperatorNames = productionPlan?.OperatorNames ?? string.Empty,
+            OperatorNames = operatorNames,
         };
     }
 

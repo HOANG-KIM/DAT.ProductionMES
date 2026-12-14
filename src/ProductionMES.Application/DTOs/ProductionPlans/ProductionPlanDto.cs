@@ -25,7 +25,11 @@ public class ProductionPlanDto
 
     public DateTime StartTime { get; set; }
 
+    /// <summary>US-39: người vận hành của công đoạn <see cref="StageId"/> (rỗng = chưa khai báo / không có StageId).</summary>
     public string OperatorNames { get; set; } = string.Empty;
+
+    /// <summary>US-39: công đoạn mà <see cref="OperatorNames"/> thuộc về (echo lại tham số stageId đã gửi); null nếu không gửi.</summary>
+    public int? StageId { get; set; }
 
     /// <summary>
     /// Sản lượng chuẩn theo giờ = 3600 / Takt time (FR-06/US-06/AC-04) — giá trị dẫn xuất, tính lúc map

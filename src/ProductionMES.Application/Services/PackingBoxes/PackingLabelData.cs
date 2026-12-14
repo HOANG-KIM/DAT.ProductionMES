@@ -28,6 +28,6 @@ public class PackingLabelData
     /// <summary>Lot của kế hoạch sản xuất (US-28) — đọc từ <c>ProductionPlan.Lot</c> lúc tạo tem.</summary>
     public string Lot { get; set; } = string.Empty;
 
-    /// <summary>Nhân viên vận hành (US-28, thay ô "NV cân" của tem cũ) — đọc từ <c>ProductionPlan.OperatorNames</c> lúc tạo tem.</summary>
+    /// <summary>Nhân viên vận hành (US-28, thay ô "NV cân" của tem cũ) — đọc từ <c>ProductionPlanStage.OperatorNames</c> của công đoạn trạm đóng thùng (US-39) lúc tạo tem.</summary>
     public string OperatorNames { get; set; } = string.Empty;
 }

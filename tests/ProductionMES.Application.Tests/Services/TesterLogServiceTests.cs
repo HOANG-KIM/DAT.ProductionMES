@@ -36,9 +36,9 @@ public class TesterLogServiceTests
         _plans.Add(new ProductionPlan
         {
             Id = 5, LineId = 2, Customer = "SELIM", Model = "M-100", Lot = "LOT01", Revision = "R2",
-            PlannedQuantity = 1000, TaktTimeSeconds = 60m, OperatorNames = "Nguyễn A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 60m,
         });
-        _planStages.Add(new ProductionPlanStage { Id = 1, ProductionPlanId = 5, StageId = StageId, LineId = 2, PlanStatus = PlanStatus.Running });
+        _planStages.Add(new ProductionPlanStage { Id = 1, ProductionPlanId = 5, StageId = StageId, LineId = 2, PlanStatus = PlanStatus.Running, OperatorNames = "Nguyễn A" });
         _goldens.Add(new TesterGoldenSample { Id = 1, GoldenCrc = "3A7F", Pins = 8, Nets = "1-2;3-4;5-6;7-8" });
     }
 

@@ -165,7 +165,7 @@ public class TesterLogService : ITesterLogService
         }
 
         var log = TesterLogSupport.Build(
-            workStation, plan, request.Result, bootId, request.TesterSeq, request.GoldenCrc, request.Nets, request.FirmwareVersion,
+            workStation, plan, runningPlanStage.OperatorNames, request.Result, bootId, request.TesterSeq, request.GoldenCrc, request.Nets, request.FirmwareVersion,
             request.StartedAt, request.EndedAt, tagCode,
             request.Result == TesterTestResult.Rejected ? request.RejectReason!.Trim() : null, defectText,
             noTagReason, noTagReason == TesterNoTagReason.SkippedBySupervisor ? approvedByUserId : null,

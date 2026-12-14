@@ -32,6 +32,7 @@ public class ProductionPlanStageSelectionDto
 
     public DateTime StartTime { get; set; }
 
+    /// <summary>US-39: người vận hành của công đoạn đang chọn (cặp Kế hoạch, Công đoạn); rỗng = chưa khai báo.</summary>
     public string OperatorNames { get; set; } = string.Empty;
 
     /// <summary>Trạng thái vòng đời của đúng cặp (Kế hoạch, Công đoạn) này (US-05a).</summary>

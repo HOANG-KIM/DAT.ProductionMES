@@ -27,7 +27,7 @@ internal static class TesterLogSupport
     }
 
     public static TesterTestLog Build(
-        WorkStation workStation, ProductionPlan plan, TesterTestResult result, string bootId, int seq, string goldenCrc, string? nets,
+        WorkStation workStation, ProductionPlan plan, string operatorNames, TesterTestResult result, string bootId, int seq, string goldenCrc, string? nets,
         string? firmware, DateTime? startedAt, DateTime endedAt, string? tagCode, string? rejectReason, string? defectText,
         TesterNoTagReason? noTagReason = null, int? noTagApprovedByUserId = null, string? noTagApprovedByUserName = null)
     {
@@ -44,7 +44,7 @@ internal static class TesterLogSupport
             Model = plan.Model,
             Lot = plan.Lot,
             Revision = plan.Revision,
-            OperatorNames = plan.OperatorNames,
+            OperatorNames = operatorNames, // US-39: người vận hành của cặp (Kế hoạch, Công đoạn của trạm)
             TagCode = tagCode,
             Result = result,
             RejectReason = rejectReason,

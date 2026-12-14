@@ -25,12 +25,12 @@ public class ProductionPlansController : ControllerBase
         _productionPlanService = productionPlanService;
     }
 
-    /// <summary>Lấy danh sách toàn bộ kế hoạch sản xuất.</summary>
+    /// <summary>Lấy danh sách toàn bộ kế hoạch sản xuất. US-39: <c>?stageId=</c> để kèm người vận hành của công đoạn đó.</summary>
     [HttpGet]
     [Authorize(Policy = PermissionPolicies.ProductionPlanView)]
-    public async Task<ActionResult<IReadOnlyList<ProductionPlanDto>>> GetAll(CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<ProductionPlanDto>>> GetAll([FromQuery] int? stageId, CancellationToken cancellationToken)
     {
-        var productionPlans = await _productionPlanService.GetAllAsync(cancellationToken);
+        var productionPlans = await _productionPlanService.GetAllAsync(stageId, cancellationToken);
         return Ok(productionPlans);
     }
 
@@ -46,9 +46,9 @@ public class ProductionPlansController : ControllerBase
     /// <summary>Lấy chi tiết 1 kế hoạch theo Id.</summary>
     [HttpGet("{id:int}")]
     [Authorize(Policy = PermissionPolicies.ProductionPlanView)]
-    public async Task<ActionResult<ProductionPlanDto>> GetById(int id, CancellationToken cancellationToken)
+    public async Task<ActionResult<ProductionPlanDto>> GetById(int id, [FromQuery] int? stageId, CancellationToken cancellationToken)
     {
-        var productionPlan = await _productionPlanService.GetByIdAsync(id, cancellationToken);
+        var productionPlan = await _productionPlanService.GetByIdAsync(id, stageId, cancellationToken);
         return productionPlan is null ? NotFound() : Ok(productionPlan);
     }
 

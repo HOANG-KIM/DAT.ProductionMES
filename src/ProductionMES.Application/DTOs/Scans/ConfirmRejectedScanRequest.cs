@@ -41,7 +41,7 @@ public class ConfirmRejectedScanRequest
     /// <summary>Snapshot ProductionPlan.TaktTimeSeconds tại thời điểm scan GỐC (US-10) — không tra cứu động.</summary>
     public decimal TaktTimeSeconds { get; set; }
 
-    /// <summary>Snapshot ProductionPlan.OperatorNames tại thời điểm scan GỐC (US-10 AC1/AC5) — không tra cứu động.</summary>
+    /// <summary>Snapshot ProductionPlanStage.OperatorNames (theo cặp Kế hoạch-Công đoạn, US-39) tại thời điểm scan GỐC (US-10 AC1/AC5) — không tra cứu động.</summary>
     public string OperatorNames { get; set; } = string.Empty;
 
     /// <summary>Thời điểm scan GỐC (KHÔNG phải lúc Tổ trưởng đăng nhập xác nhận) — xem remarks lớp.</summary>

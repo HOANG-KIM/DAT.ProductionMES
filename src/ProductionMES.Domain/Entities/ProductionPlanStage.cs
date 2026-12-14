@@ -54,4 +54,12 @@ public class ProductionPlanStage
     /// nếu được lưu SAU lần áp dụng này (áp dụng lại kế hoạch đã Paused phải xác nhận lại). null = bản ghi cũ trước US-35.
     /// </summary>
     public DateTime? AppliedAtUtc { get; set; }
+
+    /// <summary>
+    /// US-39 (14/12/2026): tên nhân viên vận hành phụ trách lô này TẠI công đoạn này — có thể nhiều người, free text
+    /// (vd phân tách bằng dấu phẩy), tối đa 500 ký tự. Thuộc cặp (Kế hoạch, Công đoạn), KHÔNG dùng chung cả kế hoạch:
+    /// sửa ở công đoạn nào chỉ đổi công đoạn đó. Rỗng = chưa khai báo (không lấy mặc định từ công đoạn khác). KHÔNG
+    /// phải người đăng nhập thao tác màn hình cấu hình (xem FR-05).
+    /// </summary>
+    public string OperatorNames { get; set; } = string.Empty;
 }

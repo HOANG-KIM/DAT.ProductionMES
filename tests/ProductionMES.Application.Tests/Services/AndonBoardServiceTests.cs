@@ -75,14 +75,14 @@ public class AndonBoardServiceTests
     }
 
     private void SetupRunningPlan(
-        int workStationId, int lineId, int stageId, int productionPlanId, DateTime startTime, decimal taktTimeSeconds)
+        int workStationId, int lineId, int stageId, int productionPlanId, DateTime startTime, decimal taktTimeSeconds, string operatorNames = "HOANG, MINH, TUAN")
     {
         _workStationRepositoryMock.Setup(r => r.GetByIdAsync(workStationId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new WorkStation { Id = workStationId, LineId = lineId, StageId = stageId, Name = $"Trạm {workStationId}" });
 
         var runningPlanStage = new ProductionPlanStage
         {
-            Id = 1, ProductionPlanId = productionPlanId, StageId = stageId, LineId = lineId, PlanStatus = PlanStatus.Running,
+            Id = 1, ProductionPlanId = productionPlanId, StageId = stageId, LineId = lineId, PlanStatus = PlanStatus.Running, OperatorNames = operatorNames,
         };
         _productionPlanStageRepositoryMock
             .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ProductionPlanStage, bool>>>(), It.IsAny<CancellationToken>()))
@@ -92,7 +92,7 @@ public class AndonBoardServiceTests
         var runningPlan = new ProductionPlan
         {
             Id = productionPlanId, LineId = lineId, StartTime = startTime, TaktTimeSeconds = taktTimeSeconds, PlannedQuantity = 1_000_000,
-            Model = "33800-82M71/D", Lot = "LOT-01", OperatorNames = "HOANG, MINH, TUAN",
+            Model = "33800-82M71/D", Lot = "LOT-01",
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(productionPlanId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(runningPlan);
@@ -105,6 +105,19 @@ public class AndonBoardServiceTests
         _workStationRepositoryMock.Setup(r => r.GetByIdAsync(999, It.IsAny<CancellationToken>())).ReturnsAsync((WorkStation?)null);
 
         await Assert.ThrowsAsync<EntityNotFoundException>(() => _sut.GetForWorkStationAsync(999));
+    }
+
+    // US-39 AC7 — công đoạn chưa khai báo người vận hành: ô PER hiện "(chưa khai báo)", không để trống.
+    [Fact]
+    public async Task GetForWorkStationAsync_CongDoanChuaKhaiBaoNguoiVanHanh_HienChuaKhaiBao()
+    {
+        SetupRunningPlan(workStationId: 1, lineId: 1, stageId: 100, productionPlanId: 10, DateTime.Now.AddHours(-1), taktTimeSeconds: 60m, operatorNames: "");
+        SetupExistingScans(new List<Scan>());
+
+        var result = await _sut.GetForWorkStationAsync(1);
+
+        Assert.True(result.HasActivePlan);
+        Assert.Equal("(chưa khai báo)", result.OperatorNames);
     }
 
     // Khác ScanService (409 khi không có kế hoạch Running) — endpoint này CHỈ HIỂN THỊ nên trả về HasActivePlan = false, không lỗi.

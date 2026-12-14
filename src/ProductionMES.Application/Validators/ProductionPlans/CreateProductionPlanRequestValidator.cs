@@ -38,7 +38,7 @@ public class CreateProductionPlanRequestValidator : AbstractValidator<CreateProd
             .NotEqual(default(DateTime)).WithMessage("Thời gian bắt đầu không được để trống.");
 
         RuleFor(x => x.OperatorNames)
-            .NotEmpty().WithMessage("Tên nhân viên vận hành không được để trống.")
+            // US-39: bắt buộc hay không phụ thuộc công đoạn có thuộc trình tự Line (cần tra DB) -> kiểm tra ở Service.
             .MaximumLength(500).WithMessage("Tên nhân viên vận hành tối đa 500 ký tự.");
 
         // US-05 AC7 (=US-21a AC1): "bắt buộc khi Lot hoàn toàn mới" cần tra DB (Service, không validate ở đây) —

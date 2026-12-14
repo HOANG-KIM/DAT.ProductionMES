@@ -82,7 +82,7 @@ public class ScanServiceTesterModeTests
             .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ReworkUnlock, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ReworkUnlock>());
 
-        var runningPlanStage = new ProductionPlanStage { Id = 1, ProductionPlanId = 2, StageId = StageId, LineId = 2, PlanStatus = PlanStatus.Running };
+        var runningPlanStage = new ProductionPlanStage { Id = 1, ProductionPlanId = 2, StageId = StageId, LineId = 2, PlanStatus = PlanStatus.Running, OperatorNames = "Nguyễn A, Trần B" };
         _productionPlanStageRepositoryMock
             .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ProductionPlanStage, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Expression<Func<ProductionPlanStage, bool>> predicate, CancellationToken _) =>
@@ -358,7 +358,7 @@ public class ScanServiceTesterModeTests
     {
         SetupWorkStation(useArduino: true, testerEnabled: true);
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(2, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductionPlan { Id = 2, LineId = 2, PlannedQuantity = 1_000_000, Model = "M1", Lot = "L1", Customer = "C", TaktTimeSeconds = 90m, OperatorNames = "Nguyễn A, Trần B" });
+            .ReturnsAsync(new ProductionPlan { Id = 2, LineId = 2, PlannedQuantity = 1_000_000, Model = "M1", Lot = "L1", Customer = "C", TaktTimeSeconds = 90m });
 
         await _sut.CreateTesterScanAsync(WorkStationId, TesterRequestWithNets("1-2"));
 

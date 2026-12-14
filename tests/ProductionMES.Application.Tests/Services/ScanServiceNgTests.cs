@@ -82,6 +82,7 @@ public class ScanServiceNgTests
             StageId = stageId,
             LineId = lineId,
             PlanStatus = PlanStatus.Running,
+            OperatorNames = operatorNames,
         };
 
         _productionPlanStageRepositoryMock
@@ -90,7 +91,7 @@ public class ScanServiceNgTests
                 new List<ProductionPlanStage> { runningPlanStage }.Where(predicate.Compile()).ToList());
 
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(productionPlanId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductionPlan { Id = productionPlanId, LineId = lineId, PlannedQuantity = plannedQuantity, OperatorNames = operatorNames });
+            .ReturnsAsync(new ProductionPlan { Id = productionPlanId, LineId = lineId, PlannedQuantity = plannedQuantity });
     }
 
     // US-18 (thay đổi 18/08/2026): tài khoản Tổ trưởng mẫu dùng chung cho các test dưới đây (Id/Username từ claim Bearer, KHÔNG phải WorkStationId).

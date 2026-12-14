@@ -96,7 +96,6 @@ public class ProductionPlanServiceTests
         PlannedQuantity = 1000,
         TaktTimeSeconds = 30,
         StartTime = new DateTime(2026, 8, 11, 7, 30, 0),
-        OperatorNames = "Nguyễn Văn A, Trần Thị B",
     };
 
     // AC1 — Tạo kế hoạch mới: tự nhiên ở trạng thái Draft (chưa có ProductionPlanStage nào).
@@ -150,7 +149,7 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "Cũ", Model = "Model cũ", Lot = "LOT-CU",
-            PlannedQuantity = 100, TaktTimeSeconds = 20, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 100, TaktTimeSeconds = 20, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
 
@@ -162,7 +161,6 @@ public class ProductionPlanServiceTests
             PlannedQuantity = 200,
             TaktTimeSeconds = 25,
             StartTime = DateTime.Today.AddDays(1),
-            OperatorNames = "B",
             Confirm = false,
         };
 
@@ -180,7 +178,7 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         _productionPlanStageRepositoryMock
@@ -193,7 +191,6 @@ public class ProductionPlanServiceTests
             PlannedQuantity = 500, // đổi số lượng
             TaktTimeSeconds = 30,
             StartTime = DateTime.Today,
-            OperatorNames = "A",
             Confirm = false,
         };
 
@@ -208,7 +205,7 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         _productionPlanStageRepositoryMock
@@ -221,7 +218,6 @@ public class ProductionPlanServiceTests
             PlannedQuantity = 500,
             TaktTimeSeconds = 30,
             StartTime = DateTime.Today,
-            OperatorNames = "A",
             Confirm = true,
         };
 
@@ -238,7 +234,7 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         _productionPlanStageRepositoryMock
@@ -253,7 +249,6 @@ public class ProductionPlanServiceTests
             PlannedQuantity = 1000, // giữ nguyên
             TaktTimeSeconds = 30, // giữ nguyên
             StartTime = DateTime.Today,
-            OperatorNames = "A",
             Confirm = false,
         };
 
@@ -269,7 +264,7 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "Model cũ", Lot = "L",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         SetupExistingScans(new List<Scan> { new() { Id = 1, ProductionPlanId = 1, TagCode = "T1", Result = ScanResult.Ok } });
@@ -282,7 +277,6 @@ public class ProductionPlanServiceTests
             PlannedQuantity = 1000,
             TaktTimeSeconds = 30,
             StartTime = DateTime.Today,
-            OperatorNames = "A",
             Confirm = true, // Confirm=true KHÔNG override được rule này
         };
 
@@ -297,7 +291,7 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L", Revision = null,
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         SetupExistingScans(new List<Scan> { new() { Id = 1, ProductionPlanId = 1, TagCode = "T1", Result = ScanResult.Ok } });
@@ -305,7 +299,7 @@ public class ProductionPlanServiceTests
         var request = new UpdateProductionPlanRequest
         {
             Customer = "A", Model = "M", Lot = "L", Revision = "B",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
 
         var result = await _sut.UpdateAsync(1, request, updatedByUserName: null);
@@ -321,7 +315,7 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L", Revision = "A",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         SetupExistingScans(new List<Scan> { new() { Id = 1, ProductionPlanId = 1, TagCode = "T1", Result = ScanResult.Ok } });
@@ -329,7 +323,7 @@ public class ProductionPlanServiceTests
         var request = new UpdateProductionPlanRequest
         {
             Customer = "A", Model = "M", Lot = "L", Revision = "B", Confirm = true,
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
 
         await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.UpdateAsync(1, request, updatedByUserName: null));
@@ -343,7 +337,7 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "Model cũ", Lot = "L",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         // Mặc định constructor: không có Scan nào.
@@ -356,7 +350,6 @@ public class ProductionPlanServiceTests
             PlannedQuantity = 1000,
             TaktTimeSeconds = 30,
             StartTime = DateTime.Today,
-            OperatorNames = "A",
             Confirm = false,
         };
 
@@ -425,14 +418,14 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
 
         var request = new UpdateProductionPlanRequest
         {
             Customer = "A", Model = "M", Lot = "L",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
             LotTotalQuantity = 500,
             Confirm = false,
         };
@@ -449,14 +442,14 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
 
         var request = new UpdateProductionPlanRequest
         {
             Customer = "A", Model = "M", Lot = "L",
-            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 1000, TaktTimeSeconds = 30, StartTime = DateTime.Today,
             LotTotalQuantity = 500,
             Confirm = true,
         };
@@ -508,13 +501,13 @@ public class ProductionPlanServiceTests
         var existing = new ProductionPlan
         {
             Id = 1, LineId = 1, Customer = "A", Model = "M", Lot = "L",
-            PlannedQuantity = 100, TaktTimeSeconds = 30, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 100, TaktTimeSeconds = 30, StartTime = DateTime.Today,
         };
         _productionPlanRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
         var request = new UpdateProductionPlanRequest
         {
             Customer = "A", Model = "M", Lot = "L",
-            PlannedQuantity = 100, TaktTimeSeconds = 45, StartTime = DateTime.Today, OperatorNames = "A",
+            PlannedQuantity = 100, TaktTimeSeconds = 45, StartTime = DateTime.Today,
         };
 
         await _sut.UpdateAsync(1, request, updatedByUserName: "tt");

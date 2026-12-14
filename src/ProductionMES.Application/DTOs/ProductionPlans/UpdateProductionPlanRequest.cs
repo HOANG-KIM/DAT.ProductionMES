@@ -18,7 +18,17 @@ public class UpdateProductionPlanRequest
 
     public DateTime StartTime { get; set; }
 
+    /// <summary>
+    /// US-39: người vận hành của công đoạn <see cref="StageId"/> (cặp Kế hoạch, Công đoạn) — KHÔNG còn là giá trị chung
+    /// cả kế hoạch. Bắt buộc khi <see cref="StageId"/> thuộc trình tự công đoạn của Line; phải rỗng nếu không.
+    /// </summary>
     public string OperatorNames { get; set; } = string.Empty;
+
+    /// <summary>
+    /// US-39: công đoạn của trạm đang thao tác (Station.Wpf gửi <c>StationOptions.StageId</c>) — nơi ghi
+    /// <see cref="OperatorNames"/>. null + OperatorNames không rỗng = client cũ chưa cập nhật -> server từ chối (AC14).
+    /// </summary>
+    public int? StageId { get; set; }
 
     /// <summary>
     /// US-05 AC7 (=US-21a AC1) — "Tổng số lượng Lot", nhập tay. BẮT BUỘC (khác <c>null</c>) khi <see cref="Lot"/>
