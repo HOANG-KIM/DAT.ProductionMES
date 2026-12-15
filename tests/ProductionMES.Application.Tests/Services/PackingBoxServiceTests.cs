@@ -116,6 +116,85 @@ public class PackingBoxServiceTests
         Assert.Null(result.CurrentBox);
     }
 
+    private void SetupNoRunningPlan() =>
+        _productionPlanStageRepositoryMock
+            .Setup(r => r.FindAsync(It.IsAny<Expression<Func<ProductionPlanStage, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ProductionPlanStage>());
+
+    private static PackingBox CompletedBox(int id, int workStationId, int boxNo, DateTime completedAt, int planId = 999) => new()
+    {
+        Id = id, ProductionPlanId = planId, StageId = StageId, WorkStationId = workStationId, BoxNo = boxNo,
+        Status = PackingBoxStatus.Completed, TargetQuantity = 5, ScannedQuantity = 5, CompletedAtUtc = completedAt,
+        ModelSnapshot = "ABC-123", PartNameSnapshot = "Sản phẩm A",
+    };
+
+    // US-41 AC1/AC2/AC4 — Không có kế hoạch Running -> không lỗi, trả thùng Completed gần nhất của chính trạm (kể cả thùng của kế hoạch khác).
+    [Fact]
+    public async Task GetStateAsync_KhongCoKeHoachRunning_TraThungHoanTatGanNhatCuaTram()
+    {
+        SetupNoRunningPlan();
+        var now = DateTime.Now;
+        SetupExistingBoxes(new List<PackingBox>
+        {
+            CompletedBox(1, WorkStationId, 1, now.AddHours(-2)),
+            CompletedBox(2, WorkStationId, 2, now.AddHours(-1)),
+        });
+
+        var result = await _sut.GetStateAsync(WorkStationId);
+
+        Assert.False(result.HasRunningPlan);
+        Assert.NotNull(result.LastCompletedBox);
+        Assert.Equal(2, result.LastCompletedBox!.Id);
+        Assert.Null(result.CurrentBox);
+        Assert.False(result.RequiresStartingBoxNo);
+    }
+
+    // US-41 AC6 — Thùng của trạm khác (dù mới hơn) không lẫn vào.
+    [Fact]
+    public async Task GetStateAsync_KhongCoKeHoachRunning_KhongLayThungCuaTramKhac()
+    {
+        SetupNoRunningPlan();
+        var now = DateTime.Now;
+        SetupExistingBoxes(new List<PackingBox>
+        {
+            CompletedBox(1, WorkStationId, 1, now.AddHours(-2)),
+            CompletedBox(2, WorkStationId + 1, 2, now.AddHours(-1)),
+        });
+
+        var result = await _sut.GetStateAsync(WorkStationId);
+
+        Assert.Equal(1, result.LastCompletedBox!.Id);
+    }
+
+    // US-41 AC5 — Trạm chưa từng đóng thùng nào -> LastCompletedBox null, không lỗi.
+    [Fact]
+    public async Task GetStateAsync_KhongCoKeHoachRunningVaChuaCoThung_LastCompletedBoxNull()
+    {
+        SetupNoRunningPlan();
+        SetupExistingBoxes(new List<PackingBox> { CompletedBox(2, WorkStationId + 1, 2, DateTime.Now) });
+
+        var result = await _sut.GetStateAsync(WorkStationId);
+
+        Assert.False(result.HasRunningPlan);
+        Assert.Null(result.LastCompletedBox);
+        Assert.False(result.RequiresStartingBoxNo);
+    }
+
+    // US-41 AC3 — Có kế hoạch Running: giữ hành vi cũ (theo (Model, Lot), HasRunningPlan = true).
+    [Fact]
+    public async Task GetStateAsync_CoKeHoachRunning_LastCompletedBoxTheoModelLotNhuCu()
+    {
+        SetupExistingBoxes(new List<PackingBox>
+        {
+            CompletedBox(1, WorkStationId + 1, 1, DateTime.Now.AddHours(-1), ProductionPlanId),
+        });
+
+        var result = await _sut.GetStateAsync(WorkStationId);
+
+        Assert.True(result.HasRunningPlan);
+        Assert.Equal(1, result.LastCompletedBox!.Id);
+    }
+
     // AC6 — Đã có thùng đang dở -> GetStateAsync trả đúng thùng hiện tại, không yêu cầu nhập lại BoxNo.
     [Fact]
     public async Task GetStateAsync_DaCoThungDangDo_TraVeDungThungHienTai()

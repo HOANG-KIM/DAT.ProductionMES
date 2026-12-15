@@ -3,6 +3,9 @@ namespace ProductionMES.Station.Wpf.Models;
 /// <summary>Mirror JSON của <c>PackingBoxStateDto</c> phía backend (US-25 AC5/AC6/AC9).</summary>
 public class PackingBoxStateDto
 {
+    /// <summary>false khi trạm không có kế hoạch Running (US-41) — chỉ <see cref="LastCompletedBox"/> có ý nghĩa.</summary>
+    public bool HasRunningPlan { get; set; } = true;
+
     public bool RequiresStartingBoxNo { get; set; }
 
     public PackingBoxDto? CurrentBox { get; set; }

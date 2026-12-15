@@ -412,6 +412,19 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 - Ở mức quản lý (Tổ trưởng/Manager): xem tổng quan tiến độ đóng thùng của các kế hoạch đang chạy (số thùng đã đóng, tổng số lượng đã đóng thùng OK), đối chiếu với "Tổng số lượng Lot" (FR-21a) để tính % hoàn thành so với tổng đơn hàng — Lot chưa nhập Tổng số lượng thì hiển thị "Chưa xác định", theo đúng quy ước chung của FR-21a. **Không có trạng thái riêng** cho "đã đóng thùng xong toàn bộ Lot" — chỉ hiển thị %/nhãn Đủ-Chưa đủ, dùng lại đúng quy ước đã có ở US-21/US-21a (mục 6 quy tắc 18).
 - Chi tiết AC: `Documents/BACKLOG-user-story.md` US-26.
 
+**FR-37 — In lại tem thùng khi trạm không còn kế hoạch Running** *(bổ sung 15/12/2026)*
+- Khi trạm Đóng thùng không có kế hoạch Running (kế hoạch đã tự Completed khi đủ số lượng, đã Paused, hoặc chưa chọn), hệ thống vẫn cung cấp thùng Completed gần nhất do **chính trạm đó** đóng (theo trạm, không theo Line/kế hoạch) để thao tác In lại thủ công (FR-25) vẫn dùng được, kể cả sau khi tắt/mở lại ứng dụng.
+- Có kế hoạch Running thì giữ nguyên cách chọn thùng gần nhất theo (Model, Lot) của kế hoạch đó.
+- Không đổi vòng đời kế hoạch (FR-05/FR-05a giữ nguyên).
+- Chi tiết AC: `Documents/backlog/US-41-in-lai-tem-thung-khi-khong-con-ke-hoach-running/README.md`.
+
+**FR-38 — Tổ trưởng in lại tem thùng bất kỳ theo Model + Lot + Số thùng** *(bổ sung 15/12/2026)*
+- Tổ trưởng (đăng nhập nâng quyền, permission `PackingLabel.Reprint`, mặc định Admin + Supervisor) nhập Model + Lot + Số thùng; hệ thống tìm đúng thùng đã đóng xong (không giới hạn Line/trạm/trạng thái kế hoạch), hiện xem trước rồi in lại. Week không nhập, tự tính từ ngày đóng thùng.
+- Chỉ in lại thùng đã có trong dữ liệu, nội dung theo snapshot của thùng; không cho nhập tay số lượng/ngày để in tem tự do. Thùng đang đóng dở không in lại được.
+- Dùng lệch in + máy in của trạm đang thao tác; số bản 1–5; lý do in lại không bắt buộc.
+- Mọi lần in lại thành công lệnh gọi in (kể cả nút In lại nhanh ở trạm) đều ghi log chỉ thêm: thùng, người/trạm thực hiện, trạm in, thời điểm, số bản, lý do.
+- Chi tiết AC: `Documents/backlog/US-42-man-hinh-in-lai-tem-thung-cho-to-truong/README.md`.
+
 **FR-27 — Xác nhận Tổ trưởng trước khi lưu lịch sử scan bị từ chối** *(bổ sung 25/08/2026 — đảo ngược 1 phần FR-10/mục 6 quy tắc 6)*
 - Lượt scan bị **hệ thống tự động từ chối** (Trùng tem/FR-08, Chưa qua công đoạn liền trước/FR-08, Đang khóa rework/FR-19, và mọi kết quả từ chối tự động phát sinh sau này — kể cả tại công đoạn "Đóng thùng", xem FR-25) **không còn tự động lưu lịch sử ngay lúc scan**. Hệ thống hiển thị thông báo tại trạm kèm 2 lựa chọn **"Lưu"** và **"Thoát"** (hoặc Esc = Thoát).
 - Bấm **"Thoát"**: đóng thông báo ngay, **không lưu bất kỳ bản ghi nào** (kể cả bản ghi audit) — nếu quét lại đúng tem đó, hệ thống kiểm tra lại từ đầu như chưa từng có lượt scan nào trước đó.
@@ -488,6 +501,7 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 26. **Log thông điện** (FR-34, chốt 11/12/2026) là bảng riêng, độc lập với lịch sử scan: mỗi kết quả máy gửi về = đúng 1 dòng `OK`/`NG`/`REJECTED`; NG không có mã tem; lượt máy mất kết nối và lượt Bypass không có trong log. Tại trạm có máy đang BẬT công tắc, NG **không** dùng Scan NG/Rework — sửa xong thông điện lại OK là quét được (thay quy tắc 9/10 cho các trạm này).
 27. **Mẫu chuẩn máy thông điện** (FR-35, chốt 11/12/2026) do Tổ trưởng xác nhận mỗi lần Áp dụng kế hoạch và mỗi khi GM trên máy đổi; không đăng ký cố định mẫu ↔ Model. Chưa xác nhận thì không ghi log, không cho quét.
 28. **Người vận hành theo (Kế hoạch, Công đoạn)** (US-39, chốt 14/12/2026): người vận hành là dữ liệu của cặp (Kế hoạch, Công đoạn) — `ProductionPlanStage.OperatorNames`, không phải của cả `ProductionPlan`. Sửa ở công đoạn nào chỉ đổi công đoạn đó. Tại trạm, Tổ trưởng chỉ sửa người vận hành của **công đoạn của trạm đó** (làm rõ quy tắc 13). `Scan.OperatorNames`, `TesterTestLog.OperatorNames`, Andon board, báo cáo Lot, tem đóng thùng đều lấy theo công đoạn của lượt scan/trạm. Lịch sử đã snapshot không bị sửa. Công đoạn chưa khai báo thì trống (cảnh báo khi Áp dụng, không chặn). Đổi giữa chừng khi đã có scan thì cần xác nhận.
+29. **In lại tem thùng** (FR-37/FR-38, chốt 15/12/2026): tem thùng luôn in lại được từ snapshot của thùng, không phụ thuộc trạng thái kế hoạch — việc kế hoạch tự Completed khi đủ số lượng không làm mất khả năng in lại. Chỉ in lại thùng đã đóng xong có thật trong dữ liệu (tìm theo Model + Lot + Số thùng), không in tem tự do. Mọi lần in lại đều ghi log.
 
 **Bổ sung 19/08/2026**: `Scan` snapshot thêm `OperatorNames` (Tên nhân viên vận hành, free-text — xem mục 8.1 "Trường Tên nhân viên") theo đúng cơ chế snapshot trên, nhưng field này **KHÔNG** thuộc nhóm bị khóa tuyệt đối — Tổ trưởng vẫn sửa người vận hành của từng công đoạn (cặp Kế hoạch-Công đoạn, quy tắc 28), nếu đã có scan thì cần xác nhận, (không phải dữ liệu định danh lô hàng như Customer/Model/Lot/Revision), giống cách Số lượng/Takt time được sửa: việc sửa sau này không ảnh hưởng snapshot đã lưu ở các lượt scan trước đó. Từ 14/12/2026 giá trị này theo từng công đoạn, không còn dùng chung cả kế hoạch.
 
@@ -562,6 +576,8 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 | AC-57 | Tổ trưởng Áp dụng kế hoạch tại trạm có máy; máy OK trước khi bấm "Đã cài đúng — Lưu" | Banner xác nhận mẫu theo Model/Rev (không hiện GM), Lưu bắt buộc đăng nhập Tổ trưởng; kết quả trước khi Lưu bị tự `DISCARD`, không ghi log; sau Lưu chạy bình thường (FR-35) |
 | AC-58 | Đang chạy, Learn mẫu mới trên máy (GM đổi) | App khóa quét, ghi event `GOLDEN_CHANGED`, hiện lại banner xác nhận với GM mới (FR-35) |
 | AC-59 | Xuất "file gửi khách" cho Lot A165 | Excel 2 sheet `Summary`/`Test Log` đúng cột FR-36; chỉ dòng OK/NG, không REJECTED/Bypass; Operator bỏ dấu; giờ VN (FR-36) |
+| AC-60 | Lot 900 đóng đủ, kế hoạch tự Completed, tem thùng cuối in lỗi; tắt/mở lại app trạm Đóng thùng | Nút "IN LẠI" sáng, in đúng thùng cuối do trạm đó đóng; có log in lại (FR-37) |
+| AC-61 | Tổ trưởng nhập Model + Lot + Số thùng của thùng thuộc kế hoạch đã Completed | Xem trước đúng thùng (số lượng, ngày đóng, Week), In ra tem theo snapshot, dùng lệch in của trạm đang in; có log in lại. Thùng không tồn tại/đang đóng dở → báo lỗi, không in (FR-38) |
 
 ---
 
@@ -602,6 +618,7 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 - **Bổ sung 05/11/2026 (sau in thử trên BIXOLON SLP-TX403, tem 70 × 15 mm) — FR-31**: template Excel khó canh vị trí và QR chế độ byte/ECC M bị co ảnh không quét được; QR chế độ chữ-số + ECC L không viền trong ảnh quét được. Chốt: thêm template loại `Thiết kế` (form nhập mm + xem trước, 3 thông số), Admin và Tổ trưởng cùng được sửa (permission), trạm tự vẽ + in thẳng; Excel giữ song song, dự kiến bỏ cho tem thông điện sau 2–4 tuần chạy ổn định; lệch X/Y + xoay 180° theo trạm do Tổ trưởng chỉnh. Xem US-31.
 - **Bổ sung 11/12/2026 — Double Inspection + Circuit Test LOG DATA (FR-33 → FR-36)**, chốt với người giao việc qua 6 vòng (có duyệt dữ liệu mẫu end-to-end): TĐ2 là công đoạn/trạm/máy riêng sau TĐ1, không in tem; từ chối tại TĐ2 không lưu lịch sử, App tự DISCARD; Bypass giữ cơ chế cũ cho cả TĐ1/TĐ2, không đưa vào file khách; người giao việc **tự sửa firmware** để gửi NG + `NETS` (chỉ đo thông/không thông, dây không linh kiện) + `#GOLDEN`; mỗi kết quả máy 1 dòng log OK/NG/REJECTED, NG không có mã tem (chấp nhận), có cột nhân viên; mất kết nối thì máy vẫn chạy, không có log; không dùng Scan NG/Rework ở trạm thông điện (tạm thời); mẫu chuẩn do Tổ trưởng xác nhận khi Áp dụng kế hoạch (không gắn cố định với Model); xuất Excel tiếng Anh theo Lot, không FPY, không REJECTED. Ngoại quan lần 2 chỉ đánh dấu vật lý. Xem US-33 → US-36.
 - **Bổ sung 14/12/2026 — Người vận hành theo công đoạn (US-39)**: sửa người vận hành ở trạm Thông điện 2/Đóng thùng làm đổi cả công đoạn Thông điện vì dùng chung ở cấp kế hoạch. Chốt: chuyển xuống cặp (Kế hoạch, Công đoạn); migration sao chép giá trị cũ cho mọi công đoạn của kế hoạch; snapshot Scan/log thông điện/Andon/tem đóng thùng theo công đoạn; lịch sử cũ giữ nguyên. Xem mục 6 quy tắc 28, US-39.
+- **Bổ sung 15/12/2026 — In lại tem thùng (FR-37/FR-38)**: sự cố Lot 900 đóng đủ, kế hoạch tự Completed, tem thùng cuối in lỗi, mở lại app thì mất nút In lại. Chốt: giữ nguyên việc tự Completed kế hoạch; nút In lại nhanh lấy thùng gần nhất của chính trạm khi không còn kế hoạch Running; thêm chức năng Tổ trưởng nhập Model + Lot + Số thùng để in lại thùng bất kỳ (permission `PackingLabel.Reprint`, số bản 1–5, lý do không bắt buộc, ghi log). Xem mục 6 quy tắc 29, US-41/US-42.
 
 ### 8.2 Còn cần xác nhận trước khi phát triển
 

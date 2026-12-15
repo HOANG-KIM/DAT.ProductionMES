@@ -514,6 +514,26 @@ public partial class AndonBoardViewModel : ObservableObject
 
     private void ApplyPackingState(PackingBoxStateDto state)
     {
+        // US-41: không có kế hoạch Running -> chỉ giữ nút "IN LẠI" theo thùng gần nhất của chính trạm; xóa bộ đếm/Lot,
+        // KHÔNG mở overlay nhập số thùng (quét tem vẫn bị server chặn như cũ).
+        if (!state.HasRunningPlan)
+        {
+            PackingRequiresStartingBoxNo = false;
+            IsPackingBoxNoOverlayVisible = false;
+            PackingLotCode = string.Empty;
+            PackingLotTotalQuantity = null;
+            PackingLotPackedQuantity = 0;
+            PackingLotTotalBoxCount = null;
+            PackingLotCompletedBoxCount = 0;
+            IsPackingLotFullyPacked = false;
+            PackingBoxNo = 0;
+            PackingScannedQuantity = 0;
+            PackingTargetQuantity = 0;
+            _lastCompletedPackingBoxId = state.LastCompletedBox?.Id;
+            PackingHasCompletedBox = state.LastCompletedBox is not null;
+            return;
+        }
+
         PackingRequiresStartingBoxNo = state.RequiresStartingBoxNo;
         PackingLotCode = state.Lot;
         PackingLotTotalQuantity = state.LotTotalQuantity;
