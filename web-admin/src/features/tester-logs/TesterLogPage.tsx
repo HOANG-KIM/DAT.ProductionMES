@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import type { TesterLogExportVariant } from '../../api/testerLogsApi';
 import type { TesterTestLog, TesterTestLogQuery, TesterTestResult } from '../../types/testerLog';
 import { useAuthStore } from '../../store/authStore';
 import { TesterLogDetailDrawer } from './TesterLogDetailDrawer';
@@ -37,7 +38,7 @@ export function TesterLogPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [exportVariant, setExportVariant] = useState<TesterLogExportVariant | null>(null);
   const canExport = useAuthStore((state) => state.hasPermission('TesterLog.Export'));
 
   const logsQuery = useTesterLogs({ ...filters, page, pageSize });
@@ -131,7 +132,8 @@ export function TesterLogPage() {
               Tìm
             </Button>
             <Button onClick={handleReset}>Xóa lọc</Button>
-            {canExport && <Button onClick={() => setIsExportOpen(true)}>Xuất file gửi khách</Button>}
+            {canExport && <Button onClick={() => setExportVariant('Internal')}>Xuất Excel nội bộ</Button>}
+            {canExport && <Button onClick={() => setExportVariant('Customer')}>Xuất file gửi khách</Button>}
           </Space>
         </Form.Item>
       </Form>
@@ -155,7 +157,11 @@ export function TesterLogPage() {
         scroll={{ x: 1100 }}
       />
 
-      <TesterLogExportModal open={isExportOpen} onClose={() => setIsExportOpen(false)} />
+      <TesterLogExportModal
+        open={exportVariant !== null}
+        variant={exportVariant ?? 'Customer'}
+        onClose={() => setExportVariant(null)}
+      />
       <TesterLogDetailDrawer logId={selectedId} onClose={() => setSelectedId(null)} />
     </div>
   );

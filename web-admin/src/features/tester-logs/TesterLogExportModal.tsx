@@ -2,18 +2,20 @@ import { DatePicker, Form, Modal, Select, message } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { searchLots } from '../../api/lotReportsApi';
-import { exportTesterLogs } from '../../api/testerLogsApi';
+import { exportTesterLogs, type TesterLogExportVariant } from '../../api/testerLogsApi';
 
 interface TesterLogExportModalProps {
   open: boolean;
+  /** `Internal` = "Xuất Excel nội bộ" (đủ cột); `Customer` = "Xuất file gửi khách" (bỏ Measured Nets/Defect/Reference Nets/First Seen). */
+  variant: TesterLogExportVariant;
   onClose: () => void;
 }
 
 /**
- * US-36 AC1 — "Xuất file gửi khách": chọn Lot (1 hoặc nhiều, autocomplete qua `searchLots` của báo cáo Lot) và/hoặc khoảng ngày. Không
- * chọn Lot thì bắt buộc khoảng ngày. File gồm sheet `Summary` + `Test Log` (chỉ OK/NG), tên `CircuitTestLog_<Lot hoặc yyyyMMdd-yyyyMMdd>.xlsx`.
+ * US-36 AC1 — "Xuất Excel nội bộ" / "Xuất file gửi khách" (cùng form, khác `variant`): chọn Lot (1 hoặc nhiều, autocomplete qua `searchLots` của báo cáo Lot) và/hoặc khoảng ngày. Không
+ * chọn Lot thì bắt buộc khoảng ngày. File gồm sheet `Summary` + `Test Log` + `Legend` (chỉ OK/NG), tên `CircuitTestLog_<Lot hoặc yyyyMMdd-yyyyMMdd>.xlsx` (nội bộ thêm `_Internal`).
  */
-export function TesterLogExportModal({ open, onClose }: TesterLogExportModalProps) {
+export function TesterLogExportModal({ open, variant, onClose }: TesterLogExportModalProps) {
   const [lots, setLots] = useState<string[]>([]);
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null);
   const [options, setOptions] = useState<{ value: string }[]>([]);
@@ -46,6 +48,7 @@ export function TesterLogExportModal({ open, onClose }: TesterLogExportModalProp
         lots,
         from: range ? range[0].startOf('day').format('YYYY-MM-DDTHH:mm:ss') : undefined,
         to: range ? range[1].endOf('day').format('YYYY-MM-DDTHH:mm:ss') : undefined,
+        variant,
       });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -66,7 +69,7 @@ export function TesterLogExportModal({ open, onClose }: TesterLogExportModalProp
 
   return (
     <Modal
-      title="Xuất file gửi khách (Circuit Test LOG DATA)"
+      title={variant === 'Customer' ? 'Xuất file gửi khách (Circuit Test LOG DATA)' : 'Xuất Excel nội bộ (Circuit Test LOG DATA — đủ cột)'}
       open={open}
       onCancel={onClose}
       onOk={handleOk}
