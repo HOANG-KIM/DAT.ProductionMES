@@ -15,7 +15,8 @@ namespace ProductionMES.Application.Services.Testers;
 /// Cột Defect tính lại bằng tiếng Anh (<see cref="NetlistDefectLanguage.English"/>) từ NETS đo + mẫu chuẩn thay vì dùng
 /// <c>DefectText</c> tiếng Việt đã lưu. Query lọc ngay tại DB qua repository (WHERE), nạp 1 lần, ghi file bằng ClosedXML.
 /// Mỗi sheet Summary/Test Log có khối tiêu đề (6 dòng + 1 dòng trống) rồi tới header bảng tại <see cref="HeaderRow"/>;
-/// sheet cuối "Legend" giải thích cột/ký hiệu cho khách.
+/// sheet cuối "Legend" giải thích cột/ký hiệu cho khách. Bản <see cref="TesterLogExportVariant.Customer"/> (18/12/2026) bỏ 4 cột
+/// <see cref="InternalOnlyTestLogHeaders"/> cùng phần Legend liên quan; bản <see cref="TesterLogExportVariant.Internal"/> giữ đủ.
 /// </remarks>
 public class TesterLogExportService : ITesterLogExportService
 {
@@ -39,11 +40,21 @@ public class TesterLogExportService : ITesterLogExportService
     private static readonly XLColor OkFont = XLColor.FromHtml("#1B5E20");
     private static readonly XLColor BorderColor = XLColor.FromHtml("#A6A6A6");
 
+    /// <summary>Cột sheet Test Log của file nội bộ (<see cref="TesterLogExportVariant.Internal"/>).</summary>
     public static readonly string[] TestLogHeaders =
     {
         "Label (QR)", "Start", "End", "Station", "Test Round", "Operator", "Model", "Lot", "Rev", "Result",
         "Measured Nets", "Defect", "Reference Nets", "First Seen", "Note",
     };
+
+    /// <summary>4 cột chỉ có ở file nội bộ — file gửi khách bỏ (yêu cầu 18/12/2026).</summary>
+    public static readonly string[] InternalOnlyTestLogHeaders = { "Measured Nets", "Defect", "Reference Nets", "First Seen" };
+
+    /// <summary>Cột sheet Test Log của file gửi khách (<see cref="TesterLogExportVariant.Customer"/>).</summary>
+    public static readonly string[] CustomerTestLogHeaders = TestLogHeaders.Except(InternalOnlyTestLogHeaders).ToArray();
+
+    public static string[] GetTestLogHeaders(TesterLogExportVariant variant)
+        => variant == TesterLogExportVariant.Customer ? CustomerTestLogHeaders : TestLogHeaders;
 
     public static readonly string[] SummaryHeaders =
     {
@@ -60,8 +71,10 @@ public class TesterLogExportService : ITesterLogExportService
     }
 
     public async Task<TesterLogExportResult> ExportAsync(
-        IReadOnlyList<string> lots, DateTime? from, DateTime? to, CancellationToken cancellationToken = default)
+        IReadOnlyList<string> lots, DateTime? from, DateTime? to,
+        TesterLogExportVariant variant = TesterLogExportVariant.Internal, CancellationToken cancellationToken = default)
     {
+        var isCustomer = variant == TesterLogExportVariant.Customer;
         var lotList = (lots ?? Array.Empty<string>())
             .Where(l => !string.IsNullOrWhiteSpace(l))
             .Select(l => l.Trim())
@@ -83,7 +96,8 @@ public class TesterLogExportService : ITesterLogExportService
             .OrderBy(l => l.StartedAtUtc).ThenBy(l => l.Id)
             .ToList();
 
-        var gms = logs.Select(l => l.GoldenCrc).Distinct().ToList();
+        // File gửi khách không có cột nào dùng mẫu chuẩn -> không cần nạp.
+        var gms = isCustomer ? new List<string>() : logs.Select(l => l.GoldenCrc).Distinct().ToList();
         var goldens = gms.Count == 0
             ? new Dictionary<string, TesterGoldenSample>()
             : (await _unitOfWork.Repository<TesterGoldenSample>().FindAsync(g => gms.Contains(g.GoldenCrc), cancellationToken))
@@ -101,15 +115,19 @@ public class TesterLogExportService : ITesterLogExportService
         workbook.Properties.Title = "Circuit Test Log Data";
         workbook.Properties.Subject = "Lot: " + (info.Lots.Length == 0 ? "-" : info.Lots);
         BuildSummarySheet(workbook, logs, info);
-        BuildTestLogSheet(workbook, logs, goldens, stationNames, info);
-        BuildLegendSheet(workbook);
+        BuildTestLogSheet(workbook, logs, goldens, stationNames, info, variant);
+        BuildLegendSheet(workbook, variant);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
-        return new TesterLogExportResult(stream.ToArray(), BuildFileName(lotList, from, to));
+        return new TesterLogExportResult(stream.ToArray(), BuildFileName(lotList, from, to, variant));
     }
 
-    public static string BuildFileName(IReadOnlyList<string> lots, DateTime? from, DateTime? to)
+    /// <summary>
+    /// Gửi khách: <c>CircuitTestLog_&lt;key&gt;.xlsx</c>; nội bộ thêm hậu tố <c>_Internal</c> để không gửi nhầm file nội bộ cho khách.
+    /// </summary>
+    public static string BuildFileName(
+        IReadOnlyList<string> lots, DateTime? from, DateTime? to, TesterLogExportVariant variant = TesterLogExportVariant.Customer)
     {
         string key;
         if (lots.Count == 1)
@@ -130,7 +148,7 @@ public class TesterLogExportService : ITesterLogExportService
             key = key.Replace(invalid, '_');
         }
 
-        return $"CircuitTestLog_{key}.xlsx";
+        return variant == TesterLogExportVariant.Internal ? $"CircuitTestLog_{key}_Internal.xlsx" : $"CircuitTestLog_{key}.xlsx";
     }
 
     private sealed record ReportInfo(string Customer, string Lots, string Period, string Generated, int TotalRecords);
@@ -318,42 +336,69 @@ public class TesterLogExportService : ITesterLogExportService
         ApplyPageSetup(sheet, repeatHeader: true);
     }
 
+    private enum CellAlign { Default, Left, Center }
+
+    /// <summary>1 cột của sheet Test Log: tiêu đề, độ rộng cố định, căn lề, xuống dòng, cách lấy giá trị.</summary>
+    private sealed record TestLogColumn(
+        string Header, int Width, Func<TesterTestLog, TesterGoldenSample?, XLCellValue> Value,
+        CellAlign Align = CellAlign.Default, bool Wrap = false, bool IsDateTime = false, bool IsResult = false);
+
+    private static IReadOnlyList<TestLogColumn> BuildTestLogColumns(
+        IReadOnlyDictionary<int, string> stationNames, TesterLogExportVariant variant)
+    {
+        var columns = new List<TestLogColumn>
+        {
+            new("Label (QR)", 44, (l, _) => l.TagCode ?? string.Empty),
+            // Kiểu DateTime thật của Excel, hiển thị đúng "yyyy-MM-dd HH:mm:ss" nhờ NumberFormat (giá trị hiển thị như cũ).
+            new("Start", 20, (l, _) => TruncateToSecond(l.StartedAtUtc), CellAlign.Left, IsDateTime: true),
+            new("End", 20, (l, _) => TruncateToSecond(l.EndedAtUtc), CellAlign.Left, IsDateTime: true),
+            new("Station", 14, (l, _) => stationNames.GetValueOrDefault(l.WorkStationId, string.Empty)),
+            new("Test Round", 10, (l, _) => l.TestRound == 2 ? "2nd" : "1st", CellAlign.Center),
+            new("Operator", 22, (l, _) => RemoveDiacritics(l.OperatorNames)),
+            new("Model", 16, (l, _) => l.Model),
+            new("Lot", 12, (l, _) => l.Lot),
+            new("Rev", 8, (l, _) => l.Revision ?? string.Empty),
+            new("Result", 9, (l, _) => l.Result == TesterTestResult.Ok ? "OK" : "NG", CellAlign.Center, IsResult: true),
+            new("Measured Nets", 32, (l, _) => l.Nets ?? string.Empty, Wrap: true),
+            new("Defect", 32, (l, g) => l.Result == TesterTestResult.Ng ? EnglishDefect(g, l.Nets) : string.Empty, Wrap: true),
+            new("Reference Nets", 32, (_, g) => g?.Nets ?? string.Empty, Wrap: true),
+            new("First Seen", 18, (_, g) => g is null ? string.Empty : g.FirstSeenAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)),
+            new("Note", 40, (l, _) => NoTagNote(l), Wrap: true),
+        };
+
+        if (variant == TesterLogExportVariant.Customer)
+        {
+            columns.RemoveAll(c => InternalOnlyTestLogHeaders.Contains(c.Header));
+        }
+
+        return columns;
+    }
+
     private static void BuildTestLogSheet(
         XLWorkbook workbook, IReadOnlyList<TesterTestLog> logs, IReadOnlyDictionary<string, TesterGoldenSample> goldens,
-        IReadOnlyDictionary<int, string> stationNames, ReportInfo info)
+        IReadOnlyDictionary<int, string> stationNames, ReportInfo info, TesterLogExportVariant variant)
     {
         var sheet = workbook.Worksheets.Add(TestLogSheetName);
-        var columns = TestLogHeaders.Length;
+        var definitions = BuildTestLogColumns(stationNames, variant);
+        var columns = definitions.Count;
+        var resultColumn = definitions.ToList().FindIndex(c => c.IsResult) + 1;
         WriteTitleBlock(sheet, columns, info, 7);
-        WriteHeader(sheet, TestLogHeaders);
+        WriteHeader(sheet, definitions.Select(c => c.Header).ToArray());
 
         var row = FirstDataRow;
         foreach (var log in logs)
         {
             goldens.TryGetValue(log.GoldenCrc, out var golden);
-            var isNg = log.Result == TesterTestResult.Ng;
-            sheet.Cell(row, 1).Value = log.TagCode ?? string.Empty;
-            // Kiểu DateTime thật của Excel, hiển thị đúng "yyyy-MM-dd HH:mm:ss" nhờ NumberFormat (giá trị hiển thị như cũ).
-            sheet.Cell(row, 2).Value = TruncateToSecond(log.StartedAtUtc);
-            sheet.Cell(row, 3).Value = TruncateToSecond(log.EndedAtUtc);
-            sheet.Cell(row, 4).Value = stationNames.GetValueOrDefault(log.WorkStationId, string.Empty);
-            sheet.Cell(row, 5).Value = log.TestRound == 2 ? "2nd" : "1st";
-            sheet.Cell(row, 6).Value = RemoveDiacritics(log.OperatorNames);
-            sheet.Cell(row, 7).Value = log.Model;
-            sheet.Cell(row, 8).Value = log.Lot;
-            sheet.Cell(row, 9).Value = log.Revision ?? string.Empty;
-            sheet.Cell(row, 10).Value = log.Result == TesterTestResult.Ok ? "OK" : "NG";
-            sheet.Cell(row, 11).Value = log.Nets ?? string.Empty;
-            sheet.Cell(row, 12).Value = isNg ? EnglishDefect(golden, log.Nets) : string.Empty;
-            sheet.Cell(row, 13).Value = golden?.Nets ?? string.Empty;
-            sheet.Cell(row, 14).Value = golden is null ? string.Empty : golden.FirstSeenAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-            sheet.Cell(row, 15).Value = NoTagNote(log);
+            for (var c = 0; c < columns; c++)
+            {
+                sheet.Cell(row, c + 1).Value = definitions[c].Value(log, golden);
+            }
 
             var rowRange = sheet.Range(row, 1, row, columns);
-            if (isNg)
+            if (log.Result == TesterTestResult.Ng)
             {
                 rowRange.Style.Fill.BackgroundColor = NgFill;
-                var result = sheet.Cell(row, 10).Style;
+                var result = sheet.Cell(row, resultColumn).Style;
                 result.Font.Bold = true;
                 result.Font.FontColor = NgFont;
             }
@@ -366,7 +411,7 @@ public class TesterLogExportService : ITesterLogExportService
 
                 if (log.Result == TesterTestResult.Ok)
                 {
-                    var result = sheet.Cell(row, 10).Style;
+                    var result = sheet.Cell(row, resultColumn).Style;
                     result.Font.Bold = true;
                     result.Font.FontColor = OkFont;
                 }
@@ -379,13 +424,26 @@ public class TesterLogExportService : ITesterLogExportService
         if (logs.Count > 0)
         {
             StyleTableBody(sheet.Range(FirstDataRow, 1, lastRow, columns));
-            sheet.Range(FirstDataRow, 2, lastRow, 3).Style.DateFormat.Format = DateTimeFormat;
-            sheet.Range(FirstDataRow, 2, lastRow, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-            sheet.Range(FirstDataRow, 5, lastRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            sheet.Range(FirstDataRow, 10, lastRow, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            foreach (var wrapColumn in new[] { 11, 12, 13, 15 })
+            for (var c = 0; c < columns; c++)
             {
-                sheet.Range(FirstDataRow, wrapColumn, lastRow, wrapColumn).Style.Alignment.WrapText = true;
+                var definition = definitions[c];
+                var style = sheet.Range(FirstDataRow, c + 1, lastRow, c + 1).Style;
+                if (definition.IsDateTime)
+                {
+                    style.DateFormat.Format = DateTimeFormat;
+                }
+
+                if (definition.Align != CellAlign.Default)
+                {
+                    style.Alignment.Horizontal = definition.Align == CellAlign.Center
+                        ? XLAlignmentHorizontalValues.Center
+                        : XLAlignmentHorizontalValues.Left;
+                }
+
+                if (definition.Wrap)
+                {
+                    style.Alignment.WrapText = true;
+                }
             }
         }
 
@@ -393,10 +451,9 @@ public class TesterLogExportService : ITesterLogExportService
         sheet.SheetView.FreezeRows(HeaderRow);
 
         // Với file lớn (20.000 dòng) AdjustToContents chậm — đặt độ rộng cố định cho mọi cột.
-        var widths = new[] { 44, 20, 20, 14, 10, 22, 16, 12, 8, 9, 32, 32, 32, 18, 40 };
-        for (var c = 0; c < widths.Length; c++)
+        for (var c = 0; c < columns; c++)
         {
-            sheet.Column(c + 1).Width = widths[c];
+            sheet.Column(c + 1).Width = definitions[c].Width;
         }
 
         ApplyPageSetup(sheet, repeatHeader: true);
@@ -404,8 +461,13 @@ public class TesterLogExportService : ITesterLogExportService
 
     private static DateTime TruncateToSecond(DateTime value) => new(value.Ticks - value.Ticks % TimeSpan.TicksPerSecond, value.Kind);
 
-    private static void BuildLegendSheet(XLWorkbook workbook)
+    private static void BuildLegendSheet(XLWorkbook workbook, TesterLogExportVariant variant)
     {
+        // File gửi khách: bỏ dòng giải thích 4 cột Measured Nets/Defect/Reference Nets/First Seen, bỏ mục "Net notation" và
+        // "Defect codes" (chỉ dùng cho các cột đó), và nêu OK/NG không nhắc tới nets.
+        var isCustomer = variant == TesterLogExportVariant.Customer;
+        var okMeaning = isCustomer ? "Circuit test passed." : "Measured nets match the reference nets.";
+        var ngMeaning = isCustomer ? "Circuit test failed." : "Measured nets differ from the reference nets.";
         var sheet = workbook.Worksheets.Add(LegendSheetName);
         WriteTitleBlock(sheet, 2, null, 2);
         sheet.Cell(1, 1).Value = ReportTitle + " - LEGEND";
@@ -445,7 +507,7 @@ public class TesterLogExportService : ITesterLogExportService
             row++;
         }
 
-        Section("Column descriptions - sheet \"Test Log\"", new[] { "Column", "Description" }, new (string, string)[]
+        var testLogColumns = new (string Name, string Description)[]
         {
             ("Label (QR)", "QR label code of the wire harness. Empty for an NG result that has no label (see Note)."),
             ("Start", "Time the tester started measuring."),
@@ -456,13 +518,15 @@ public class TesterLogExportService : ITesterLogExportService
             ("Model", "Product model of the production plan."),
             ("Lot", "Production lot of the production plan."),
             ("Rev", "Revision of the model."),
-            ("Result", "OK = measured nets match the reference nets. NG = they differ."),
+            ("Result", isCustomer ? "OK = circuit test passed. NG = circuit test failed." : "OK = measured nets match the reference nets. NG = they differ."),
             ("Measured Nets", "Nets (electrical connections) measured by the tester in this test. See \"Net notation\"."),
             ("Defect", "Differences between Measured Nets and Reference Nets (NG only; empty when OK). See \"Defect codes\"."),
             ("Reference Nets", "Reference (golden) sample nets that this test was compared against."),
             ("First Seen", "Date and time (to the minute) the system first saw this reference (golden) sample."),
             ("Note", "Explains why an NG row has no label. Empty for other rows. See \"Result and Note\"."),
-        });
+        };
+        Section("Column descriptions - sheet \"Test Log\"", new[] { "Column", "Description" },
+            testLogColumns.Where(c => GetTestLogHeaders(variant).Contains(c.Name)).ToArray());
 
         Section("Column descriptions - sheet \"Summary\"", new[] { "Column", "Description" }, new (string, string)[]
         {
@@ -475,19 +539,22 @@ public class TesterLogExportService : ITesterLogExportService
             ("2nd Test NG", "Number of 2nd-round (re-inspection) tests with result NG."),
         });
 
-        Section("Net notation", new[] { "Item", "Meaning" }, new (string, string)[]
+        if (!isCustomer)
         {
-            ("1-17-33", "Pins 1, 17 and 33 are electrically connected to each other (one net)."),
-            (";", "Separates nets. Example: 1-2;3-4;5-6;7-8 = four nets (1-2), (3-4), (5-6) and (7-8)."),
-            ("Pins not listed", "Pins that do not appear in any net are electrically isolated."),
-        });
+            Section("Net notation", new[] { "Item", "Meaning" }, new (string, string)[]
+            {
+                ("1-17-33", "Pins 1, 17 and 33 are electrically connected to each other (one net)."),
+                (";", "Separates nets. Example: 1-2;3-4;5-6;7-8 = four nets (1-2), (3-4), (5-6) and (7-8)."),
+                ("Pins not listed", "Pins that do not appear in any net are electrically isolated."),
+            });
 
-        Section("Defect codes", new[] { "Code", "Meaning" }, new (string, string)[]
-        {
-            ("OPEN", "A connection that exists in the Reference Nets is missing in the measurement. The open net of the reference is listed. Example: OPEN: 5-6 (reference net 5-6 is not connected)."),
-            ("SHORT", "Two reference nets (or pins) that should be separate are connected together. Shown with <->. Example: SHORT: (1-2)<->(3-4) (nets 1-2 and 3-4 are shorted together)."),
-            ("Multiple defects", "Several defects of the same kind are separated by commas, e.g. OPEN: 5-6, 7-8. A single pin is shown without brackets, e.g. SHORT: 7<->(5-6). When both kinds occur they are joined with a middle dot, e.g. OPEN: 5-6 · SHORT: (1-2)<->(3-4)."),
-        });
+            Section("Defect codes", new[] { "Code", "Meaning" }, new (string, string)[]
+            {
+                ("OPEN", "A connection that exists in the Reference Nets is missing in the measurement. The open net of the reference is listed. Example: OPEN: 5-6 (reference net 5-6 is not connected)."),
+                ("SHORT", "Two reference nets (or pins) that should be separate are connected together. Shown with <->. Example: SHORT: (1-2)<->(3-4) (nets 1-2 and 3-4 are shorted together)."),
+                ("Multiple defects", "Several defects of the same kind are separated by commas, e.g. OPEN: 5-6, 7-8. A single pin is shown without brackets, e.g. SHORT: 7<->(5-6). When both kinds occur they are joined with a middle dot, e.g. OPEN: 5-6 · SHORT: (1-2)<->(3-4)."),
+            });
+        }
 
         Section("Test Round", new[] { "Value", "Meaning" }, new (string, string)[]
         {
@@ -497,8 +564,8 @@ public class TesterLogExportService : ITesterLogExportService
 
         Section("Result and Note", new[] { "Value", "Meaning" }, new (string, string)[]
         {
-            ("OK", "Measured nets match the reference nets."),
-            ("NG", "Measured nets differ from the reference nets. NG rows are highlighted in red."),
+            ("OK", okMeaning),
+            ("NG", ngMeaning + " NG rows are highlighted in red."),
             ("1st test - wire has no label yet", "Note: NG at the 1st test; the harness has no label yet."),
             ("Label scan skipped by supervisor (<name>)", "Note: NG at the 2nd test; the supervisor (name shown) approved skipping the label scan."),
             ("Connection lost / machine reset while waiting for label scan", "Note: NG at the 2nd test; the connection to the tester was lost or the machine was reset while waiting for the label scan."),

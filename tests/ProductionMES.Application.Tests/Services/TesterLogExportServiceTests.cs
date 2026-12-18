@@ -128,7 +128,70 @@ public class TesterLogExportServiceTests
 
         using var workbook = Open(result);
         Assert.Equal(H + 3, workbook.Worksheet("Test Log").LastRowUsed()!.RowNumber());
-        Assert.Equal("CircuitTestLog_20261211-20261211.xlsx", result.FileName);
+        Assert.Equal("CircuitTestLog_20261211-20261211_Internal.xlsx", result.FileName);
+    }
+
+    [Fact]
+    public async Task Export_GuiKhach_BoCotNetsDefectReferenceFirstSeen_GiuCacCotConLai()
+    {
+        SeedApprovedSample();
+
+        var result = await _sut.ExportAsync(new[] { "B" }, null, null, TesterLogExportVariant.Customer);
+        using var workbook = Open(result);
+        var sheet = workbook.Worksheet("Test Log");
+
+        Assert.Equal("CircuitTestLog_B.xlsx", result.FileName);
+        Assert.Equal(
+            new[] { "Label (QR)", "Start", "End", "Station", "Test Round", "Operator", "Model", "Lot", "Rev", "Result", "Note" },
+            Enumerable.Range(1, 11).Select(c => sheet.Cell(H, c).GetString()).ToArray());
+        Assert.Equal(11, sheet.LastColumnUsed()!.ColumnNumber());
+
+        string[] Row(int r) => Enumerable.Range(1, 11).Select(c => sheet.Cell(r, c).GetFormattedString()).ToArray();
+        Assert.Equal(
+            new[] { "", "2026-12-11 08:00:05", "2026-12-11 08:00:12", "L01-TD1", "1st", "Nguyen Van An", "LQDA9601506", "B", "A165", "NG", "1st test - wire has no label yet" },
+            Row(D));
+        // Màu NG/OK vẫn áp cho cột Result (cột 10) và cả dòng NG.
+        Assert.Equal(XLColor.FromHtml("#B00020"), sheet.Cell(D, 10).Style.Font.FontColor);
+        Assert.Equal(XLColor.FromHtml("#FDE2E1"), sheet.Cell(D, 11).Style.Fill.BackgroundColor);
+        Assert.Equal(XLColor.FromHtml("#1B5E20"), sheet.Cell(D + 1, 10).Style.Font.FontColor);
+        Assert.Equal("2026-12-11 08:00:05", sheet.Cell(D, 2).GetFormattedString());
+
+        // Summary giữ nguyên.
+        Assert.Equal(new[] { "LQDA9601506", "B", "A165", "1", "1", "0", "1" },
+            Enumerable.Range(1, 7).Select(c => workbook.Worksheet("Summary").Cell(D, c).GetString()).ToArray());
+    }
+
+    [Fact]
+    public async Task Export_GuiKhach_LegendKhongConThongTinCuaCacCotDaBo()
+    {
+        using var workbook = Open(await _sut.ExportAsync(new[] { "B" }, null, null, TesterLogExportVariant.Customer));
+        var legend = workbook.Worksheet("Legend");
+        var text = string.Join("\n", legend.CellsUsed().Select(c => c.GetString()));
+
+        foreach (var removed in new[] { "Measured Nets", "Defect", "Reference Nets", "First Seen", "Net notation", "OPEN", "SHORT", "reference nets", "Measured nets" })
+        {
+            Assert.DoesNotContain(removed, text);
+        }
+
+        foreach (var header in TesterLogExportService.CustomerTestLogHeaders.Concat(TesterLogExportService.SummaryHeaders))
+        {
+            Assert.Contains(legend.Column(1).CellsUsed(), c => c.GetString() == header);
+        }
+
+        Assert.Contains("Circuit test passed.", text);
+        Assert.Contains("Time zone", text);
+    }
+
+    [Fact]
+    public async Task Export_NoiBo_LegendVanDuNetNotationVaDefectCodes()
+    {
+        using var workbook = Open(await _sut.ExportAsync(new[] { "B" }, null, null, TesterLogExportVariant.Internal));
+        var text = string.Join("\n", workbook.Worksheet("Legend").CellsUsed().Select(c => c.GetString()));
+
+        Assert.Contains("Net notation", text);
+        Assert.Contains("Defect codes", text);
+        Assert.Contains("Reference Nets", text);
+        Assert.Contains("First Seen", text);
     }
 
     [Theory]
@@ -141,6 +204,8 @@ public class TesterLogExportServiceTests
         var name = TesterLogExportService.BuildFileName(lots.Split(','), from is null ? null : DateTime.Parse(from), to is null ? null : DateTime.Parse(to));
 
         Assert.Equal(expected, name);
+        Assert.Equal(expected.Replace(".xlsx", "_Internal.xlsx"),
+            TesterLogExportService.BuildFileName(lots.Split(','), from is null ? null : DateTime.Parse(from), to is null ? null : DateTime.Parse(to), TesterLogExportVariant.Internal));
     }
 
     [Theory]

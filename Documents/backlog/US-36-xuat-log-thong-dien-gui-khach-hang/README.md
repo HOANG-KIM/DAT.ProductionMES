@@ -72,3 +72,12 @@
 - **Test:** cập nhật test cũ theo hằng số `HeaderRow`/`FirstDataRow`; +6 test (khối tiêu đề, Period theo khoảng ngày đã chọn, sheet Legend đủ cột, dòng NG tô màu, Start/End DateTime + định dạng, dòng Total Summary). `ProductionMES.Application.Tests` 640/640 pass.
 - **Build:** `dotnet build ProductionMES.sln` bị Api đang chạy khóa DLL (không kill); build `ProductionMES.Api` ra thư mục tạm 0 lỗi 0 cảnh báo.
 - **Còn thiếu / lý do giữ 🟡:** chưa mở file bằng Excel thật để kiểm tra mắt (đã xuất file mẫu); chưa test tay UI web-admin; chưa chạy trên DB thật.
+
+#### 2026-12-18 (dev, tách 2 nút: "Xuất Excel nội bộ" (đủ cột) và "Xuất file gửi khách" (bỏ 4 cột NETS))
+- **Yêu cầu (người giao việc 18/12/2026):** nút cũ giữ nguyên chức năng, chỉ đổi tên thành "Xuất Excel nội bộ"; thêm nút "Xuất file gửi khách" cùng nội dung nhưng sheet Test Log bỏ các cột Measured Nets, Defect, Reference Nets, First Seen, sheet Legend bỏ thông tin liên quan.
+- **Application:** enum `TesterLogExportVariant` (`Internal`/`Customer`) ở `ITesterLogExportService`; `ExportAsync` nhận thêm `variant` (mặc định `Internal`). Sheet Test Log dựng từ danh sách cột (tiêu đề, độ rộng, căn lề, wrap) — bản `Customer` bỏ 4 cột `InternalOnlyTestLogHeaders` (còn 11 cột, Note là cột cuối) và không nạp mẫu chuẩn. Legend bản `Customer`: bỏ 4 dòng mô tả cột đó, bỏ mục "Net notation" và "Defect codes", OK/NG ghi "Circuit test passed./failed." thay vì nhắc tới nets. Summary và khối tiêu đề không đổi. Tên file: gửi khách `CircuitTestLog_<key>.xlsx`, nội bộ thêm hậu tố `_Internal` để không gửi nhầm.
+- **Api:** `GET api/v1/tester/test-logs/export` thêm query `variant=Internal|Customer` (mặc định `Internal`), cùng permission `TesterLog.Export`.
+- **web-admin:** trang Log thông điện có 2 nút "Xuất Excel nội bộ" và "Xuất file gửi khách" (cùng modal chọn Lot/khoảng ngày, tiêu đề modal theo loại); `exportTesterLogs` gửi `variant`.
+- **Test:** sửa tên file mong đợi của bản nội bộ (`_Internal`); +3 test (gửi khách đủ 11 cột + màu NG/OK đúng cột Result; Legend gửi khách không còn thông tin 4 cột; Legend nội bộ vẫn đủ) + kiểm tra tên file nội bộ trong theory `BuildFileName`. `ProductionMES.Application.Tests` 706/706 pass.
+- **Build:** `dotnet build ProductionMES.sln` 0 lỗi; `npm run build` + `npm run lint` (web-admin) OK.
+- **Còn thiếu / lý do giữ 🟡:** như trước (chưa test tay UI, chưa mở file bằng Excel thật trên DB thật).

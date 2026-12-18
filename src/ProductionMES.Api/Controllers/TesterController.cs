@@ -179,15 +179,17 @@ public class TesterController : ControllerBase
     }
 
     /// <summary>
-    /// US-36: xuất file Excel log thông điện gửi khách (permission <c>TesterLog.Export</c>) — <c>lot</c> truyền lặp lại để chọn nhiều Lot;
-    /// không chọn Lot thì bắt buộc <c>from</c> + <c>to</c>. Chỉ dòng OK/NG (không REJECTED). Phải khai báo TRƯỚC route <c>{id:int}</c>.
+    /// US-36: xuất file Excel log thông điện (permission <c>TesterLog.Export</c>) — <c>lot</c> truyền lặp lại để chọn nhiều Lot;
+    /// không chọn Lot thì bắt buộc <c>from</c> + <c>to</c>. Chỉ dòng OK/NG (không REJECTED). <c>variant</c> = <c>Internal</c> (mặc định,
+    /// đủ cột) hoặc <c>Customer</c> (bỏ Measured Nets/Defect/Reference Nets/First Seen). Phải khai báo TRƯỚC route <c>{id:int}</c>.
     /// </summary>
     [HttpGet("test-logs/export")]
     [Authorize(Policy = PermissionPolicies.TesterLogExport)]
     public async Task<IActionResult> ExportTestLogs(
-        [FromQuery] string[]? lot, [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken cancellationToken = default)
+        [FromQuery] string[]? lot, [FromQuery] DateTime? from, [FromQuery] DateTime? to,
+        [FromQuery] TesterLogExportVariant variant = TesterLogExportVariant.Internal, CancellationToken cancellationToken = default)
     {
-        var result = await _testerLogExportService.ExportAsync(lot ?? Array.Empty<string>(), from, to, cancellationToken);
+        var result = await _testerLogExportService.ExportAsync(lot ?? Array.Empty<string>(), from, to, variant, cancellationToken);
         return File(result.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", result.FileName);
     }
 
