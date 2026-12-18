@@ -68,6 +68,9 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-38](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md) | Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp | 🟡 Một phần | Code BE/WPF/web-admin + test pass (670 + 353); chưa chạy migration DB thật, chưa in thử máy in thật | 2026-12-12 |
 | [US-39](./backlog/US-39-nguoi-van-hanh-theo-cong-doan/README.md) | Người vận hành theo từng công đoạn của kế hoạch (không dùng chung cả kế hoạch) | 🟡 Một phần | Bổ sung 14/12/2026: sửa lỗi sửa người vận hành ở 1 trạm làm đổi cả công đoạn khác; chuyển `OperatorNames` xuống `ProductionPlanStage` + migration copy dữ liệu. Backend + Station.Wpf + test xong; chưa chạy migration trên DB thật, chưa nghiệm thu trên trạm | 2026-12-14 |
 | [US-40](./backlog/US-40-loc-sap-xep-danh-sach-ke-hoach/README.md) | Lọc, sắp xếp, tìm kiếm danh sách kế hoạch (tab Cài đặt + Chọn kế hoạch) | ✅ Xong | Bổ sung 14/12/2026: ẩn kế hoạch đã kết thúc tại công đoạn trạm, Running/Paused lên đầu rồi mới nhất, ô tìm kiếm, cột trạng thái có màu. Người giao việc đã test OK 14/12/2026 | 2026-12-14 |
+| [US-41](./backlog/US-41-in-lai-tem-thung-khi-khong-con-ke-hoach-running/README.md) | In lại tem thùng vừa đóng khi trạm không còn kế hoạch Running (kế hoạch đã Completed/Paused, mở lại app) | ✅ Xong | Bổ sung 15/12/2026 sau sự cố Lot 900 (tem thùng cuối in lỗi, kế hoạch đã tự Completed, mở lại app mất nút In lại). Người giao việc đã test OK 18/12/2026 | 2026-12-18 |
+| [US-42](./backlog/US-42-man-hinh-in-lai-tem-thung-cho-to-truong/README.md) | Màn hình "In lại tem thùng" cho Tổ trưởng: nhập Model + Lot + Số thùng, tìm thùng khớp, xem trước rồi in lại, có log | ⬜ Chưa làm | Bổ sung 15/12/2026; permission `PackingLabel.Reprint` + bảng log in lại (cần migration); đã chốt mặc định 15/12/2026 | 2026-12-15 |
+| [US-43](./backlog/US-43-chon-cong-com-may-thong-dien-tai-tram/README.md) | Chọn cổng COM máy thông điện ngay trên Trang chủ (cắm sẵn nhiều máy, đổi máy không sửa file/không khởi động lại) | ✅ Xong | Station.Tester + Station.Wpf + test xong (361 + 703 pass). Người giao việc đã test OK 18/12/2026 | 2026-12-18 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
@@ -116,6 +119,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-35** — Xác nhận mẫu chuẩn khi áp dụng kế hoạch (🟡 Một phần) → [chi tiết](./backlog/US-35-xac-nhan-mau-chuan-khi-ap-dung-ke-hoach/README.md)
 - **US-36** — Xuất log thông điện gửi khách hàng (Excel, theo Lot) (🟡 Một phần) → [chi tiết](./backlog/US-36-xuat-log-thong-dien-gui-khach-hang/README.md)
 - **US-37** — Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log (🟡 Một phần) → [chi tiết](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md)
+- **US-43** — Chọn cổng COM máy thông điện ngay trên Trang chủ (✅ Xong) → [chi tiết](./backlog/US-43-chon-cong-com-may-thong-dien-tai-tram/README.md)
 
 ## 3.5 Nhóm chức năng: Khôi phục trạng thái & chống mất dữ liệu
 
@@ -145,6 +149,8 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-26** — Theo dõi tiến độ đóng thùng ở mức quản lý (⬜ Chưa làm) → [chi tiết](./backlog/US-26-theo-doi-tien-do-dong-thung/README.md)
 - **US-28** — Barcode/QR trên tem đóng thùng (🟡 Một phần — chưa in thử trên máy in tem thật) → [chi tiết](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md)
 - **US-38** — Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp (🟡 Một phần) → [chi tiết](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md)
+- **US-41** — In lại tem thùng vừa đóng khi trạm không còn kế hoạch Running (✅ Xong) → [chi tiết](./backlog/US-41-in-lai-tem-thung-khi-khong-con-ke-hoach-running/README.md)
+- **US-42** — Màn hình "In lại tem thùng" cho Tổ trưởng: nhập Model + Lot + Số thùng rồi in lại (⬜ Chưa làm) → [chi tiết](./backlog/US-42-man-hinh-in-lai-tem-thung-cho-to-truong/README.md)
 
 ---
 
@@ -222,6 +228,9 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 40. US-38 (Thiết kế mẫu tem đóng thùng + in trực tiếp) — cần US-24/US-25/US-28 + US-31 (dùng lại cơ chế in trực tiếp, chọn khổ driver, canh lệch); bổ sung 12/12/2026
 41. US-39 (Người vận hành theo công đoạn) — cần US-05/US-05a/US-05b + US-03; đụng Scan snapshot (US-10), Andon, log thông điện (US-34), tem đóng thùng (US-28/US-38); cần backup DB + migration copy dữ liệu; bổ sung 14/12/2026
 42. US-40 (Lọc, sắp xếp, tìm kiếm danh sách kế hoạch) — cần US-05/US-05a/US-05b + US-39 (`stageId` ở `GET production-plans`); không đổi schema DB; bổ sung 14/12/2026
+43. US-41 (In lại tem thùng khi không còn kế hoạch Running) — cần US-25/US-28/US-38; sửa nhỏ server `GetState` + Station.Wpf; không đổi schema DB; làm TRƯỚC US-42; bổ sung 15/12/2026
+44. US-42 (Màn hình In lại tem thùng cho Tổ trưởng) — cần US-41 + US-25/US-28/US-38 + ADR-004/ADR-005/ADR-006; permission `PackingLabel.Reprint` + bảng log (có migration); bổ sung 15/12/2026
+45. US-43 (Chọn cổng COM máy thông điện ngay trên Trang chủ) — cần US-11/US-14/US-35; chỉ sửa Station.Tester + Station.Wpf, không đổi server/DB; bổ sung 15/12/2026
 
 *Lý do*: US-29 sửa trực tiếp state machine của US-12 và dùng lại cơ chế in tem đã có của đóng thùng (US-28), nên đặt sau cả 2 nhóm. US-30 nhỏ, không phụ thuộc gì ngoài US-05.
 

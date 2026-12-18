@@ -25,4 +25,30 @@ public class TesterOptions
 
     /// <summary>Chu kỳ thử mở lại cổng khi mất kết nối (ms).</summary>
     public int ReconnectIntervalMs { get; set; } = 2000;
+
+    /// <summary>
+    /// US-43: tên hiển thị cho từng cổng COM (vd COM10 = "Máy thương mại 256 pin") khi trạm cắm sẵn nhiều máy thông điện —
+    /// chỉ để hiển thị ở trang Cấu hình trạm và Andon, không ảnh hưởng cổng đang dùng (<see cref="PortName"/>).
+    /// </summary>
+    public List<TesterPortOption> Ports { get; set; } = new();
+
+    /// <summary>US-43: tên đã đặt cho <paramref name="portName"/> trong <see cref="Ports"/>, null nếu chưa đặt.</summary>
+    public string? FindPortLabel(string? portName)
+    {
+        if (string.IsNullOrWhiteSpace(portName))
+        {
+            return null;
+        }
+
+        var name = Ports.FirstOrDefault(p => string.Equals(p.Port?.Trim(), portName.Trim(), StringComparison.OrdinalIgnoreCase))?.Name;
+        return string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+    }
+}
+
+/// <summary>US-43: 1 dòng trong <c>Tester.Ports</c> — cổng COM và tên máy thông điện cắm ở cổng đó.</summary>
+public class TesterPortOption
+{
+    public string Port { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
 }

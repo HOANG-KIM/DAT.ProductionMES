@@ -7,6 +7,12 @@ namespace ProductionMES.Application.DTOs.PackingBoxes;
 /// </summary>
 public class PackingBoxStateDto
 {
+    /// <summary>
+    /// false khi (Line, Công đoạn) của trạm không có kế hoạch Running (US-41) — khi đó chỉ <see cref="LastCompletedBox"/>
+    /// (thùng gần nhất do chính trạm đóng) có ý nghĩa, các trường còn lại để trống/mặc định.
+    /// </summary>
+    public bool HasRunningPlan { get; set; } = true;
+
     /// <summary>true nếu kế hoạch hiện tại CHƯA từng có thùng nào được mở tại công đoạn này — AC5: phải nhập BoxNo bắt đầu trước khi cho quét tem đầu tiên.</summary>
     public bool RequiresStartingBoxNo { get; set; }
 

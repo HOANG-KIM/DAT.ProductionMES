@@ -8,8 +8,10 @@
 
 ## 0. Trạng thái hiện tại
 
-Cập nhật lần cuối: 2026-10-12 — đã chốt thông số mạng/MySQL thật (mục 2) và thứ tự triển khai: **MySQL + migration
-làm sau cùng** (Giai đoạn 9). **Chưa triển khai bước nào**.
+Cập nhật lần cuối: 2026-11-09 — đã deploy API `fa4b1f0` (nhánh `feature/in-tem-qr-thong-dien`) và chạy được (`/health`
+= Healthy). **Tạm thời** chạy mạng riêng A–B (cáp nối thẳng, không router): MySQL cài tạm trên chính máy Hyper-V,
+máy này đặt IP `192.168.1.107` (thay `.98`); user MySQL là `DAT`@`192.168.1.248`. Khi nối LAN thật phải đổi máy Hyper-V
+về `.98` trước (tránh trùng IP với máy MySQL thật) và chuyển dữ liệu sang máy MySQL thật (mysqldump).
 
 | GĐ | Hạng mục | Trạng thái | Ghi chú |
 |---|---|---|---|
@@ -17,11 +19,11 @@ làm sau cùng** (Giai đoạn 9). **Chưa triển khai bước nào**.
 | 2 | Cài Ubuntu Server 24.04 | ✅ Xong (2026-10-13) | 24.04.5, IP `192.168.1.248`, `/` = 56G, SSH + internet OK |
 | 3 | Cấu hình cơ bản VM (ufw, .NET, Caddy) | ✅ Xong (2026-10-13) | ASP.NET Core 8.0.31, Caddy 2.6.2, user `mes` uid 996 |
 | 4 | **Sửa code: `UseForwardedHeaders` trong `Program.cs`** | ✅ Xong (2026-10-13) | Commit `fbfc692`, merge vào `master` local (`5e8b9ed`); `master` đã gồm cả nhánh ESP32 (`c583987`). Build OK, test 424 + 160 pass. Chưa push GitHub (không chặn deploy vì máy dev tự build) |
-| 5 | Deploy API (copy file, secret, systemd — **chưa start**) | 🔵 Chờ máy dev | Đã gửi `GIAI-DOAN-5-may-dev.md` (2026-10-13). API chỉ start được sau GĐ 9 |
+| 5 | Deploy API (copy file, secret, systemd) | ✅ Xong (2026-11-09) | Gói `productionmes-api-fa4b1f0.tar.gz`. **Cập nhật 2026-12-05:** deploy `productionmes-api-68689ea.tar.gz` (US-32 Revision, SHA256 `93b6f50d…638616` khớp), trước đó chạy migration `AddGeneratedTagRevision` (`migrate.sql` idempotent, đã bỏ BOM); `/health` Healthy. Gói Station.Wpf `productionmes-station-68689ea.zip` (không kèm `appsettings.json`) chờ cài lên trạm |
 | 6 | Deploy web-admin | ⬜ Chưa làm | Cần tạo `web-admin/.env.production` |
 | 7 | Cấu hình Caddy | ⬜ Chưa làm | |
 | 8 | Cài root CA + hosts trên client, đổi URL Station.Wpf | ⬜ Chưa làm | Kiểm tra tạm: thấy trang đăng nhập là đạt |
-| 9 | MySQL (máy `192.168.1.107`): tạo DB/user, mở kết nối, migration, **start API** | ⬜ Chưa làm | Database `ProductionMES` chưa tồn tại — tạo mới |
+| 9 | MySQL (máy `192.168.1.107`): tạo DB/user, mở kết nối, migration, **start API** | ✅ Xong (2026-11-09) — tạm | MySQL tạm trên máy Hyper-V (đặt IP `.107`), chạy `migrate-full-fa4b1f0.sql` (27 migration), user `DAT`. `/health` Healthy |
 | 10 | Kiểm tra toàn bộ + đổi mật khẩu admin mặc định | ⬜ Chưa làm | |
 
 Ký hiệu: ⬜ Chưa làm · 🔵 Đang làm · ✅ Xong

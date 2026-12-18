@@ -20,6 +20,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
@@ -37,7 +38,27 @@
                     </StackPanel>
                 </StackPanel>
 
-                <Button Grid.Column="1" x:Name="StationConfigTile" Content="🔧" FontSize="16" Padding="10,6"
+                <!-- US-43: chọn cổng COM máy thông điện ngay trên Trang chủ (trạm cắm sẵn nhiều máy). Áp dụng đổi NGAY, không khởi động
+                     lại; cần đăng nhập Tổ trưởng (HomePage.ApplyTesterPortButton_Click). Chỉ hiện ở trạm có máy thông điện. -->
+                <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center" DataContext="{Binding TesterPort}"
+                            Visibility="{Binding DataContext.HasTesterMachine, RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Foreground="{StaticResource TextMutedBrush}" FontSize="10">
+                        <Run Text="MÁY THÔNG ĐIỆN · đang dùng"/>
+                        <Run Text="{Binding CurrentPortText, Mode=OneWay}" FontWeight="Bold"/>
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <ComboBox x:Name="TesterPortComboBox" MinWidth="260" ItemsSource="{Binding Ports}" DisplayMemberPath="Display"
+                                  SelectedItem="{Binding SelectedPort}" DropDownOpened="TesterPortComboBox_DropDownOpened"
+                                  ToolTip="Chọn cổng COM của máy thông điện đang dùng (danh sách tự làm mới khi mở)"/>
+                        <Button x:Name="ApplyTesterPortButton" Content="Áp dụng" Margin="8,0,0,0" Padding="12,4"
+                                IsEnabled="{Binding IsSelectionChanged}" Click="ApplyTesterPortButton_Click"
+                                ToolTip="Đổi sang máy thông điện ở cổng đã chọn ngay (cần đăng nhập Tổ trưởng)"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Message}" Foreground="{StaticResource StatusWarningBrush}" FontSize="11" TextWrapping="Wrap"
+                               MaxWidth="360" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                </StackPanel>
+
+                <Button Grid.Column="2" x:Name="StationConfigTile" Content="🔧" FontSize="16" Padding="10,6"
                         VerticalAlignment="Center" ToolTip="Cấu hình trạm — chọn trạm làm việc, chỉnh timeout Arduino/Scan NG, chu kỳ làm mới Andon Board…"
                         Click="StationConfigTile_Click"/>
             </Grid>

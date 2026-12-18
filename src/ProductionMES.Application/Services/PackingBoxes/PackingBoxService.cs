@@ -36,7 +36,28 @@ public class PackingBoxService : IPackingBoxService
     public async Task<PackingBoxStateDto> GetStateAsync(int workStationId, CancellationToken cancellationToken = default)
     {
         var workStation = await GetWorkStationAsync(workStationId, cancellationToken);
-        var productionPlan = await FindRunningProductionPlanAsync(workStation, cancellationToken);
+        var productionPlan = await FindRunningProductionPlanOrNullAsync(workStation, cancellationToken);
+
+        if (productionPlan is null)
+        {
+            // US-41 AC1/AC2/AC5/AC6: không có kế hoạch Running (đã Completed/Paused/chưa chọn) -> KHÔNG ném lỗi, vẫn trả
+            // thùng Completed gần nhất do CHÍNH trạm này đóng (lọc theo WorkStationId, không theo kế hoạch/Model/Lot)
+            // để nút "IN LẠI" còn dùng được. Phần phụ thuộc kế hoạch Running để trống; không yêu cầu nhập số thùng.
+            var stationBoxes = await _unitOfWork.Repository<PackingBox>().FindAsync(
+                b => b.WorkStationId == workStationId && b.Status == PackingBoxStatus.Completed, cancellationToken);
+            var lastBoxOfStation = stationBoxes
+                .OrderByDescending(b => b.CompletedAtUtc)
+                .ThenByDescending(b => b.Id)
+                .FirstOrDefault();
+
+            return new PackingBoxStateDto
+            {
+                HasRunningPlan = false,
+                RequiresStartingBoxNo = false,
+                CurrentBox = null,
+                LastCompletedBox = lastBoxOfStation is null ? null : ToDto(lastBoxOfStation),
+            };
+        }
 
         // Thùng thuộc về (Model, Lot), KHÔNG thuộc riêng kế hoạch/Line: Line X ngưng giữa chừng rồi chạy cùng Model +
         // Lot ở Line Y thì Line Y thấy đúng thùng đang mở đó (kể cả số lượng Line X đã quét dở) và quét tiếp.
@@ -446,7 +467,14 @@ public class PackingBoxService : IPackingBoxService
             ?? throw new EntityNotFoundException($"Không tìm thấy trạm làm việc với Id = {workStationId}.");
 
     /// <summary>Cùng logic "1 (Line, Công đoạn) chỉ có tối đa 1 kế hoạch Running" đang dùng ở <c>ScanService.CreateAsync</c> (US-05a quy tắc 12).</summary>
-    private async Task<ProductionPlan> FindRunningProductionPlanAsync(WorkStation workStation, CancellationToken cancellationToken)
+    private async Task<ProductionPlan> FindRunningProductionPlanAsync(WorkStation workStation, CancellationToken cancellationToken) =>
+        await FindRunningProductionPlanOrNullAsync(workStation, cancellationToken)
+            ?? throw new BusinessRuleException(
+                $"(Line Id = {workStation.LineId}, Công đoạn Id = {workStation.StageId}) hiện không có kế hoạch sản xuất " +
+                "nào đang Running — không thể thao tác đóng thùng.");
+
+    /// <summary>Như <see cref="FindRunningProductionPlanAsync"/> nhưng trả null (không ném lỗi) khi không có kế hoạch Running — dùng cho <see cref="GetStateAsync"/> (US-41).</summary>
+    private async Task<ProductionPlan?> FindRunningProductionPlanOrNullAsync(WorkStation workStation, CancellationToken cancellationToken)
     {
         var runningPlanStages = await _unitOfWork.Repository<ProductionPlanStage>().FindAsync(
             x => x.LineId == workStation.LineId && x.StageId == workStation.StageId && x.PlanStatus == PlanStatus.Running,
@@ -455,9 +483,7 @@ public class PackingBoxService : IPackingBoxService
 
         if (runningPlanStage is null)
         {
-            throw new BusinessRuleException(
-                $"(Line Id = {workStation.LineId}, Công đoạn Id = {workStation.StageId}) hiện không có kế hoạch sản xuất " +
-                "nào đang Running — không thể thao tác đóng thùng.");
+            return null;
         }
 
         return await _unitOfWork.Repository<ProductionPlan>().GetByIdAsync(runningPlanStage.ProductionPlanId, cancellationToken)
