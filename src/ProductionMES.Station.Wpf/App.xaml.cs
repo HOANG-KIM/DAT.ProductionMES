@@ -255,6 +255,8 @@ public partial class App : Application
 
         services.AddTransient<HomePage>();
         services.AddTransient<HomeViewModel>();
+        // US-43: chọn cổng COM máy thông điện trên Trang chủ.
+        services.AddTransient<TesterPortPickerViewModel>();
         services.AddTransient<PlanSettingsPage>();
         services.AddTransient<PlanSettingsViewModel>();
         services.AddTransient<PlanSelectionPage>();

@@ -231,6 +231,70 @@ public sealed class TesterStationController : IDisposable
     /// </summary>
     public bool CanChangeMode => _state is TesterState.Stopped or TesterState.Disconnected or TesterState.Ready;
 
+    /// <summary>US-43: cổng COM đang dùng (hoặc sẽ dùng khi bật lại công tắc).</summary>
+    public string PortName => _options.PortName;
+
+    /// <summary>US-43: tên đã đặt cho cổng đang dùng (<c>Tester.Ports</c>), null nếu chưa đặt.</summary>
+    public string? PortLabel => _options.FindPortLabel(_options.PortName);
+
+    /// <summary>
+    /// US-43 AC4: chỉ đổi cổng máy thông điện khi App KHÔNG giữ kết quả nào của máy (kể cả kết quả giữ lại khi mất kết nối, NG đang
+    /// chờ quét tem) và không có lệnh/quét đang chờ — tránh mất hoặc treo bản ghi của máy cũ.
+    /// </summary>
+    public bool CanChangePort => !_disposed
+        && (_state is TesterState.Stopped or TesterState.Disconnected or TesterState.Ready)
+        && _held is null && _pending is null && _ng is null && !_scanBusy;
+
+    /// <summary>
+    /// US-43 AC3: đổi sang cổng <paramref name="portName"/> ngay (không khởi động lại App). Đang chạy thì đóng cổng cũ rồi mở cổng mới
+    /// theo đúng cơ chế tắt/bật công tắc (<see cref="Stop"/>/<see cref="Start"/>); công tắc đang TẮT thì chỉ ghi nhận cổng. Xóa thông tin
+    /// máy cũ (FW/PINS/GM/BOOT) để không hiển thị nhầm trước khi máy mới gửi HELLO. Trả false nếu đang giữ kết quả (<see cref="CanChangePort"/>).
+    /// </summary>
+    public bool ChangePort(string portName)
+    {
+        if (string.IsNullOrWhiteSpace(portName) || !CanChangePort)
+        {
+            return false;
+        }
+
+        portName = portName.Trim();
+        if (string.Equals(_options.PortName, portName, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var wasRunning = _state != TesterState.Stopped;
+        if (wasRunning)
+        {
+            // Stop() dừng hẳn luồng TesterLink (join) trước khi đổi PortName — luồng link đọc PortName mỗi lần mở cổng.
+            Stop();
+        }
+
+        var oldPort = _options.PortName;
+        _options.PortName = portName;
+        ClearMachineInfo();
+        _log.Info($"Đổi cổng máy thông điện: '{oldPort}' -> '{portName}'.");
+
+        if (wasRunning)
+        {
+            Start();
+        }
+
+        RaiseChanged();
+        return true;
+    }
+
+    private void ClearMachineInfo()
+    {
+        Firmware = null;
+        Pins = null;
+        GoldenCrc = null;
+        BootId = null;
+        NetsSupported = null;
+        NoSample = false;
+        _lastResultGoldenCrc = null;
+    }
+
     /// <summary>"Hủy kết quả" (cần Tổ trưởng): ở WaitScan, hoặc ở Saving khi lưu lỗi (AC11).</summary>
     public bool CanDiscard => _pending is null && _held is { } h
         && ((_state == TesterState.WaitScan && !h.LabelInFlight)

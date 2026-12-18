@@ -101,6 +101,27 @@ public partial class HomePage : Page
         }
     }
 
+    /// <summary>US-43: mở danh sách cổng -> làm mới (vừa cắm/rút board vẫn thấy đúng).</summary>
+    private void TesterPortComboBox_DropDownOpened(object? sender, EventArgs e)
+    {
+        ((HomeViewModel)DataContext).TesterPort.Refresh();
+    }
+
+    /// <summary>
+    /// US-43: Áp dụng cổng máy thông điện — kiểm tra trước (chưa đổi / đang giữ kết quả thì báo luôn, không hỏi đăng nhập), rồi yêu cầu
+    /// đăng nhập Tổ trưởng như các tile khác, rồi đổi ngay (không khởi động lại App).
+    /// </summary>
+    private async void ApplyTesterPortButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = ((HomeViewModel)DataContext).TesterPort;
+        if (picker.ValidateBeforeApply() is not null || !RequireAuth())
+        {
+            return;
+        }
+
+        await picker.ApplyAsync();
+    }
+
     private void BackToAndonButton_Click(object sender, RoutedEventArgs e)
     {
         _coordinator.ShowAndonBoard();

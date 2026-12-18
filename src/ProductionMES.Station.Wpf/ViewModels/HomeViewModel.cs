@@ -9,6 +9,9 @@ public partial class HomeViewModel : ObservableObject
 {
     private readonly ITesterApiClient _testerApiClient;
 
+    /// <summary>US-43: chọn cổng COM máy thông điện ngay trên Trang chủ (chỉ hiện khi trạm có máy thông điện).</summary>
+    public TesterPortPickerViewModel TesterPort { get; }
+
     public string WorkStationName { get; }
 
     public string LineName { get; }
@@ -20,9 +23,10 @@ public partial class HomeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasLabelTiles))]
     private bool hasTesterMachine;
 
-    public HomeViewModel(StationOptions options, ITesterApiClient testerApiClient)
+    public HomeViewModel(StationOptions options, ITesterApiClient testerApiClient, TesterPortPickerViewModel testerPort)
     {
         _testerApiClient = testerApiClient;
+        TesterPort = testerPort;
         WorkStationName = options.WorkStationName;
         LineName = options.LineName;
         StageName = options.StageName;
@@ -42,6 +46,10 @@ public partial class HomeViewModel : ObservableObject
         {
             var state = await _testerApiClient.GetStationStateAsync();
             HasTesterMachine = state.UseArduino;
+            if (HasTesterMachine)
+            {
+                TesterPort.Refresh();
+            }
         }
         catch (Exception)
         {

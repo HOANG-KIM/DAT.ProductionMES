@@ -423,15 +423,27 @@ public partial class AndonBoardViewModel
 
     private string BuildMachineInfo()
     {
+        // US-43 AC6: hiện cổng COM (+ tên đã đặt) đang dùng để người vận hành biết đang nối máy nào.
+        var port = BuildPortText();
         if (!_tester.IsConnected)
         {
-            return "Máy: MẤT KẾT NỐI";
+            return $"Máy: MẤT KẾT NỐI{port}";
         }
 
         var gm = string.IsNullOrEmpty(_tester.GoldenCrc) ? "----" : _tester.GoldenCrc;
         var fw = string.IsNullOrEmpty(_tester.Firmware) ? "?" : _tester.Firmware;
         var pins = _tester.Pins is { } p ? $" · {p} pin" : string.Empty;
-        return $"Máy: KẾT NỐI · FW {fw} · GM {gm}{pins}";
+        return $"Máy: KẾT NỐI{port} · FW {fw} · GM {gm}{pins}";
+    }
+
+    private string BuildPortText()
+    {
+        if (string.IsNullOrWhiteSpace(_tester.PortName))
+        {
+            return string.Empty;
+        }
+
+        return _tester.PortLabel is { } label ? $" · {_tester.PortName} ({label})" : $" · {_tester.PortName}";
     }
 
     private Brush BrushForTesterState() => _tester.State switch

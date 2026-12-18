@@ -47,8 +47,8 @@
 ---
 
 ## Trạng thái triển khai
-- **Trạng thái:** 🟡 Một phần
-- **Cập nhật:** 2026-12-15
+- **Trạng thái:** ✅ Xong
+- **Cập nhật:** 2026-12-18
 
 ## Lịch sử triển khai
 
@@ -58,3 +58,7 @@
 - **Test:** thêm 4 test `PackingBoxServiceTests` (không Running trả thùng gần nhất của trạm; không lấy thùng trạm khác; trạm chưa có thùng; có Running giữ hành vi cũ). Toàn bộ 703/703 pass.
 - **Build:** `dotnet build ProductionMES.sln` 0 lỗi.
 - **Còn thiếu / lý do giữ 🟡:** chưa test tay trên trạm/máy in thật (kế hoạch Completed -> tắt/mở app -> bấm IN LẠI).
+
+#### 2026-12-18 (dev, chốt Xong)
+- **Test:** người giao việc xác nhận đã test OK 18/12/2026 (commit code `c733127`); Application.Tests 703/703 pass.
+- **Build:** `dotnet build ProductionMES.sln` 0 lỗi.
