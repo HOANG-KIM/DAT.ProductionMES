@@ -69,7 +69,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-39](./backlog/US-39-nguoi-van-hanh-theo-cong-doan/README.md) | Người vận hành theo từng công đoạn của kế hoạch (không dùng chung cả kế hoạch) | 🟡 Một phần | Bổ sung 14/12/2026: sửa lỗi sửa người vận hành ở 1 trạm làm đổi cả công đoạn khác; chuyển `OperatorNames` xuống `ProductionPlanStage` + migration copy dữ liệu. Backend + Station.Wpf + test xong; chưa chạy migration trên DB thật, chưa nghiệm thu trên trạm | 2026-12-14 |
 | [US-40](./backlog/US-40-loc-sap-xep-danh-sach-ke-hoach/README.md) | Lọc, sắp xếp, tìm kiếm danh sách kế hoạch (tab Cài đặt + Chọn kế hoạch) | ✅ Xong | Bổ sung 14/12/2026: ẩn kế hoạch đã kết thúc tại công đoạn trạm, Running/Paused lên đầu rồi mới nhất, ô tìm kiếm, cột trạng thái có màu. Người giao việc đã test OK 14/12/2026 | 2026-12-14 |
 | [US-41](./backlog/US-41-in-lai-tem-thung-khi-khong-con-ke-hoach-running/README.md) | In lại tem thùng vừa đóng khi trạm không còn kế hoạch Running (kế hoạch đã Completed/Paused, mở lại app) | ✅ Xong | Bổ sung 15/12/2026 sau sự cố Lot 900 (tem thùng cuối in lỗi, kế hoạch đã tự Completed, mở lại app mất nút In lại). Người giao việc đã test OK 18/12/2026 | 2026-12-18 |
-| [US-42](./backlog/US-42-man-hinh-in-lai-tem-thung-cho-to-truong/README.md) | Màn hình "In lại tem thùng" cho Tổ trưởng: nhập Model + Lot + Số thùng, tìm thùng khớp, xem trước rồi in lại, có log | ⬜ Chưa làm | Bổ sung 15/12/2026; permission `PackingLabel.Reprint` + bảng log in lại (cần migration); đã chốt mặc định 15/12/2026 | 2026-12-15 |
+| [US-42](./backlog/US-42-man-hinh-in-lai-tem-thung-cho-to-truong/README.md) | Trang "In lại tem thùng" ở màn hình chính (trạm Đóng thùng): nhập Model + Lot + Số thùng có gợi ý, tìm thùng khớp, xem trước rồi in lại, có log | ✅ Xong | Bổ sung 15/12/2026; 21/12/2026 chuyển lối vào sang MainWindow + gợi ý nhập, có migration `AddPackingLabelReprintLog`. Người giao việc đã deploy + test OK 21/12/2026 | 2026-12-21 |
 | [US-43](./backlog/US-43-chon-cong-com-may-thong-dien-tai-tram/README.md) | Chọn cổng COM máy thông điện ngay trên Trang chủ (cắm sẵn nhiều máy, đổi máy không sửa file/không khởi động lại) | ✅ Xong | Station.Tester + Station.Wpf + test xong (361 + 703 pass). Người giao việc đã test OK 18/12/2026 | 2026-12-18 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
@@ -150,7 +150,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-28** — Barcode/QR trên tem đóng thùng (🟡 Một phần — chưa in thử trên máy in tem thật) → [chi tiết](./backlog/US-28-barcode-qr-tren-tem-dong-thung/README.md)
 - **US-38** — Thiết kế mẫu tem đóng thùng trong phần mềm + in trực tiếp (🟡 Một phần) → [chi tiết](./backlog/US-38-thiet-ke-tem-dong-thung-tren-phan-mem/README.md)
 - **US-41** — In lại tem thùng vừa đóng khi trạm không còn kế hoạch Running (✅ Xong) → [chi tiết](./backlog/US-41-in-lai-tem-thung-khi-khong-con-ke-hoach-running/README.md)
-- **US-42** — Màn hình "In lại tem thùng" cho Tổ trưởng: nhập Model + Lot + Số thùng rồi in lại (⬜ Chưa làm) → [chi tiết](./backlog/US-42-man-hinh-in-lai-tem-thung-cho-to-truong/README.md)
+- **US-42** — Trang "In lại tem thùng" ở màn hình chính: nhập Model + Lot + Số thùng rồi in lại (✅ Xong) → [chi tiết](./backlog/US-42-man-hinh-in-lai-tem-thung-cho-to-truong/README.md)
 
 ---
 

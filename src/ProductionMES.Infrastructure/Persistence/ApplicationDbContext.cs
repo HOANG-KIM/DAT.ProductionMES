@@ -67,6 +67,9 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<PackingBox> PackingBoxes => Set<PackingBox>();
 
+    /// <summary>US-42 AC10: log in lại tem thùng (chỉ thêm).</summary>
+    public DbSet<PackingLabelReprintLog> PackingLabelReprintLogs => Set<PackingLabelReprintLog>();
+
     // US-27 (25/08/2026): DbSet<PackingDuplicateScanConfirmation> đã bị XÓA (bảng superseded bởi
     // Scan.ConfirmedByUserId/ConfirmedByUserName, xem US-27 AC12) — migration DropPackingDuplicateScanConfirmation
     // xóa bảng tương ứng khỏi schema.

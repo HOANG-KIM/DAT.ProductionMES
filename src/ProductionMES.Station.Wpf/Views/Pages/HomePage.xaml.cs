@@ -50,6 +50,15 @@ public partial class HomePage : Page
         }
     }
 
+    /// <summary>US-42: đã có phiên Tổ trưởng thì vào thẳng (không đăng nhập lại); trang tự hỏi đăng nhập đúng quyền nếu thiếu <c>PackingLabel.Reprint</c>.</summary>
+    private void PackingLabelReprintTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (RequireAuth())
+        {
+            ((MainWindow)Window.GetWindow(this)!).NavigateToPackingLabelReprint();
+        }
+    }
+
     private void PlanSettingsTile_Click(object sender, RoutedEventArgs e)
     {
         if (RequireAuth())

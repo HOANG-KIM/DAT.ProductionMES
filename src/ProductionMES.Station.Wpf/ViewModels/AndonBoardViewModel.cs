@@ -753,10 +753,20 @@ public partial class AndonBoardViewModel : ObservableObject
         catch (PackingLabelPrintException ex)
         {
             PackingPrintStatusMessage = $"In lại thất bại: {ex.Message}";
+            return;
         }
         finally
         {
             IsReprintingPackingLabel = false;
+        }
+
+        // US-42 AC10/AC13: in lại thành công -> ghi log theo trạm. Lỗi ghi log (mất mạng...) KHÔNG làm hỏng lần in, bỏ qua.
+        try
+        {
+            await _packingBoxApiClient.RecordQuickReprintAsync(boxId);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
         }
     }
 

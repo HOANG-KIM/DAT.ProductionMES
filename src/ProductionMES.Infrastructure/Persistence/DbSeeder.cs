@@ -180,6 +180,8 @@ public static class DbSeeder
             // US-38: thiết kế mẫu tem đóng thùng + chỉnh lệch in tem thùng theo trạm — Admin + Tổ trưởng (cấp 1 lần khi tạo).
             (PermissionResource.PackingLabelTemplate, PermissionAction.Design),
             (PermissionResource.PackingLabel, PermissionAction.Calibrate),
+            // US-42: in lại tem thùng theo Model + Lot + Số thùng — Admin + Tổ trưởng (KHÔNG Manager), cấp 1 lần khi tạo.
+            (PermissionResource.PackingLabel, PermissionAction.Reprint),
         };
 
         var existingPairs = (await dbContext.Permissions

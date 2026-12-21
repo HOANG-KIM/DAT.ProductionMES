@@ -113,4 +113,51 @@ public class PackingBoxApiClient : ApiClientBase, IPackingBoxApiClient
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
         return await SendAsync<PackingLabelCalibrationDto>(request, cancellationToken);
     }
+
+    private const string ReprintPath = "api/v1/packing-label-reprints";
+
+    public async Task<IReadOnlyList<string>> GetReprintModelSuggestionsAsync(string? keyword, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var url = string.IsNullOrWhiteSpace(keyword)
+            ? $"{ReprintPath}/model-suggestions"
+            : $"{ReprintPath}/model-suggestions?keyword={Uri.EscapeDataString(keyword.Trim())}";
+        using var request = WithBearer(new HttpRequestMessage(HttpMethod.Get, url), supervisorAccessToken);
+        return await SendAsync<List<string>>(request, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PackingReprintLotSuggestionDto>> GetReprintLotSuggestionsAsync(string model, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        using var request = WithBearer(
+            new HttpRequestMessage(HttpMethod.Get, $"{ReprintPath}/lot-suggestions?model={Uri.EscapeDataString(model.Trim())}"), supervisorAccessToken);
+        return await SendAsync<List<PackingReprintLotSuggestionDto>>(request, cancellationToken);
+    }
+
+    public async Task<PackingReprintBoxDto> FindReprintBoxAsync(string model, string lot, int boxNo, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var url = $"{ReprintPath}/box?model={Uri.EscapeDataString(model.Trim())}&lot={Uri.EscapeDataString(lot.Trim())}&boxNo={boxNo}";
+        using var request = WithBearer(new HttpRequestMessage(HttpMethod.Get, url), supervisorAccessToken);
+        return await SendAsync<PackingReprintBoxDto>(request, cancellationToken);
+    }
+
+    public async Task<PackingLabelReprintResultDto> RecordReprintAsync(CreatePackingLabelReprintRequest body, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        using var request = WithBearer(new HttpRequestMessage(HttpMethod.Post, ReprintPath)
+        {
+            Content = JsonContent.Create(body, options: JsonDefaults.Options),
+        }, supervisorAccessToken);
+        return await SendAsync<PackingLabelReprintResultDto>(request, cancellationToken);
+    }
+
+    public async Task RecordQuickReprintAsync(int boxId, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/{boxId}/quick-reprints");
+        await SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>Cùng idiom <see cref="UpdateCurrentBoxNoAsync"/>: Bearer Tổ trưởng gắn tường minh vào đúng request này.</summary>
+    private static HttpRequestMessage WithBearer(HttpRequestMessage request, string supervisorAccessToken)
+    {
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+        return request;
+    }
 }

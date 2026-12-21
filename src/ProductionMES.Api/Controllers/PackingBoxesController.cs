@@ -63,6 +63,23 @@ public class PackingBoxesController : ControllerBase
         return File(content, XlsxContentType, fileName);
     }
 
+    /// <summary>
+    /// US-42 AC10/AC13: ghi log cho nút "IN LẠI" nhanh ở Andon SAU KHI trạm đã gửi lệnh in thành công (Operator không đăng nhập — ghi
+    /// theo trạm lấy từ claim API Key). Lỗi ghi log không được làm hỏng lần in (trạm bỏ qua lỗi).
+    /// </summary>
+    [HttpPost("{id:int}/quick-reprints")]
+    public async Task<ActionResult<PackingLabelReprintResultDto>> RecordQuickReprint(
+        int id, [FromServices] IPackingLabelReprintService reprintService, CancellationToken cancellationToken)
+    {
+        if (!TryGetWorkStationId(out var workStationId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await reprintService.RecordQuickReprintAsync(id, workStationId, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, result);
+    }
+
     /// <summary>US-38/AC6: dữ liệu in tem của thùng — mẫu Excel trả <c>templateType = Excel</c> (trạm tải file qua <c>/label</c>), mẫu Thiết kế trả bố cục đã thay token + lệch của trạm đang gọi.</summary>
     [HttpGet("{id:int}/print-spec")]
     public async Task<ActionResult<PackingLabelPrintSpecDto>> GetPrintSpec(int id, CancellationToken cancellationToken)

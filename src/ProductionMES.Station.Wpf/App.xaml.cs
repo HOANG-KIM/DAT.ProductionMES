@@ -271,6 +271,8 @@ public partial class App : Application
         services.AddTransient<TesterLabelCalibrationViewModel>();
         services.AddTransient<PackingLabelCalibrationPage>();
         services.AddTransient<PackingLabelCalibrationViewModel>();
+        services.AddTransient<PackingLabelReprintPage>();
+        services.AddTransient<PackingLabelReprintViewModel>();
         services.AddTransient<StationConfigPage>();
         services.AddTransient<StationConfigViewModel>();
         services.AddTransient<LoginDialog>();
