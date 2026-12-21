@@ -234,6 +234,8 @@ try
         AddPermissionPolicy(PermissionPolicies.TesterLabelCalibrate, PermissionResource.TesterLabel, PermissionAction.Calibrate);
         AddPermissionPolicy(PermissionPolicies.TesterLogView, PermissionResource.TesterLog, PermissionAction.View);
         AddPermissionPolicy(PermissionPolicies.TesterLogExport, PermissionResource.TesterLog, PermissionAction.Export);
+        AddPermissionPolicy(PermissionPolicies.TesterLogDelete, PermissionResource.TesterLog, PermissionAction.Delete);
+        AddPermissionPolicy(PermissionPolicies.TesterLogDeletionView, PermissionResource.TesterLogDeletion, PermissionAction.View);
         AddPermissionPolicy(PermissionPolicies.TesterGoldenConfirm, PermissionResource.TesterGolden, PermissionAction.Confirm);
         AddPermissionPolicy(PermissionPolicies.PackingLabelTemplateDesign, PermissionResource.PackingLabelTemplate, PermissionAction.Design);
         AddPermissionPolicy(PermissionPolicies.PackingLabelCalibrate, PermissionResource.PackingLabel, PermissionAction.Calibrate);

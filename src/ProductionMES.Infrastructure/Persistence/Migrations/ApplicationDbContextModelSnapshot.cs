@@ -1498,6 +1498,108 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                     b.ToTable("TesterLabelTemplateRevision", (string)null);
                 });
 
+            modelBuilder.Entity("ProductionMES.Domain.Entities.TesterLogDeletion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BatchId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<DateTime>("DeletedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("DeletedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DeletedByUserName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<bool>("GeneratedTagCancelled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("LineId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LogSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Lot")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("ProductionPlanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int?>("ScanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ScanSnapshotJson")
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("StageId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TagCode")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<int>("TestRound")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TesterBootId")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<int>("TesterSeq")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TesterTestLogId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WorkStationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("DeletedAtUtc");
+
+                    b.HasIndex("Lot");
+
+                    b.HasIndex("TagCode");
+
+                    b.HasIndex("WorkStationId", "TesterBootId", "TesterSeq");
+
+                    b.ToTable("TesterLogDeletion", (string)null);
+                });
+
             modelBuilder.Entity("ProductionMES.Domain.Entities.TesterModeChangeLog", b =>
                 {
                     b.Property<int>("Id")

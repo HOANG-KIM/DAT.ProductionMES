@@ -28,6 +28,7 @@ const RESOURCE_LABELS: Record<PermissionResource, string> = {
   TesterGolden: 'Mẫu chuẩn máy thông điện',
   PackingLabelTemplate: 'Mẫu tem đóng thùng',
   PackingLabel: 'Tem thùng tại trạm',
+  TesterLogDeletion: 'Lịch sử xoá log thông điện',
 };
 
 const ACTION_LABELS: Record<PermissionAction, string> = {

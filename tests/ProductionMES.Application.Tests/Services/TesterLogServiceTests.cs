@@ -20,6 +20,7 @@ public class TesterLogServiceTests
     private readonly List<ProductionPlan> _plans = new();
     private readonly List<TesterGoldenSample> _goldens = new();
     private readonly List<TesterTestLog> _logs = new();
+    private readonly List<TesterLogDeletion> _archive = new();
     private readonly TesterLogService _sut;
 
     public TesterLogServiceTests()
@@ -30,6 +31,7 @@ public class TesterLogServiceTests
         uow.Setup(u => u.Repository<ProductionPlan>()).Returns(ListRepositoryMock.Create(_plans).Object);
         uow.Setup(u => u.Repository<TesterGoldenSample>()).Returns(ListRepositoryMock.Create(_goldens).Object);
         uow.Setup(u => u.Repository<TesterTestLog>()).Returns(ListRepositoryMock.Create(_logs).Object);
+        uow.Setup(u => u.Repository<TesterLogDeletion>()).Returns(ListRepositoryMock.Create(_archive).Object);
         _sut = new TesterLogService(uow.Object);
 
         _stations.Add(new WorkStation { Id = WorkStationId, LineId = 2, StageId = StageId, Name = "Trạm TĐ 1", UseArduino = true, TesterEnabled = true });
@@ -203,6 +205,38 @@ public class TesterLogServiceTests
         Assert.Equal(TesterTestResult.Ng, found.Result);
         Assert.Equal(TesterNoTagReason.FirstRoundNoLabel, found.NoTagReason);
         Assert.False(missing.Exists);
+    }
+
+    [Fact]
+    public async Task LookupAsync_DongDaXoaCoTrongBangLuuTru_VanTinhLaDaXuLy()
+    {
+        _archive.Add(new TesterLogDeletion
+        {
+            WorkStationId = WorkStationId, TesterBootId = "8F21C04D", TesterSeq = 9, TagCode = "TAG-X", Result = TesterTestResult.Ok,
+            LogSnapshotJson = "{}",
+        });
+
+        var found = await _sut.LookupAsync(WorkStationId, "8f21c04d", 9);
+
+        Assert.True(found.Exists);
+        Assert.True(found.Deleted);
+        Assert.Equal("TAG-X", found.TagCode);
+        Assert.Equal(TesterTestResult.Ok, found.Result);
+    }
+
+    [Fact]
+    public async Task RecordTestLogAsync_DongDaXoaTrongBangLuuTru_KhongTaoLaiVaTraBanLuuTru()
+    {
+        var first = await _sut.RecordTestLogAsync(WorkStationId, NgRequest(seq: 5));
+        var snapshot = System.Text.Json.JsonSerializer.Serialize(_logs.Single(), new System.Text.Json.JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
+        _archive.Add(new TesterLogDeletion { WorkStationId = WorkStationId, TesterBootId = "8F21C04D", TesterSeq = 5, Result = TesterTestResult.Ng, LogSnapshotJson = snapshot });
+        _logs.Clear();
+
+        var retry = await _sut.RecordTestLogAsync(WorkStationId, NgRequest(seq: 5));
+
+        Assert.Empty(_logs);
+        Assert.Equal(first.TesterSeq, retry.TesterSeq);
+        Assert.Equal(TesterTestResult.Ng, retry.Result);
     }
 
     [Fact]

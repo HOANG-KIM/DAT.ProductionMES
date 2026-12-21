@@ -1,6 +1,15 @@
 import { httpClient } from './httpClient';
 import type { PagedResult } from '../types/scanHistory';
-import type { TesterTestLog, TesterTestLogDetail, TesterTestLogQuery } from '../types/testerLog';
+import type {
+  DeleteTesterLogsRequest,
+  DeleteTesterLogsResult,
+  TesterLogDeletion,
+  TesterLogDeletionDetail,
+  TesterLogDeletionQuery,
+  TesterTestLog,
+  TesterTestLogDetail,
+  TesterTestLogQuery,
+} from '../types/testerLog';
 
 const BASE_PATH = '/api/v1/tester/test-logs';
 
@@ -43,4 +52,24 @@ export async function exportTesterLogs(query: TesterLogExportQuery): Promise<{ b
   const disposition = String(response.headers['content-disposition'] ?? '');
   const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
   return { blob: response.data, fileName: match ? decodeURIComponent(match[1]) : 'CircuitTestLog.xlsx' };
+}
+
+/** `POST /api/v1/tester/test-logs/delete` (US-44) — xoá 1/nhiều dòng log (+ Scan liên kết) kèm lý do. Cần `TesterLog.Delete`; 409 khi vi phạm thứ tự công đoạn/đã vào thùng. */
+export async function deleteTesterLogs(request: DeleteTesterLogsRequest): Promise<DeleteTesterLogsResult> {
+  const response = await httpClient.post<DeleteTesterLogsResult>(`${BASE_PATH}/delete`, request);
+  return response.data;
+}
+
+const DELETIONS_PATH = '/api/v1/tester/test-log-deletions';
+
+/** `GET /api/v1/tester/test-log-deletions` (US-44 AC15) — lịch sử xoá, lọc + phân trang. Cần `TesterLogDeletion.View`. */
+export async function getTesterLogDeletions(query: TesterLogDeletionQuery): Promise<PagedResult<TesterLogDeletion>> {
+  const response = await httpClient.get<PagedResult<TesterLogDeletion>>(DELETIONS_PATH, { params: query });
+  return response.data;
+}
+
+/** `GET /api/v1/tester/test-log-deletions/{id}` (US-44 AC15) — chi tiết + snapshot. */
+export async function getTesterLogDeletionDetail(id: number): Promise<TesterLogDeletionDetail> {
+  const response = await httpClient.get<TesterLogDeletionDetail>(`${DELETIONS_PATH}/${id}`);
+  return response.data;
 }

@@ -12,6 +12,7 @@ import { PermissionManagementPage } from '../features/permissions/PermissionMana
 import { ProductionReportPage } from '../features/reports/ProductionReportPage';
 import { StageListPage } from '../features/stages/StageListPage';
 import { TesterLogPage } from '../features/tester-logs/TesterLogPage';
+import { TesterLogDeletionPage } from '../features/tester-log-deletions/TesterLogDeletionPage';
 import { UserListPage } from '../features/users/UserListPage';
 import { WorkStationListPage } from '../features/work-stations/WorkStationListPage';
 
@@ -91,6 +92,14 @@ export function AppRoutes() {
             element={
               <PermissionGuard permission="TesterLog.View">
                 <TesterLogPage />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/tester-log-deletions"
+            element={
+              <PermissionGuard permission="TesterLogDeletion.View">
+                <TesterLogDeletionPage />
               </PermissionGuard>
             }
           />

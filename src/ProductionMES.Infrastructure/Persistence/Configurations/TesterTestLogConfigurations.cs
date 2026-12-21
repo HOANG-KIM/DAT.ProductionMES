@@ -70,3 +70,30 @@ public class TesterGoldenConfirmationConfiguration : IEntityTypeConfiguration<Te
         builder.HasIndex(e => new { e.WorkStationId, e.ProductionPlanId, e.ConfirmedAtUtc });
     }
 }
+
+/// <summary>Fluent API cho <see cref="TesterLogDeletion"/> (US-44) — bảng lưu trữ chỉ thêm, không khoá ngoại.</summary>
+public class TesterLogDeletionConfiguration : IEntityTypeConfiguration<TesterLogDeletion>
+{
+    public void Configure(EntityTypeBuilder<TesterLogDeletion> builder)
+    {
+        builder.ToTable("TesterLogDeletion");
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.BatchId).IsRequired().HasMaxLength(36);
+        builder.Property(e => e.Model).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.Lot).IsRequired().HasMaxLength(100);
+        builder.Property(e => e.TagCode).HasMaxLength(150);
+        builder.Property(e => e.Result).IsRequired().HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.TesterBootId).IsRequired().HasMaxLength(16);
+        builder.Property(e => e.LogSnapshotJson).IsRequired().HasColumnType("longtext");
+        builder.Property(e => e.ScanSnapshotJson).HasColumnType("longtext");
+        builder.Property(e => e.Reason).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.DeletedByUserName).IsRequired().HasMaxLength(100);
+
+        builder.HasIndex(e => new { e.WorkStationId, e.TesterBootId, e.TesterSeq });
+        builder.HasIndex(e => e.Lot);
+        builder.HasIndex(e => e.TagCode);
+        builder.HasIndex(e => e.DeletedAtUtc);
+        builder.HasIndex(e => e.BatchId);
+    }
+}

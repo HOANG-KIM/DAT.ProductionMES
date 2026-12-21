@@ -90,10 +90,30 @@ public class TesterLogService : ITesterLogService
                 l => l.WorkStationId == workStationId && l.TesterBootId == boot && l.TesterSeq == seq, cancellationToken))
             .FirstOrDefault();
 
-        return log is null
+        if (log is not null)
+        {
+            return new TesterTestLogLookupDto { Exists = true, Result = log.Result, TagCode = log.TagCode, NoTagReason = log.NoTagReason };
+        }
+
+        // US-44 AC12: dòng đã bị xoá (có trong bảng lưu trữ) vẫn tính là "đã xử lý" để trạm không tạo lại.
+        var archived = await FindArchivedAsync(workStationId, boot, seq, cancellationToken);
+        return archived is null
             ? new TesterTestLogLookupDto { Exists = false }
-            : new TesterTestLogLookupDto { Exists = true, Result = log.Result, TagCode = log.TagCode, NoTagReason = log.NoTagReason };
+            : new TesterTestLogLookupDto
+            {
+                Exists = true,
+                Deleted = true,
+                Result = archived.Result,
+                TagCode = archived.TagCode,
+                NoTagReason = TesterLogDeletionSupport.ReadLog(archived.LogSnapshotJson)?.NoTagReason,
+            };
     }
+
+    private async Task<TesterLogDeletion?> FindArchivedAsync(int workStationId, string bootId, int seq, CancellationToken cancellationToken)
+        => (await _unitOfWork.Repository<TesterLogDeletion>().FindAsync(
+                d => d.WorkStationId == workStationId && d.TesterBootId == bootId && d.TesterSeq == seq, cancellationToken))
+            .OrderByDescending(d => d.Id)
+            .FirstOrDefault();
 
     private async Task<TesterTestLogDto> RecordCoreAsync(
         int workStationId, RecordTesterTestLogRequest request, int? approvedByUserId, string? approvedByUserName, CancellationToken cancellationToken)
@@ -135,6 +155,14 @@ public class TesterLogService : ITesterLogService
         if (existing is not null)
         {
             return ToDto(existing, workStation.Name);
+        }
+
+        // US-44 AC12: dòng này đã được ghi rồi bị xoá — trả lại bản lưu trữ, KHÔNG tạo lại (tem lỗi không sống lại trong Lot).
+        var archived = await FindArchivedAsync(workStation.Id, bootId, request.TesterSeq, cancellationToken);
+        var archivedLog = archived is null ? null : TesterLogDeletionSupport.ReadLog(archived.LogSnapshotJson);
+        if (archivedLog is not null)
+        {
+            return ToDto(archivedLog, workStation.Name);
         }
 
         // AC5: không có kế hoạch Running -> không ghi log (lỗi cấu hình/vận hành, cùng cách ScanService).
