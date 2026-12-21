@@ -442,6 +442,49 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                     b.ToTable("PackingLabelCalibrationLog", (string)null);
                 });
 
+            modelBuilder.Entity("ProductionMES.Domain.Entities.PackingLabelReprintLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Copies")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PackingBoxId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("ReprintedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ReprintedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReprintedByUserName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("WorkStationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PackingBoxId");
+
+                    b.ToTable("PackingLabelReprintLog", (string)null);
+                });
+
             modelBuilder.Entity("ProductionMES.Domain.Entities.PackingLabelStationCalibration", b =>
                 {
                     b.Property<int>("Id")

@@ -1,0 +1,190 @@
+<Page x:Class="ProductionMES.Station.Wpf.Views.Pages.PackingLabelReprintPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="In lại tem thùng"
+      Background="{DynamicResource MaterialDesignPaper}"
+      Loaded="Page_Loaded">
+    <Page.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style x:Key="PreviewLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,16,6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="PreviewValue" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,24,6"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Page.Resources>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button Content="← Trang chủ" Click="HomeButton_Click" Margin="0,0,12,0"/>
+                <TextBlock Text="In lại tem thùng (theo Model + Lot + Số thùng)" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,16">
+                    <TextBlock Text="{Binding StationText}" TextWrapping="Wrap" FontSize="13"/>
+                </Border>
+
+                <!-- AC2: 3 ô bắt buộc, có gợi ý: Model (gõ để lọc) -> Lot của Model (Lot đóng gần nhất trước) -> khoảng số thùng đã đóng. -->
+                <Grid IsEnabled="{Binding IsAvailable}" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="240"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="240"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Column="0" Text="Model *" Style="{StaticResource FieldLabel}"/>
+                    <TextBox Grid.Column="0" Grid.Row="1" x:Name="ModelTextBox" Margin="0,2,0,0"
+                             Text="{Binding ModelText, UpdateSourceTrigger=PropertyChanged}"
+                             GotKeyboardFocus="ModelTextBox_GotKeyboardFocus" PreviewKeyDown="ModelTextBox_PreviewKeyDown"
+                             ToolTip="Gõ vài ký tự để lọc Model; ↓ để chọn trong danh sách gợi ý"/>
+                    <Popup Grid.Column="0" Grid.Row="1" PlacementTarget="{Binding ElementName=ModelTextBox}" Placement="Bottom"
+                           IsOpen="{Binding IsModelSuggestionsOpen}" StaysOpen="False" AllowsTransparency="True"
+                           Width="{Binding ActualWidth, ElementName=ModelTextBox}">
+                        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1">
+                            <ListBox x:Name="ModelSuggestionList" ItemsSource="{Binding ModelSuggestions}" MaxHeight="260"
+                                     PreviewMouseLeftButtonUp="ModelSuggestionList_PreviewMouseLeftButtonUp"
+                                     PreviewKeyDown="ModelSuggestionList_PreviewKeyDown"/>
+                        </Border>
+                    </Popup>
+
+                    <TextBlock Grid.Column="2" Text="Lot *" Style="{StaticResource FieldLabel}"/>
+                    <TextBox Grid.Column="2" Grid.Row="1" x:Name="LotTextBox" Margin="0,2,0,0"
+                             Text="{Binding LotText, UpdateSourceTrigger=PropertyChanged}"
+                             GotKeyboardFocus="LotTextBox_GotKeyboardFocus" PreviewKeyDown="LotTextBox_PreviewKeyDown"
+                             ToolTip="Danh sách Lot của Model đã nhập (Lot đóng gần nhất ở trên); ↓ để chọn"/>
+                    <Popup Grid.Column="2" Grid.Row="1" PlacementTarget="{Binding ElementName=LotTextBox}" Placement="Bottom"
+                           IsOpen="{Binding IsLotSuggestionsOpen}" StaysOpen="False" AllowsTransparency="True" MinWidth="420">
+                        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1">
+                            <ListBox x:Name="LotSuggestionList" ItemsSource="{Binding LotSuggestions}" DisplayMemberPath="Display" MaxHeight="260"
+                                     PreviewMouseLeftButtonUp="LotSuggestionList_PreviewMouseLeftButtonUp"
+                                     PreviewKeyDown="LotSuggestionList_PreviewKeyDown"/>
+                        </Border>
+                    </Popup>
+
+                    <TextBlock Grid.Column="4" Text="Số thùng *" Style="{StaticResource FieldLabel}"/>
+                    <TextBox Grid.Column="4" Grid.Row="1" x:Name="BoxNoTextBox" Margin="0,2,0,0" TextAlignment="Right"
+                             Text="{Binding BoxNoText, UpdateSourceTrigger=PropertyChanged}" KeyDown="BoxNoTextBox_KeyDown"/>
+
+                    <Button Grid.Column="6" Grid.Row="1" Content="🔍 Tìm" Command="{Binding FindCommand}" Padding="18,6" VerticalAlignment="Bottom"/>
+
+                    <TextBlock Grid.Column="0" Grid.ColumnSpan="7" Grid.Row="2" Text="{Binding BoxNoHint}"
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,6,0,0"/>
+                </Grid>
+
+                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,0,0,12" FontSize="13">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource MaterialDesignBody}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsError}" Value="True">
+                                    <Setter Property="Foreground" Value="{StaticResource StatusNgBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <!-- AC4: xem trước (chỉ đọc), nút "In" chỉ bật khi đã tìm thấy thùng đóng xong. -->
+                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16"
+                        Visibility="{Binding HasPreview, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="THÔNG TIN THÙNG" Foreground="{StaticResource TextMutedBrush}" FontSize="10" Margin="0,0,0,10"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Model" Style="{StaticResource PreviewLabel}"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Preview.Model}" Style="{StaticResource PreviewValue}"/>
+                            <TextBlock Grid.Row="0" Grid.Column="2" Text="Part name" Style="{StaticResource PreviewLabel}"/>
+                            <TextBlock Grid.Row="0" Grid.Column="3" Text="{Binding Preview.PartName}" Style="{StaticResource PreviewValue}"/>
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Lot" Style="{StaticResource PreviewLabel}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Preview.Lot}" Style="{StaticResource PreviewValue}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="Số thùng" Style="{StaticResource PreviewLabel}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding Preview.BoxNo}" Style="{StaticResource PreviewValue}"/>
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Số lượng" Style="{StaticResource PreviewLabel}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Preview.Quantity}" Style="{StaticResource PreviewValue}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="Ngày đóng / Week" Style="{StaticResource PreviewLabel}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="3" Style="{StaticResource PreviewValue}">
+                                <Run Text="{Binding PreviewPackedAtText, Mode=OneWay}"/><Run Text="  ·  W"/><Run Text="{Binding PreviewWeekText, Mode=OneWay}"/>
+                            </TextBlock>
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Line / Trạm đóng" Style="{StaticResource PreviewLabel}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource PreviewValue}">
+                                <Run Text="{Binding Preview.LineName, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding Preview.WorkStationName, Mode=OneWay}"/>
+                            </TextBlock>
+                            <TextBlock Grid.Row="3" Grid.Column="2" Text="Kế hoạch" Style="{StaticResource PreviewLabel}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="3" Text="{Binding PreviewPlanText}" Style="{StaticResource PreviewValue}"/>
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Đã in lại" Style="{StaticResource PreviewLabel}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource PreviewValue}">
+                                <Run Text="{Binding Preview.ReprintCount, Mode=OneWay}"/><Run Text=" lần"/>
+                            </TextBlock>
+                        </Grid>
+
+                        <Separator Margin="0,8,0,12"/>
+
+                        <!-- AC8: số bản 1..5; AC9: lý do không bắt buộc (chọn nhanh hoặc nhập tự do). -->
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Số bản (1–5)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Text="{Binding CopiesText, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Lý do (không bắt buộc)" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox IsEditable="True" ItemsSource="{Binding ReasonOptions}" Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}"
+                                          Width="260" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <Button Content="🖨 In" Command="{Binding PrintCommand}" Padding="28,6" VerticalAlignment="Bottom"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"
+                           Text="Chỉ in lại được thùng đã đóng đủ số lượng. Nội dung tem lấy theo dữ liệu đã lưu khi đóng thùng (số lượng, ngày đóng, Week…), bố cục theo mẫu tem hiện tại của Model. Mỗi lần in lại được ghi lịch sử (người in, trạm, thời điểm, số bản, lý do). Nút &quot;IN LẠI&quot; trên màn hình Andon vẫn dùng để in lại nhanh thùng vừa đóng."/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

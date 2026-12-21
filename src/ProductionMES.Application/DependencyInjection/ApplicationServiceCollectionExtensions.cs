@@ -66,6 +66,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IPackingLabelGenerator, PackingLabelGenerator>();
         services.AddScoped<IPackingLabelTemplateService, PackingLabelTemplateService>();
         services.AddScoped<IPackingBoxService, PackingBoxService>();
+        services.AddScoped<IPackingLabelReprintService, PackingLabelReprintService>();
 
         // US-22: PasswordHasher<TUser> (Microsoft.Extensions.Identity.Core) — không cần cả hệ thống
         // ASP.NET Core Identity đầy đủ, chỉ dùng đúng phần băm/kiểm tra mật khẩu.

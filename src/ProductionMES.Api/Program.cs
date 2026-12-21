@@ -237,6 +237,7 @@ try
         AddPermissionPolicy(PermissionPolicies.TesterGoldenConfirm, PermissionResource.TesterGolden, PermissionAction.Confirm);
         AddPermissionPolicy(PermissionPolicies.PackingLabelTemplateDesign, PermissionResource.PackingLabelTemplate, PermissionAction.Design);
         AddPermissionPolicy(PermissionPolicies.PackingLabelCalibrate, PermissionResource.PackingLabel, PermissionAction.Calibrate);
+        AddPermissionPolicy(PermissionPolicies.PackingLabelReprint, PermissionResource.PackingLabel, PermissionAction.Reprint);
     });
     builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 

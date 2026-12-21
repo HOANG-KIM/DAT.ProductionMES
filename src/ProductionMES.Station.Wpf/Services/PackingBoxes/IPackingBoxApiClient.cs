@@ -41,4 +41,19 @@ public interface IPackingBoxApiClient
     /// <summary>US-38/AC7: lưu lệch in của trạm — Bearer Tổ trưởng có <c>PackingLabel.Calibrate</c>.</summary>
     Task<PackingLabelCalibrationDto> UpdateLabelCalibrationAsync(
         int workStationId, decimal offsetXMm, decimal offsetYMm, bool rotate180, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-42: gợi ý ô Model — Bearer Tổ trưởng có <c>PackingLabel.Reprint</c>.</summary>
+    Task<IReadOnlyList<string>> GetReprintModelSuggestionsAsync(string? keyword, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-42: gợi ý ô Lot của 1 Model (kèm khoảng số thùng) — Bearer Tổ trưởng có <c>PackingLabel.Reprint</c>.</summary>
+    Task<IReadOnlyList<PackingReprintLotSuggestionDto>> GetReprintLotSuggestionsAsync(string model, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-42 AC3/AC4/AC5: tìm thùng đã đóng xong theo Model + Lot + Số thùng (404 không có, 409 đang đóng dở).</summary>
+    Task<PackingReprintBoxDto> FindReprintBoxAsync(string model, string lot, int boxNo, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-42 AC10: ghi log sau khi đã gửi lệnh in lại thành công từ trang "In lại tem thùng".</summary>
+    Task<PackingLabelReprintResultDto> RecordReprintAsync(CreatePackingLabelReprintRequest body, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-42 AC10/AC13: ghi log cho nút "IN LẠI" nhanh ở Andon (StationApiKey, không đăng nhập).</summary>
+    Task RecordQuickReprintAsync(int boxId, CancellationToken cancellationToken = default);
 }

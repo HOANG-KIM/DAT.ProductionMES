@@ -122,6 +122,15 @@
                                Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11"/>
                 </StackPanel>
             </Button>
+            <!-- US-42: in lại tem thùng bất kỳ (kể cả kế hoạch đã xong) theo Model + Lot + Số thùng — chỉ ở trạm Đóng thùng. -->
+            <Button x:Name="PackingLabelReprintTile" Height="Auto" Margin="7,0,7,0" Padding="18" HorizontalContentAlignment="Left" Click="PackingLabelReprintTile_Click"
+                    Visibility="{Binding IsPackingStage, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="🖨  In lại tem thùng" FontWeight="Bold" FontSize="14"/>
+                    <TextBlock Text="Nhập Model, Lot, Số thùng (có gợi ý) để in lại tem của thùng đã đóng đủ số lượng"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11"/>
+                </StackPanel>
+            </Button>
         </UniformGrid>
 
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,0">

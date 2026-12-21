@@ -105,6 +105,9 @@ public static class PermissionPolicies
     /// <summary>US-38: chỉnh lệch in tem đóng thùng theo trạm.</summary>
     public const string PackingLabelCalibrate = "PackingLabel.Calibrate";
 
+    /// <summary>US-42: in lại tem thùng theo Model + Lot + Số thùng (Tổ trưởng tại trạm Đóng thùng).</summary>
+    public const string PackingLabelReprint = "PackingLabel.Reprint";
+
     // US-34 AC6: xem log thông điện (web-admin) — Admin/Manager/Supervisor.
     public const string TesterLogView = "TesterLog.View";
 

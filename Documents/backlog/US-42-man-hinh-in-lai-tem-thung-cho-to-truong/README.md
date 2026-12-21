@@ -8,13 +8,18 @@
 
 ## Acceptance Criteria
 
-- **AC1 — Vào màn hình cần Tổ trưởng đăng nhập nâng quyền**
-  - Given Operator đang ở màn hình Andon tại trạm Đóng thùng
-  - When bấm "In lại tem thùng"
-  - Then hệ thống yêu cầu đăng nhập Tổ trưởng (re-auth như US-18/US-27, ADR-005: Bearer + Refresh Token); chỉ tài khoản có permission `PackingLabel.Reprint` (mặc định Admin + Supervisor, KHÔNG Manager) mới vào được; thiếu quyền -> báo rõ, không mở màn hình
+- **AC1 — Vào trang từ màn hình chính (sửa 21/12/2026)**
+  - Given Tổ trưởng ở Trang chủ của `MainWindow` tại trạm Đóng thùng (tile "In lại tem thùng" CHỈ hiện ở trạm Đóng thùng — `IsPackingStage`)
+  - When bấm tile "In lại tem thùng"
+  - Then dùng phiên Tổ trưởng dùng chung như các tile khác (chưa có phiên -> đăng nhập; đã có phiên -> vào thẳng, KHÔNG đăng nhập lại khi bấm In); mọi lệnh gọi của trang cần permission `PackingLabel.Reprint` (mặc định Admin + Supervisor, KHÔNG Manager) — tài khoản của phiên thiếu quyền -> trang yêu cầu đăng nhập lại bằng tài khoản có quyền, hủy -> báo rõ, không tìm/không in
 - **AC2 — Nhập thông tin tìm thùng**
   - Given đã vào màn hình
   - Then có 3 ô bắt buộc: Model, Lot, Số thùng (số nguyên > 0); Model và Lot điền sẵn theo kế hoạch đang Running của trạm (nếu có), sửa được; thiếu/không hợp lệ -> chặn nút "Tìm", báo lỗi tại ô
+- **AC2a — Gợi ý nhập nhanh (bổ sung 21/12/2026)**
+  - Ô Model: gõ để lọc, danh sách gợi ý các Model (kế hoạch mới nhất trước, tối đa 30); ↓ / Enter / click để chọn
+  - Ô Lot: danh sách Lot của Model đã nhập mà ĐÃ CÓ thùng đóng xong, Lot đóng gần nhất ở trên, mỗi dòng kèm "thùng min → max (n thùng) · đóng gần nhất"; gõ để lọc
+  - Ô Số thùng: hiện gợi ý "Đã đóng xong: thùng min → max (n thùng)" theo Lot đã nhập
+  - Gợi ý chỉ để nhập nhanh — lỗi tải gợi ý không chặn nhập tay; `Esc` đóng danh sách gợi ý trước (ADR-006)
 - **AC3 — Tìm thùng khớp**
   - When bấm "Tìm"
   - Then server tìm thùng có (Model, Lot, Số thùng) khớp — so khớp Model/Lot không phân biệt hoa/thường, bỏ khoảng trắng 2 đầu (cùng quy tắc `GetBoxesInSameModelLotAsync`), không giới hạn theo Line/trạm/kế hoạch hay trạng thái kế hoạch (Running/Paused/Completed/Cancelled)
@@ -50,7 +55,7 @@
 - **AC14 — Phân quyền**
   - Then permission `PackingLabel.Reprint` (resource `PackingLabel` và action `Reprint` đã có sẵn trong enum, chỉ thêm catalog + seed, mặc định cấp Admin + Supervisor) cấp/thu hồi được qua UI phân quyền (ADR-004); web-admin chưa cần màn hình xem log ở bản đầu
 
-**UI:** popup từ màn hình Andon (form nhỏ 3 ô + xem trước, không cần trang riêng); `Esc` đóng popup theo ADR-006. Popup đặt trên `AndonBoardWindow` nên theo phong cách Andon hiện có (nền tối), không theo Light theme ADR-007.
+**UI (sửa 21/12/2026):** trang riêng `PackingLabelReprintPage` trong `MainWindow` (vào từ tile ở Trang chủ, chỉ trạm Đóng thùng), giao diện sáng theo ADR-007 — KHÔNG đặt trên `AndonBoardWindow` (Andon chỉ để Operator scan/xem; nút "IN LẠI" nhanh giữ nguyên ở Andon). ~~Popup từ màn hình Andon~~ (phương án cũ 15/12/2026, đã bỏ).
 
 **Phụ thuộc:** US-41 (làm trước), US-25, US-28, US-38 (in snapshot, lệch in), US-18/US-27 (mẫu re-auth), ADR-004, ADR-005, ADR-006
 
@@ -63,10 +68,30 @@
 4. Số bản mặc định 1, tối đa 5; lý do không bắt buộc.
 5. Thùng cũ khi Model đã đổi mẫu tem: bố cục theo mẫu hiện tại, dữ liệu theo snapshot.
 
+**Quyết định bổ sung (người giao việc, 21/12/2026):**
+6. Lối vào đặt ở màn hình chính (`MainWindow` → Trang chủ), KHÔNG ở Andon; chỉ hiện ở trạm Đóng thùng.
+7. Đã có phiên Tổ trưởng thì không đăng nhập lại khi bấm In — chỉ kiểm tra quyền `PackingLabel.Reprint` của phiên.
+8. Có gợi ý khi nhập Model / Lot / Số thùng (AC2a).
+
 ---
 
 ## Trạng thái triển khai
-- **Trạng thái:** ⬜ Chưa làm
-- **Cập nhật:** 2026-12-15
+- **Trạng thái:** ✅ Xong (người giao việc đã deploy + test OK 21/12/2026)
+- **Cập nhật:** 2026-12-21
 
 ## Lịch sử triển khai
+
+#### 2026-12-21 (dev, trang In lại tem thùng ở MainWindow + gợi ý nhập + log in lại)
+- **Domain:** entity `PackingLabelReprintLog` (chỉ thêm: thùng, trạm in, nguồn `QuickReprint`/`Lookup`, số bản, lý do, người in, thời điểm) + enum `PackingLabelReprintSource`.
+- **Application:** `PackingLabelReprintService` — gợi ý Model (`GetModelSuggestionsAsync`), gợi ý Lot kèm khoảng số thùng (`GetLotSuggestionsAsync`), tìm thùng (`FindBoxAsync`: 404 không có / 409 đang đóng dở, so khớp Model/Lot bỏ hoa thường + khoảng trắng qua mọi kế hoạch), ghi log (`RecordLookupReprintAsync` kiểm tra số bản 1..5, lý do ≤ 200; `RecordQuickReprintAsync` cho nút nhanh). Week = ISO 8601 theo ngày đóng.
+- **Infrastructure:** bảng `PackingLabelReprintLog` (index `PackingBoxId`, không khoá ngoại), migration `AddPackingLabelReprintLog`; seed permission `PackingLabel.Reprint` (Admin + Supervisor, cấp 1 lần khi tạo).
+- **Api:** `PackingLabelReprintsController` (`api/v1/packing-label-reprints`: `GET model-suggestions`, `GET lot-suggestions`, `GET box`, `POST` ghi log) — Bearer + policy `PackingLabel.Reprint`, người in lấy từ claim JWT; `POST api/v1/packing-boxes/{id}/quick-reprints` (StationApiKey) ghi log nút nhanh. Nội dung tem vẫn qua `print-spec`/`label` hiện có (snapshot thùng, lệch của trạm đang in).
+- **Station.Wpf:** tile "🖨 In lại tem thùng" ở Trang chủ (chỉ trạm Đóng thùng) → `PackingLabelReprintPage`/`PackingLabelReprintViewModel`: 3 ô có gợi ý (TextBox + Popup, ↓/Enter/Esc), điền sẵn Model/Lot theo kế hoạch Running, xem trước, số bản + lý do (chọn nhanh/nhập tự do), In -> kiểm tra lại quyền/thùng -> in từng bản qua `IPackingLabelPrintService` -> ghi log (lỗi in: không ghi log, chỉ ghi số bản đã in được); hết phiên/thiếu quyền -> đăng nhập lại đúng quyền, giữ nguyên thông tin. Nút "IN LẠI" nhanh ở Andon: in thành công thì gọi `quick-reprints` (lỗi ghi log bỏ qua).
+- **web-admin:** không đổi — permission mới tự hiện ở trang Phân quyền (nhãn "Tem thùng tại trạm" / "In lại tem" đã có).
+- **Test:** `PackingLabelReprintServiceTests` 17 test mới; toàn bộ `ProductionMES.Application.Tests` 723/723 pass, `ProductionMES.Station.Tester.Tests` 361/361 pass.
+- **Build:** `dotnet build ProductionMES.sln` thành công.
+- **Còn thiếu / lý do giữ 🟡:** chưa chạy migration trên DB thật (nhớ bỏ BOM khi xuất script SQL); chưa test giao diện thực tế tại trạm (gợi ý, in nhiều bản, mẫu Excel/Thiết kế).
+
+#### 2026-12-21 (dev, chốt Xong sau deploy)
+- **Deploy:** đã chạy migration `AddPackingLabelReprintLog` (`migrate-delta-us42-20261221.sql`), cập nhật API (`productionmes-api-us42-20261221.tar.gz`) + Station.Wpf (`productionmes-station-us42-20261221.zip`).
+- **Test:** người giao việc test thực tế tại trạm Đóng thùng OK 21/12/2026 -> chuyển ✅.
