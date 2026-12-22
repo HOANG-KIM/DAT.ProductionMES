@@ -1,4 +1,3 @@
-using System.Globalization;
 using ProductionMES.Application.Abstractions.Persistence;
 using ProductionMES.Application.DTOs.PackingBoxes;
 using ProductionMES.Domain.Entities;
@@ -124,7 +123,7 @@ public class PackingLabelReprintService : IPackingLabelReprintService
             BoxNo = box.BoxNo,
             Quantity = box.ScannedQuantity,
             PackedAt = box.CompletedAtUtc,
-            Week = box.CompletedAtUtc is { } packedAt ? ISOWeek.GetWeekOfYear(packedAt) : null,
+            Week = box.CompletedAtUtc is { } packedAt ? PackingWeekResolver.Resolve(plan.Lot, packedAt) : null,
             LineName = line?.Name ?? $"#{box.LineId}",
             WorkStationName = workStation?.Name ?? $"#{box.WorkStationId}",
             ProductionPlanId = box.ProductionPlanId,

@@ -62,7 +62,7 @@
 **Nguồn FR:** FR-25; FR-38 (bổ sung 15/12/2026)
 
 **Quyết định đã chốt (người giao việc, 15/12/2026):**
-1. Tìm thùng bằng nhập Model + Lot + Số thùng (không dùng màn hình danh sách/bộ lọc); Week không nhập, tự tính.
+1. Tìm thùng bằng nhập Model + Lot + Số thùng (không dùng màn hình danh sách/bộ lọc); Week không nhập, tự tính (từ 22/12/2026: theo mã Lot, xem US-28).
 2. Bắt buộc Tổ trưởng đăng nhập, permission `PackingLabel.Reprint` (Admin + Supervisor).
 3. Có ghi log in lại (cả nút nhanh ở Andon); web-admin xem log để bản sau.
 4. Số bản mặc định 1, tối đa 5; lý do không bắt buộc.

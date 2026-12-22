@@ -302,7 +302,7 @@ public class PackingLabelTemplateServiceTests
         var spec = await _sut.BuildPrintSpecAsync(template.Id, data, 7, isTest: false);
 
         Assert.Equal(PackingLabelTemplateType.Designed, spec.TemplateType);
-        Assert.Equal("37 EA / W50 {{Sai}}", spec.Layout!.Elements[0].Text);
+        Assert.Equal("37 EA / W51 {{Sai}}", spec.Layout!.Elements[0].Text);
         Assert.Equal(PackingLabelGenerator.BuildQrContent(data), spec.QrContent);
         Assert.Equal(0.5m, spec.OffsetXMm);
         Assert.True(spec.Rotate180);

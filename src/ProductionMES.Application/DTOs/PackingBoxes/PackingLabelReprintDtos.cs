@@ -39,7 +39,7 @@ public class PackingReprintBoxDto
     /// <summary>Ngày đóng xong thùng — giờ local hệ thống.</summary>
     public DateTime? PackedAt { get; set; }
 
-    /// <summary>Tuần ISO 8601 theo ngày đóng (giống token <c>{{Week}}</c> trên tem).</summary>
+    /// <summary>Tuần theo mã Lot, dự phòng theo ngày đóng (cùng quy tắc token <c>{{Week}}</c> trên tem).</summary>
     public int? Week { get; set; }
 
     public string LineName { get; set; } = string.Empty;
