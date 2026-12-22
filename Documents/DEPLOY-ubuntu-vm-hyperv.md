@@ -19,9 +19,9 @@ về `.98` trước (tránh trùng IP với máy MySQL thật) và chuyển dữ
 | 2 | Cài Ubuntu Server 24.04 | ✅ Xong (2026-10-13) | 24.04.5, IP `192.168.1.248`, `/` = 56G, SSH + internet OK |
 | 3 | Cấu hình cơ bản VM (ufw, .NET, Caddy) | ✅ Xong (2026-10-13) | ASP.NET Core 8.0.31, Caddy 2.6.2, user `mes` uid 996 |
 | 4 | **Sửa code: `UseForwardedHeaders` trong `Program.cs`** | ✅ Xong (2026-10-13) | Commit `fbfc692`, merge vào `master` local (`5e8b9ed`); `master` đã gồm cả nhánh ESP32 (`c583987`). Build OK, test 424 + 160 pass. Chưa push GitHub (không chặn deploy vì máy dev tự build) |
-| 5 | Deploy API (copy file, secret, systemd) | ✅ Xong (2026-11-09) | Gói `productionmes-api-fa4b1f0.tar.gz`. **Cập nhật 2026-12-05:** deploy `productionmes-api-68689ea.tar.gz` (US-32 Revision, SHA256 `93b6f50d…638616` khớp), trước đó chạy migration `AddGeneratedTagRevision` (`migrate.sql` idempotent, đã bỏ BOM); `/health` Healthy. Gói Station.Wpf `productionmes-station-68689ea.zip` (không kèm `appsettings.json`) chờ cài lên trạm. **2026-12-21:** đã build gói US-42 (code chưa commit, nhánh `feature/us-42-...`): `productionmes-api-us42-20261221.tar.gz` (SHA256 `C7D45BB3…25CC521`), `productionmes-station-us42-20261221.zip` (SHA256 `603DAEBE…059BB0CA`), SQL `migrate-delta-us42-20261221.sql` (chỉ `AddPackingLabelReprintLog`) + `migrate-full-us42-20261221.sql` (idempotent, đã bỏ BOM) — **đã deploy (chạy SQL delta, cập nhật API + trạm Đóng thùng), test OK 2026-12-21** |
-| 6 | Deploy web-admin | ⬜ Chưa làm | Cần tạo `web-admin/.env.production` |
-| 7 | Cấu hình Caddy | ⬜ Chưa làm | |
+| 5 | Deploy API (copy file, secret, systemd) | ✅ Xong (2026-11-09) | Gói `productionmes-api-fa4b1f0.tar.gz`. **Cập nhật 2026-12-05:** deploy `productionmes-api-68689ea.tar.gz` (US-32 Revision, SHA256 `93b6f50d…638616` khớp), trước đó chạy migration `AddGeneratedTagRevision` (`migrate.sql` idempotent, đã bỏ BOM); `/health` Healthy. Gói Station.Wpf `productionmes-station-68689ea.zip` (không kèm `appsettings.json`) chờ cài lên trạm. **2026-12-21:** đã build gói US-42 (code chưa commit, nhánh `feature/us-42-...`): `productionmes-api-us42-20261221.tar.gz` (SHA256 `C7D45BB3…25CC521`), `productionmes-station-us42-20261221.zip` (SHA256 `603DAEBE…059BB0CA`), SQL `migrate-delta-us42-20261221.sql` (chỉ `AddPackingLabelReprintLog`) + `migrate-full-us42-20261221.sql` (idempotent, đã bỏ BOM) — **đã deploy (chạy SQL delta, cập nhật API + trạm Đóng thùng), test OK 2026-12-21**. **2026-12-21 (US-44, commit `4947fe6`, nhánh `feature/us-44-...`, chưa push):** đã build `productionmes-api-us44-4947fe6.tar.gz` (SHA256 `7137378D…183B33F3`), `productionmes-web-admin-us44-4947fe6.tar.gz` (SHA256 `592023DC…E18001`), SQL `migrate-delta-us44-4947fe6.sql` (chỉ `AddTesterLogDeletion`, idempotent, không BOM); Station.Wpf không đổi. **Đã deploy 2026-12-21 bằng script tự động `deploy/deploy.ps1` (mục 13.1, đã chạy `-Setup`):** chạy SQL `publish/migrate-delta-c0a76c9-to-4947fe6.sql` bằng Workbench, API `4947fe6` (15:09, bản lưu rollback = `c0a76c9`), web-admin `4947fe6` (15:16); `/health` Healthy. Gói build lại trong lúc deploy nên SHA256 khác gói ghi ở trên (tar ghi thời gian) |
+| 6 | Deploy web-admin | ✅ Xong | Người vận hành xác nhận 2026-12-21 web-admin đang chạy trên VM (`/var/www/web-admin/`, `.env.production` = `https://mes.internal`); ngày làm thực tế không ghi lại |
+| 7 | Cấu hình Caddy | ✅ Xong | Người vận hành xác nhận 2026-12-21 (Caddy phục vụ web-admin `https://mes.internal`); ngày làm thực tế không ghi lại |
 | 8 | Cài root CA + hosts trên client, đổi URL Station.Wpf | ⬜ Chưa làm | Kiểm tra tạm: thấy trang đăng nhập là đạt |
 | 9 | MySQL (máy `192.168.1.107`): tạo DB/user, mở kết nối, migration, **start API** | ✅ Xong (2026-11-09) — tạm | MySQL tạm trên máy Hyper-V (đặt IP `.107`), chạy `migrate-full-fa4b1f0.sql` (27 migration), user `DAT`. `/health` Healthy |
 | 10 | Kiểm tra toàn bộ + đổi mật khẩu admin mặc định | ⬜ Chưa làm | |
@@ -534,6 +534,39 @@ sudo journalctl -u productionmes-api -f              # xem log nếu có lỗi
    curl http://127.0.0.1:5000/health
    ```
 4. **web-admin:** chạy lại Giai đoạn 6. Không cần restart gì.
+
+### 13.1 Deploy tự động bằng `deploy/deploy.ps1` (từ 21/12/2026)
+
+Thay cho các bước tay ở trên, chạy từ **máy dev** (không phải máy host Hyper-V), PowerShell thường, tại thư mục gốc repo.
+Quyết định đã chốt (21/12/2026): chạy từ máy dev; deploy code thường **không** tạo checkpoint VM (checkpoint không chứa
+DB; quay lại bằng bản lưu trên VM). Vẫn tạo checkpoint khi sửa VM (nâng Ubuntu/.NET, sửa Caddy/systemd). Migration SQL
+**chạy tay** bằng Workbench — script chỉ tạo file và dừng chờ.
+
+**Cài đặt 1 lần:**
+```powershell
+.\deploy\deploy.ps1 -Setup -InitialApiCommit <commit API đang chạy trên VM>
+```
+- Tạo SSH key `~\.ssh\mes_deploy`, đưa vào `~/.ssh/authorized_keys` của `mesadmin` (nhập mật khẩu mesadmin + sudo lần cuối).
+- Cài `/usr/local/bin/mes-deploy` (từ `deploy/vm/mes-deploy.sh`), thư mục `/var/lib/productionmes/deploy/`
+  (trạng thái, bản lưu, log), và `/etc/sudoers.d/mes-deploy`: `mesadmin` chỉ được sudo **không mật khẩu** cho đúng
+  `mes-deploy`. Chạy lại `-Setup` để cập nhật `mes-deploy` khi sửa script.
+- `-InitialApiCommit`: commit API đang chạy, để script biết có migration mới hay không. Bỏ trống thì lần đầu script
+  tạo file SQL full idempotent (chạy lại không sao).
+
+**Các lệnh:**
+| Lệnh | Việc làm |
+|---|---|
+| `.\deploy\deploy.ps1` | Build + deploy API và web-admin |
+| `.\deploy\deploy.ps1 -Only api` / `-Only web` | Chỉ 1 phần |
+| `.\deploy\deploy.ps1 -Status` | Commit đang chạy, bản lưu, `/health` |
+| `.\deploy\deploy.ps1 -Rollback api` (`web`/`all`) | Quay về bản trước (không đảo ngược SQL) |
+
+**Script làm theo thứ tự:** kiểm tra code chưa commit → build API (bỏ `appsettings.*.json` khác, chặn nếu có mật khẩu/JWT
+key thật) + web-admin (kiểm tra `.env.production`) → so migration với commit đang chạy trên VM, có mới thì tạo
+`publish/migrate-delta-<cũ>-to-<mới>.sql` (bỏ BOM) → hỏi xác nhận → dừng chờ gõ `xong` sau khi backup DB và chạy SQL →
+`scp` lên `~/mes-deploy-upload/` → trên VM: kiểm tra SHA256 + số file + file bắt buộc, lưu bản đang chạy, `stop` →
+`rsync --delete --chown=root:root --chmod=go-w` → `start` → chờ `is-active` + `/health` Healthy tối đa 30s; lỗi thì tự
+khôi phục bản cũ → web-admin `rsync` vào `/var/www/web-admin/` → ghi `publish/deploy-history.log`.
 
 ---
 

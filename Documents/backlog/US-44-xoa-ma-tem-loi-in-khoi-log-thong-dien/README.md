@@ -170,3 +170,7 @@ US-29 (in tem QR, `GeneratedTag`/`LotTagCounter`), US-33 / US-37 (TĐ1-TĐ2, NG)
 - **Test:** thêm test mới (`TesterLogDeletionServiceTests`, `DeleteTesterLogsRequestValidatorTests`, 2 test lookup/ghi lại trong `TesterLogServiceTests`); `dotnet test tests/ProductionMES.Application.Tests` tổng 748/748 pass.
 - **Build:** `dotnet build ProductionMES.sln` 0 lỗi 0 cảnh báo; `npm run build` + `npm run lint` (web-admin) pass.
 - **Còn thiếu / lý do giữ 🟡:** (1) chưa chạy migration + thử end-to-end trên MySQL 5.7 thật (đã sinh `migrate-us44.sql` idempotent, không commit); (2) điểm mở 1 ở trên — server chưa chặn quét lại mã tem `Cancelled`; (3) `ScanService` ghi OK retry theo (BootId, Seq) chưa tra bảng lưu trữ (chỉ `lookup` và `POST test-logs` đã tra, theo AC12); (4) chưa có test tự động cho `DbSeeder` (phần chặn Supervisor/Manager nhận `TesterLog.Delete`).
+
+#### 2026-12-21 (deploy, lên VM production)
+- **Deploy:** chạy migration `AddTesterLogDeletion` bằng Workbench trên MySQL `192.168.1.107`; deploy API + web-admin commit `4947fe6` lên VM `192.168.1.248` bằng `deploy/deploy.ps1` (lần đầu dùng script tự động); `/health` Healthy. Xem `Documents/DEPLOY-ubuntu-vm-hyperv.md` mục 0.
+- **Còn thiếu / lý do giữ 🟡:** chưa có kết quả người giao việc test chức năng xoá trên production; điểm (2)–(4) của mục trên vẫn còn.
