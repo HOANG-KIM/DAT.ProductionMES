@@ -1,12 +1,13 @@
-import { Button, DatePicker, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, DatePicker, Form, Input, InputNumber, Select, Space, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import type { TesterLogExportVariant } from '../../api/testerLogsApi';
+import { getTesterLogs, type TesterLogExportVariant } from '../../api/testerLogsApi';
 import type { TesterTestLog, TesterTestLogQuery, TesterTestResult } from '../../types/testerLog';
 import { useAuthStore } from '../../store/authStore';
+import { TesterLogDeleteModal } from './TesterLogDeleteModal';
 import { TesterLogDetailDrawer } from './TesterLogDetailDrawer';
 import { TesterLogExportModal } from './TesterLogExportModal';
 import { noTagReasonText, RESULT_COLOR, RESULT_LABEL } from './testerLogLabels';
@@ -40,6 +41,12 @@ export function TesterLogPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [exportVariant, setExportVariant] = useState<TesterLogExportVariant | null>(null);
   const canExport = useAuthStore((state) => state.hasPermission('TesterLog.Export'));
+  const [deleteRevoked, setDeleteRevoked] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<number[]>([]);
+  const [selectedRows, setSelectedRows] = useState<TesterTestLog[]>([]);
+  const [deleteTargets, setDeleteTargets] = useState<TesterTestLog[]>([]);
+  const [isLoadingTagRows, setIsLoadingTagRows] = useState(false);
+  const canDelete = useAuthStore((state) => state.hasPermission('TesterLog.Delete')) && !deleteRevoked;
 
   const logsQuery = useTesterLogs({ ...filters, page, pageSize });
 
@@ -56,6 +63,33 @@ export function TesterLogPage() {
       to: values.range ? values.range[1].endOf('day').format('YYYY-MM-DDTHH:mm:ss') : undefined,
     });
     setPage(1);
+  };
+
+  /** US-44 AC2: "Xoá tất cả dòng của tem này" — nạp mọi dòng log mang mã tem đó (mọi công đoạn/lần thông điện) rồi mở hộp xác nhận. */
+  const handleDeleteAllOfTag = async (tagCode: string) => {
+    setIsLoadingTagRows(true);
+    try {
+      const result = await getTesterLogs({ tagCode, page: 1, pageSize: 200 });
+      setDeleteTargets(result.items);
+    } catch {
+      void message.error('Không tải được các dòng của tem này.');
+    } finally {
+      setIsLoadingTagRows(false);
+    }
+  };
+
+  const handleDeleted = (count: number) => {
+    setDeleteTargets([]);
+    setSelectedKeys([]);
+    setSelectedRows([]);
+    void message.success(`Đã xoá ${count} dòng log thông điện`);
+  };
+
+  const handleForbidden = () => {
+    setDeleteTargets([]);
+    setDeleteRevoked(true);
+    setSelectedKeys([]);
+    setSelectedRows([]);
   };
 
   const handleReset = () => {
@@ -87,6 +121,29 @@ export function TesterLogPage() {
         return parts.length > 0 ? parts.join(' · ') : '—';
       },
     },
+    ...(canDelete
+      ? [
+          {
+            title: '',
+            key: 'actions',
+            width: 130,
+            render: (_: unknown, record: TesterTestLog) =>
+              record.tagCode ? (
+                <Button
+                  size="small"
+                  danger
+                  loading={isLoadingTagRows}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void handleDeleteAllOfTag(record.tagCode as string);
+                  }}
+                >
+                  Xoá cả tem
+                </Button>
+              ) : null,
+          },
+        ]
+      : []),
   ];
 
   const handleTableChange = (pagination: TablePaginationConfig) => {
@@ -134,6 +191,11 @@ export function TesterLogPage() {
             <Button onClick={handleReset}>Xóa lọc</Button>
             {canExport && <Button onClick={() => setExportVariant('Internal')}>Xuất Excel nội bộ</Button>}
             {canExport && <Button onClick={() => setExportVariant('Customer')}>Xuất file gửi khách</Button>}
+            {canDelete && (
+              <Button danger disabled={selectedRows.length === 0} onClick={() => setDeleteTargets(selectedRows)}>
+                Xoá ({selectedRows.length})
+              </Button>
+            )}
           </Space>
         </Form.Item>
       </Form>
@@ -144,6 +206,18 @@ export function TesterLogPage() {
         columns={columns}
         dataSource={logsQuery.data?.items ?? []}
         loading={logsQuery.isLoading || logsQuery.isFetching}
+        rowSelection={
+          canDelete
+            ? {
+                selectedRowKeys: selectedKeys,
+                preserveSelectedRowKeys: true,
+                onChange: (keys, rows) => {
+                  setSelectedKeys(keys as number[]);
+                  setSelectedRows(rows);
+                },
+              }
+            : undefined
+        }
         onChange={handleTableChange}
         pagination={{
           current: page,
@@ -163,6 +237,7 @@ export function TesterLogPage() {
         onClose={() => setExportVariant(null)}
       />
       <TesterLogDetailDrawer logId={selectedId} onClose={() => setSelectedId(null)} />
+      <TesterLogDeleteModal logs={deleteTargets} onClose={() => setDeleteTargets([])} onDeleted={handleDeleted} onForbidden={handleForbidden} />
     </div>
   );
 }

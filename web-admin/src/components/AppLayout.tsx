@@ -105,6 +105,14 @@ export function AppLayout() {
       });
     }
 
+    if (hasPermission('TesterLogDeletion.View')) {
+      reportItems.push({
+        key: '/tester-log-deletions',
+        icon: <BarChartOutlined />,
+        label: 'Lịch sử xoá log thông điện',
+      });
+    }
+
     const adminItems: MenuProps['items'] = [];
 
     if (user?.userRole === 'Admin') {

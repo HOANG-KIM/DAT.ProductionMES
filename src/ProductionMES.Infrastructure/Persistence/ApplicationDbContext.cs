@@ -93,6 +93,9 @@ public class ApplicationDbContext : DbContext
     /// <summary>US-35 AC4: lịch sử Tổ trưởng xác nhận mẫu chuẩn theo (trạm, kế hoạch).</summary>
     public DbSet<TesterGoldenConfirmation> TesterGoldenConfirmations => Set<TesterGoldenConfirmation>();
 
+    /// <summary>US-44: bản lưu trữ dòng log thông điện (+Scan) đã xoá — chỉ để truy vết, KHÔNG dùng để đếm/xuất.</summary>
+    public DbSet<TesterLogDeletion> TesterLogDeletions => Set<TesterLogDeletion>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

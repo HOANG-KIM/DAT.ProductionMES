@@ -24,13 +24,15 @@ public class TesterController : ControllerBase
     private readonly ITesterLogService _testerLogService;
     private readonly ITesterGoldenService _testerGoldenService;
     private readonly ITesterLogExportService _testerLogExportService;
+    private readonly ITesterLogDeletionService _testerLogDeletionService;
 
-    public TesterController(ITesterStationService testerStationService, ITesterLogService testerLogService, ITesterGoldenService testerGoldenService, ITesterLogExportService testerLogExportService)
+    public TesterController(ITesterStationService testerStationService, ITesterLogService testerLogService, ITesterGoldenService testerGoldenService, ITesterLogExportService testerLogExportService, ITesterLogDeletionService testerLogDeletionService)
     {
         _testerStationService = testerStationService;
         _testerLogService = testerLogService;
         _testerGoldenService = testerGoldenService;
         _testerLogExportService = testerLogExportService;
+        _testerLogDeletionService = testerLogDeletionService;
     }
 
     /// <summary>
@@ -192,6 +194,64 @@ public class TesterController : ControllerBase
         var result = await _testerLogExportService.ExportAsync(lot ?? Array.Empty<string>(), from, to, variant, cancellationToken);
         return File(result.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", result.FileName);
     }
+
+    /// <summary>
+    /// US-44 AC3-AC11: xoá 1/nhiều dòng log thông điện (+ Scan liên kết) kèm lý do (<c>TesterLog.Delete</c>). Dùng POST có body vì có snapshot + lý do
+    /// (API-Conventions mục 3 — DELETE chỉ cho bản ghi liên kết). Người xoá lấy từ claim. Vi phạm thứ tự công đoạn/đã vào thùng -> 409; dòng không còn -> 404.
+    /// </summary>
+    [HttpPost("test-logs/delete")]
+    [Authorize(Policy = PermissionPolicies.TesterLogDelete)]
+    public async Task<ActionResult<DeleteTesterLogsResultDto>> DeleteTestLogs([FromBody] DeleteTesterLogsRequest request, CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var userName = User.FindFirst(ClaimTypes.Name)?.Value;
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await _testerLogDeletionService.DeleteAsync(request, userId, userName, cancellationToken));
+    }
+
+    /// <summary>US-44 AC15: lịch sử xoá log thông điện (<c>TesterLogDeletion.View</c>, mặc định chỉ Admin) — lọc + phân trang, mới nhất trước.</summary>
+    [HttpGet("test-log-deletions")]
+    [Authorize(Policy = PermissionPolicies.TesterLogDeletionView)]
+    public async Task<ActionResult<PagedResult<TesterLogDeletionDto>>> GetTestLogDeletions(
+        [FromQuery] string? lot,
+        [FromQuery] string? model,
+        [FromQuery] string? tagCode,
+        [FromQuery] string? deletedBy,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new TesterLogDeletionQuery
+        {
+            Lot = lot,
+            Model = model,
+            TagCode = tagCode,
+            DeletedBy = deletedBy,
+            FromUtc = from,
+            ToUtc = to,
+            Page = page,
+            PageSize = pageSize,
+        };
+
+        return Ok(await _testerLogDeletionService.GetPagedAsync(query, cancellationToken));
+    }
+
+    /// <summary>US-44 AC15: chi tiết 1 bản lưu trữ (kèm snapshot dòng log + Scan trước khi xoá).</summary>
+    [HttpGet("test-log-deletions/{id:int}")]
+    [Authorize(Policy = PermissionPolicies.TesterLogDeletionView)]
+    public async Task<ActionResult<TesterLogDeletionDetailDto>> GetTestLogDeletion(int id, CancellationToken cancellationToken)
+        => Ok(await _testerLogDeletionService.GetDetailAsync(id, cancellationToken));
 
     /// <summary>US-34 AC6: chi tiết 1 dòng log — kèm NETS mẫu chuẩn để so với NETS đo được.</summary>
     [HttpGet("test-logs/{id:int}")]

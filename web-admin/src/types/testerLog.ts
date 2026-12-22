@@ -66,3 +66,61 @@ export interface TesterTestLogQuery {
   page?: number;
   pageSize?: number;
 }
+
+/** Khớp `DeleteTesterLogsRequest` (US-44) — `POST /api/v1/tester/test-logs/delete`. */
+export interface DeleteTesterLogsRequest {
+  ids: number[];
+  /** Bắt buộc, tối đa 200 ký tự. */
+  reason: string;
+}
+
+/** Khớp `DeleteTesterLogsResultDto` (US-44). */
+export interface DeleteTesterLogsResult {
+  batchId: string;
+  deletedLogCount: number;
+  deletedTagCount: number;
+  deletedScanCount: number;
+  cancelledGeneratedTagCount: number;
+}
+
+/** Khớp `TesterLogDeletionDto` (US-44 AC15) — 1 dòng lịch sử xoá. */
+export interface TesterLogDeletion {
+  id: number;
+  batchId: string;
+  testerTestLogId: number;
+  deletedAtUtc: string;
+  deletedByUserId: number;
+  deletedByUserName: string;
+  reason: string;
+  result: TesterTestResult;
+  stageId: number;
+  stageName: string;
+  lineId: number;
+  workStationId: number;
+  workStationName: string;
+  testRound: number;
+  tagCode: string | null;
+  model: string;
+  lot: string;
+  scanId: number | null;
+  generatedTagCancelled: boolean;
+}
+
+/** Khớp `TesterLogDeletionDetailDto` — kèm snapshot JSON (chuỗi) của dòng log và Scan trước khi xoá. */
+export interface TesterLogDeletionDetail extends TesterLogDeletion {
+  logSnapshotJson: string;
+  scanSnapshotJson: string | null;
+}
+
+/** Khớp query string `GET /api/v1/tester/test-log-deletions`. */
+export interface TesterLogDeletionQuery {
+  lot?: string;
+  model?: string;
+  tagCode?: string;
+  deletedBy?: string;
+  /** Giờ local `YYYY-MM-DDTHH:mm:ss` (không có hậu tố Z). */
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+}

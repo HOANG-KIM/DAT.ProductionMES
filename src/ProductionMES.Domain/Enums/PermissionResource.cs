@@ -99,4 +99,7 @@ public enum PermissionResource
 
     /// <summary>US-38 AC7: <c>Calibrate</c> — chỉnh lệch in tem đóng thùng theo trạm. Admin + Tổ trưởng (cấp 1 lần khi tạo permission).</summary>
     PackingLabel = 18,
+
+    /// <summary>US-44 AC15: <c>View</c> — mục menu riêng "Lịch sử xoá log thông điện" (chỉ đọc). Mặc định chỉ Admin.</summary>
+    TesterLogDeletion = 19,
 }

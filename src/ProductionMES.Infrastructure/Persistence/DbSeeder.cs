@@ -174,6 +174,10 @@ public static class DbSeeder
             (PermissionResource.TesterLog, PermissionAction.View),
             // US-36: xuất Excel log thông điện gửi khách — Admin/Manager/Supervisor.
             (PermissionResource.TesterLog, PermissionAction.Export),
+            // US-44 (21/12/2026): xoá dòng log thông điện (+Scan) — CHỈ Admin (Supervisor/Manager bị loại ở khối seed bên dưới, Admin cấp thêm qua UI).
+            (PermissionResource.TesterLog, PermissionAction.Delete),
+            // US-44 AC15: mục "Lịch sử xoá log thông điện" — CHỈ Admin (resource mới không nằm trong điều kiện cấp của Supervisor/Manager).
+            (PermissionResource.TesterLogDeletion, PermissionAction.View),
             // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch — Admin/Supervisor/Manager.
             (PermissionResource.TesterGolden, PermissionAction.Confirm),
 
@@ -216,7 +220,7 @@ public static class DbSeeder
                 || p.Resource == PermissionResource.PackingModelConfig || p.Resource == PermissionResource.PackingBox
                 || (p.Resource == PermissionResource.QrLabelConfig && p.Action == PermissionAction.Design)
                 || (p.Resource == PermissionResource.TesterLabel && p.Action == PermissionAction.Calibrate)
-                || p.Resource == PermissionResource.TesterLog
+                || (p.Resource == PermissionResource.TesterLog && p.Action != PermissionAction.Delete)
                 || p.Resource == PermissionResource.TesterGolden
                 || p.Resource == PermissionResource.PackingLabelTemplate || p.Resource == PermissionResource.PackingLabel);
             rolePermissions.AddRange(newSupervisorPermissions.Select(p => new RolePermission { Role = UserRole.Supervisor, PermissionId = p.Id }));
@@ -231,7 +235,7 @@ public static class DbSeeder
             var newManagerPermissions = newPermissions.Where(p =>
                 (p.Resource == PermissionResource.Scan && p.Action != PermissionAction.ReworkUnlock)
                 || p.Resource == PermissionResource.Report
-                || p.Resource == PermissionResource.TesterLog
+                || (p.Resource == PermissionResource.TesterLog && p.Action != PermissionAction.Delete)
                 || p.Resource == PermissionResource.TesterGolden);
             rolePermissions.AddRange(newManagerPermissions.Select(p => new RolePermission { Role = UserRole.Manager, PermissionId = p.Id }));
 

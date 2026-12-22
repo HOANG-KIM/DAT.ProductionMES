@@ -114,6 +114,12 @@ public static class PermissionPolicies
     // US-36: xuất Excel log thông điện gửi khách — Admin/Manager/Supervisor.
     public const string TesterLogExport = "TesterLog.Export";
 
+    // US-44: xoá dòng log thông điện (+Scan) có lý do — mặc định chỉ Admin.
+    public const string TesterLogDelete = "TesterLog.Delete";
+
+    // US-44 AC15: xem lịch sử xoá log thông điện — mặc định chỉ Admin.
+    public const string TesterLogDeletionView = "TesterLogDeletion.View";
+
     // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch — Supervisor/Admin/Manager.
     public const string TesterGoldenConfirm = "TesterGolden.Confirm";
 }

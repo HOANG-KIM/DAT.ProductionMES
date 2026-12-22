@@ -76,6 +76,9 @@ public class TesterTestLogLookupDto
 {
     public bool Exists { get; set; }
 
+    /// <summary>US-44 AC12: dòng này đã được ghi nhưng sau đó bị xoá (chỉ còn ở bảng lưu trữ) — vẫn <see cref="Exists"/> = true để trạm không tạo lại.</summary>
+    public bool Deleted { get; set; }
+
     public TesterTestResult? Result { get; set; }
 
     public string? TagCode { get; set; }
