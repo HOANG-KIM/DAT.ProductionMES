@@ -34,20 +34,13 @@ export const SAMPLE_DATA = {
   lineName: 'SELIM1',
   workStationName: 'PACKING',
   customer: 'SELIM',
-  lot: 'LOT-SAMPLE',
+  lot: 'POSK2651-0001',
+  /** Tuần nằm trong mã Lot mẫu ở trên — khớp `PackingWeekResolver` ở backend. */
+  week: 51,
   operatorNames: 'Nguyen Van A',
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
-
-/** Số tuần ISO 8601 (tuần bắt đầu thứ 2) — khớp `ISOWeek.GetWeekOfYear` của token `{{Week}}`. */
-export function isoWeek(date: Date): number {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const day = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - day);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-}
 
 /** Giá trị thay cho từng token (khớp `PackingLabelGenerator.BuildReplacements`). */
 export function sampleReplacements(now: Date = new Date()): Record<string, string> {
@@ -61,7 +54,7 @@ export function sampleReplacements(now: Date = new Date()): Record<string, strin
     '{{BoxNo}}': String(SAMPLE_DATA.boxNo),
     '{{PackedAt}}': `${date} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
     '{{PackedDate}}': date,
-    '{{Week}}': String(isoWeek(now)),
+    '{{Week}}': String(SAMPLE_DATA.week),
     '{{LineName}}': SAMPLE_DATA.lineName,
     '{{WorkStationName}}': SAMPLE_DATA.workStationName,
     '{{Customer}}': SAMPLE_DATA.customer,

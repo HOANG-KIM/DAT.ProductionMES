@@ -157,6 +157,20 @@ public class PackingLabelReprintServiceTests
         Assert.Equal(1, result.ReprintCount);
     }
 
+    // 22/12/2026: Week theo mã Lot — Lot tuần 51 đóng ở tuần 52 vẫn là 51, ngày đóng giữ nguyên thực tế.
+    [Fact]
+    public async Task FindBoxAsync_LotCoTuan_WeekTheoLotKhongTheoNgayDong()
+    {
+        var packedAt = new DateTime(2026, 12, 22, 8, 0, 0);
+        _plans.Add(new ProductionPlan { Id = 700, LineId = 10, Model = "ABC-123", Lot = "POSK2651-0001", StartTime = packedAt });
+        _boxes.Add(Box(9, 700, boxNo: 1, completedAt: packedAt));
+
+        var result = await _sut.FindBoxAsync("ABC-123", "POSK2651-0001", 1);
+
+        Assert.Equal(51, result.Week);
+        Assert.Equal(packedAt, result.PackedAt);
+    }
+
     // AC5: không tìm thấy.
     [Fact]
     public async Task FindBoxAsync_KhongCoThung_NemEntityNotFound()

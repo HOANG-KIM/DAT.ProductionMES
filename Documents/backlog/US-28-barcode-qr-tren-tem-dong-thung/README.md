@@ -45,9 +45,17 @@
 ## Trạng thái triển khai
 
 - **Trạng thái:** 🟡 Một phần
-- **Cập nhật:** 2026-12-12
+- **Cập nhật:** 2026-12-22
 
 ## Lịch sử triển khai (ghi chú backlog)
+
+#### 2026-12-22 (dev, {{Week}} lấy theo mã Lot thay vì ngày đóng thùng)
+- **Bối cảnh:** Lot `POSK2651-xxxx` là kế hoạch tuần 51 nhưng thùng đóng lấn sang tuần 52/53 bị in sai Week. Người giao việc chốt: 4 số sau phần chữ của Lot = năm + tuần; Week lấy theo Lot; ngày sản xuất trên tem vẫn là ngày đóng thực tế.
+- **Application:** thêm `PackingWeekResolver` dùng chung cho tem (`PackingLabelGenerator`) và xem trước in lại (`PackingLabelReprintService`, US-42). Lot không đúng định dạng (hoặc tuần ngoài 01–53) -> giữ cách cũ: tuần ISO 8601 của ngày đóng. Đổi mô tả token và Lot trong dữ liệu mẫu. Không đổi schema DB, không phải sửa mẫu tem.
+- **web-admin:** dữ liệu mẫu xem trước thiết kế tem dùng Lot `POSK2651-0001` / Week 51.
+- **Test:** thêm `PackingWeekResolverTests` (13 test) + 1 test xem trước in lại; sửa giá trị mong đợi của 1 test dùng dữ liệu mẫu (W50 → W51). `ProductionMES.Application.Tests` 737/737 pass (nhánh tách từ `origin/master`, chưa gồm US-44; chạy chung với US-44: 762/762).
+- **Build:** `dotnet build ProductionMES.sln` 0 Warning/0 Error; `npm run build` thành công.
+- **Còn thiếu / lý do giữ 🟡:** chưa deploy (cần cập nhật API + web-admin); chưa in thử trên máy in tem thật.
 
 #### 2026-12-12 (dev, thêm token {{Week}} cho tem thùng SELIM Hàn Quốc)
 - **Bối cảnh:** người giao việc đưa template mới `templates/Template_selims_hq.xlsx` (PARTS SPECIFICATION: Week/Model/Customer/Quantity/Weight/Date production/BoxNo, KHÔNG in QR). Đã chốt: Week chỉ in số tuần (tuần 50 → `50`); ngày `dd/MM/yyyy`; Weight giữ cách hiện tại (khối lượng cấu hình theo Model, thùng lẻ cuối Lot vẫn in khối lượng thùng đầy); BoxNo in số trần; vùng `A1:A5` để trống.

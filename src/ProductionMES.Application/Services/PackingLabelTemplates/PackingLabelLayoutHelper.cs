@@ -247,7 +247,7 @@ public static partial class PackingLabelLayoutHelper
         LineName = "SELIM1",
         WorkStationName = "PACKING",
         Customer = "SELIM",
-        Lot = "LOT-SAMPLE",
+        Lot = "POSK2651-0001",
         OperatorNames = "Nguyen Van A",
     };
 

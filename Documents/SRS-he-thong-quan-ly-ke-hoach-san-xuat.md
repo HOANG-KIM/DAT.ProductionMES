@@ -419,7 +419,7 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 - Chi tiết AC: `Documents/backlog/US-41-in-lai-tem-thung-khi-khong-con-ke-hoach-running/README.md`.
 
 **FR-38 — Tổ trưởng in lại tem thùng bất kỳ theo Model + Lot + Số thùng** *(bổ sung 15/12/2026)*
-- Tổ trưởng (đăng nhập nâng quyền, permission `PackingLabel.Reprint`, mặc định Admin + Supervisor) nhập Model + Lot + Số thùng; hệ thống tìm đúng thùng đã đóng xong (không giới hạn Line/trạm/trạng thái kế hoạch), hiện xem trước rồi in lại. Week không nhập, tự tính từ ngày đóng thùng.
+- Tổ trưởng (đăng nhập nâng quyền, permission `PackingLabel.Reprint`, mặc định Admin + Supervisor) nhập Model + Lot + Số thùng; hệ thống tìm đúng thùng đã đóng xong (không giới hạn Line/trạm/trạng thái kế hoạch), hiện xem trước rồi in lại. Week không nhập, tự lấy theo mã Lot *(sửa 22/12/2026)*: Lot dạng `POSK2651-xxxx` (chữ + 2 số năm + 2 số tuần + `-`) → tuần 51 dù đóng thùng ở tuần khác; Lot không đúng dạng thì lấy tuần ISO 8601 của ngày đóng. Áp dụng như nhau cho tem in lần đầu và in lại; ngày sản xuất trên tem vẫn là ngày đóng thực tế.
 - Chỉ in lại thùng đã có trong dữ liệu, nội dung theo snapshot của thùng; không cho nhập tay số lượng/ngày để in tem tự do. Thùng đang đóng dở không in lại được.
 - Dùng lệch in + máy in của trạm đang thao tác; số bản 1–5; lý do in lại không bắt buộc.
 - Mọi lần in lại thành công lệnh gọi in (kể cả nút In lại nhanh ở trạm) đều ghi log chỉ thêm: thùng, người/trạm thực hiện, trạm in, thời điểm, số bản, lý do.

@@ -28,7 +28,7 @@ public static class PackingLabelTokens
         new PackingLabelTokenInfo("{{BoxNo}}", "Số thứ tự thùng"),
         new PackingLabelTokenInfo("{{PackedAt}}", "Ngày giờ đóng thùng (dd/MM/yyyy HH:mm)"),
         new PackingLabelTokenInfo("{{PackedDate}}", "Ngày đóng thùng (dd/MM/yyyy, không kèm giờ)"),
-        new PackingLabelTokenInfo("{{Week}}", "Tuần của ngày đóng thùng theo chuẩn ISO 8601 (tuần bắt đầu thứ 2), chỉ in số — vd tuần 50 in 50"),
+        new PackingLabelTokenInfo("{{Week}}", "Tuần theo mã Lot (vd POSK2651-xxxx in 51); Lot không đúng dạng này thì lấy tuần ISO 8601 của ngày đóng thùng. Chỉ in số"),
         new PackingLabelTokenInfo("{{LineName}}", "Tên Line sản xuất"),
         new PackingLabelTokenInfo("{{WorkStationName}}", "Tên trạm làm việc"),
         new PackingLabelTokenInfo("{{Customer}}", "Khách hàng (theo kế hoạch sản xuất)"),
