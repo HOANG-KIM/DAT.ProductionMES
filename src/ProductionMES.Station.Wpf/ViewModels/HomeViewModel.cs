@@ -20,7 +20,6 @@ public partial class HomeViewModel : ObservableObject
 
     /// <summary>Trạm có máy thông điện (<c>UseArduino</c>, đọc từ server) — chỉ khi đó mới hiện tile "Canh tem QR" (US-31/AC6).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLabelTiles))]
     private bool hasTesterMachine;
 
     public HomeViewModel(StationOptions options, ITesterApiClient testerApiClient, TesterPortPickerViewModel testerPort)
@@ -35,9 +34,6 @@ public partial class HomeViewModel : ObservableObject
 
     /// <summary>Trạm Đóng thùng (cấu hình cục bộ <c>IsPackingStage</c>) — chỉ khi đó mới hiện tile "Canh tem thùng" (US-38/AC7).</summary>
     public bool IsPackingStage { get; }
-
-    /// <summary>Hàng tile canh tem hiện khi trạm có ít nhất 1 loại tem để canh.</summary>
-    public bool HasLabelTiles => HasTesterMachine || IsPackingStage;
 
     /// <summary>Đọc <c>UseArduino</c> của trạm; lỗi mạng/API -> giữ ẩn tile (không chặn các tile khác).</summary>
     public async Task RefreshTesterMachineAsync()

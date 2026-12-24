@@ -154,6 +154,50 @@ public class TesterLabelsController : ControllerBase
         return Ok(await _service.ReprintAsync(request.WorkStationId, id, approvedBy, cancellationToken));
     }
 
+    /// <summary>US-45/AC3: tìm tem Đã xác nhận theo mã QR (query vì mã chứa dấu <c>/</c>) — Bearer Tổ trưởng + <c>TesterLabel.Reprint</c>, trạm nào cũng gọi được.</summary>
+    [HttpGet("confirmed")]
+    [Authorize(Policy = PermissionPolicies.TesterLabelReprint)]
+    public async Task<ActionResult<ConfirmedLabelDto>> FindConfirmed([FromQuery] int workStationId, [FromQuery] string tagCode, CancellationToken cancellationToken)
+        => Ok(await _service.FindConfirmedAsync(workStationId, tagCode, cancellationToken));
+
+    /// <summary>US-45/AC10: file .xlsx của tem Đã xác nhận (template loại Excel).</summary>
+    [HttpGet("confirmed/{id:int}/file")]
+    [Authorize(Policy = PermissionPolicies.TesterLabelReprint)]
+    public async Task<IActionResult> DownloadConfirmedFile(int id, CancellationToken cancellationToken)
+    {
+        var (content, fileName) = await _service.RenderConfirmedAsync(id, cancellationToken);
+        return File(content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
+
+    /// <summary>US-45/AC13: ghi nhận đã in lại tem Đã xác nhận. Người in lấy từ claim JWT.</summary>
+    [HttpPost("confirmed/{id:int}/reprints")]
+    [Authorize(Policy = PermissionPolicies.TesterLabelReprint)]
+    public async Task<ActionResult<TesterLabelDto>> RecordConfirmedReprint(int id, [FromBody] RecordConfirmedReprintRequest request, CancellationToken cancellationToken)
+    {
+        var userName = User.FindFirst(ClaimTypes.Name)?.Value;
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await _service.RecordConfirmedReprintAsync(request.WorkStationId, id, request.Reason, userName, cancellationToken));
+    }
+
+    /// <summary>US-45/AC12: ghi nhận đã kiểm tra tem mới (quét khớp mã + chữ rõ).</summary>
+    [HttpPost("confirmed/{id:int}/verifications")]
+    [Authorize(Policy = PermissionPolicies.TesterLabelReprint)]
+    public async Task<IActionResult> VerifyConfirmedReprint(int id, [FromBody] VerifyConfirmedReprintRequest request, CancellationToken cancellationToken)
+    {
+        var userName = User.FindFirst(ClaimTypes.Name)?.Value;
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            return Unauthorized();
+        }
+
+        await _service.VerifyConfirmedReprintAsync(request.WorkStationId, id, request.ScannedTagCode, request.TextConfirmed, userName, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>AC16: hủy tem Chờ dán (kèm lý do) — Bearer Tổ trưởng + <c>TesterLabel.Cancel</c>.</summary>
     [HttpPost("{id:int}/cancel")]
     [Authorize(Policy = PermissionPolicies.TesterLabelCancel)]

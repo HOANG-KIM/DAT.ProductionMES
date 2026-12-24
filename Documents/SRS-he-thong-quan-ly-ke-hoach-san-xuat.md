@@ -434,6 +434,10 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 - Hệ quả cần lưu ý khi triển khai FR-20 (báo cáo tỷ lệ lỗi): số liệu chỉ phản ánh các lượt lỗi **đã được xác nhận lưu**, không phải toàn bộ lượt lỗi thực tế phát sinh tại trạm.
 - Chi tiết AC: `Documents/BACKLOG-user-story.md` US-27.
 
+**FR-39 — Tổ trưởng in lại tem QR đã xác nhận** *(bổ sung 23/12/2026)*
+- Tại Trang chủ của mọi trạm, Tổ trưởng (permission `TesterLabel.Reprint`, đăng nhập một lần theo phiên) quét tem QR bị mất chữ/mờ/rách để in lại đúng mã cũ, kể cả tem do trạm khác cấp hoặc kế hoạch đã Completed.
+- In ra máy in mặc định, chọn được khổ giấy (tự chọn sẵn khổ khớp mẫu tem). In xong bắt buộc quét tem mới khớp mã ban đầu và xác nhận chữ in rõ mới hoàn tất. Không cấp số mới, không đổi `Scan`/sản lượng/thùng; mỗi lần in lại có lý do và ghi log. Chi tiết: US-45.
+
 ---
 
 ## 4. YÊU CẦU PHI CHỨC NĂNG
@@ -503,6 +507,7 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 28. **Người vận hành theo (Kế hoạch, Công đoạn)** (US-39, chốt 14/12/2026): người vận hành là dữ liệu của cặp (Kế hoạch, Công đoạn) — `ProductionPlanStage.OperatorNames`, không phải của cả `ProductionPlan`. Sửa ở công đoạn nào chỉ đổi công đoạn đó. Tại trạm, Tổ trưởng chỉ sửa người vận hành của **công đoạn của trạm đó** (làm rõ quy tắc 13). `Scan.OperatorNames`, `TesterTestLog.OperatorNames`, Andon board, báo cáo Lot, tem đóng thùng đều lấy theo công đoạn của lượt scan/trạm. Lịch sử đã snapshot không bị sửa. Công đoạn chưa khai báo thì trống (cảnh báo khi Áp dụng, không chặn). Đổi giữa chừng khi đã có scan thì cần xác nhận.
 29. **In lại tem thùng** (FR-37/FR-38, chốt 15/12/2026): tem thùng luôn in lại được từ snapshot của thùng, không phụ thuộc trạng thái kế hoạch — việc kế hoạch tự Completed khi đủ số lượng không làm mất khả năng in lại. Chỉ in lại thùng đã đóng xong có thật trong dữ liệu (tìm theo Model + Lot + Số thùng), không in tem tự do. Mọi lần in lại đều ghi log.
 30. **Xoá log thông điện có kiểm soát** (US-44, chốt 21/12/2026) — **ngoại lệ có kiểm soát** của quy tắc "mọi lượt scan đều lưu lịch sử, không có scan biến mất" (quy tắc 6/21): người có quyền `TesterLog.Delete` (mặc định **chỉ Admin**) được xoá dòng log thông điện (OK/NG, kèm `Scan` liên kết) của tem in lỗi khỏi sản lượng, **bắt buộc có lý do** (tự do, ≤200 ký tự). Không xoá mềm: snapshot dòng log + `Scan` được chép sang bảng lưu trữ `TesterLogDeletion` (kèm người xoá, thời điểm, lý do) rồi xoá khỏi bảng gốc trong cùng 1 giao dịch (all-or-nothing) — nên số OK/NG, Andon, báo cáo, Excel nội bộ + gửi khách đều không còn tính. Bảng lưu trữ chỉ để truy vết (xem ở mục menu riêng "Lịch sử xoá log thông điện", `TesterLogDeletion.View`, mặc định chỉ Admin), không dùng để đếm/xuất, không có API phục hồi. Chặn xoá khi tem đã quét ở công đoạn đứng sau (phải xoá từ công đoạn sau về trước; công đoạn thường đứng sau thông điện chưa hỗ trợ) hoặc đã vào thùng. `GeneratedTag` chuyển `Cancelled`, `LotTagCounter` không giảm (Lot chấp nhận nhảy số). Lot/kế hoạch đã Completed vẫn xoá được.
+31. **In lại tem QR đã xác nhận** (FR-39/US-45, chốt 23/12/2026): in ở trạm nào cũng được, luôn cùng mã, chỉ với tem Đã xác nhận có thật trong hệ thống; tem Đã hủy không in lại được. Tổ trưởng đăng nhập một lần theo phiên; quy định duyệt từng lần của FR-29 chỉ áp dụng cho tem Chờ dán trên Andon.
 
 **Bổ sung 19/08/2026**: `Scan` snapshot thêm `OperatorNames` (Tên nhân viên vận hành, free-text — xem mục 8.1 "Trường Tên nhân viên") theo đúng cơ chế snapshot trên, nhưng field này **KHÔNG** thuộc nhóm bị khóa tuyệt đối — Tổ trưởng vẫn sửa người vận hành của từng công đoạn (cặp Kế hoạch-Công đoạn, quy tắc 28), nếu đã có scan thì cần xác nhận, (không phải dữ liệu định danh lô hàng như Customer/Model/Lot/Revision), giống cách Số lượng/Takt time được sửa: việc sửa sau này không ảnh hưởng snapshot đã lưu ở các lượt scan trước đó. Từ 14/12/2026 giá trị này theo từng công đoạn, không còn dùng chung cả kế hoạch.
 
@@ -581,6 +586,8 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 | AC-61 | Tổ trưởng nhập Model + Lot + Số thùng của thùng thuộc kế hoạch đã Completed | Xem trước đúng thùng (số lượng, ngày đóng, Week), In ra tem theo snapshot, dùng lệch in của trạm đang in; có log in lại. Thùng không tồn tại/đang đóng dở → báo lỗi, không in (FR-38) |
 | AC-62 | Admin xoá 1 dòng OK có Scan của tem in lỗi (chưa qua công đoạn sau, chưa vào thùng), nhập lý do | Dòng log + Scan biến mất khỏi số OK/Excel nội bộ + gửi khách, có đúng 1 bản lưu trữ kèm người xoá + lý do, `LotTagCounter` không đổi, `GeneratedTag` = Cancelled (US-44) |
 | AC-63 | Xoá dòng của tem đã có Scan ở công đoạn đứng sau / tem đã vào thùng; hoặc người không có `TesterLog.Delete` | 409 (ghi rõ công đoạn/thùng, không đổi dữ liệu) / 403; xoá cả TĐ2 + TĐ1 trong cùng 1 lần thì được (US-44) |
+| AC-64 | Tổ trưởng ở trạm bất kỳ quét tem đã xác nhận (do trạm khác cấp), chọn khổ giấy đúng, bấm In lại | In 1 tem cùng mã, cùng Model/Revision; tăng số lần in, có log kèm lý do và trạm in; không đổi `Scan`/sản lượng/thùng (FR-39) |
+| AC-65 | Quét tem Đã hủy / Chờ dán / không có trong hệ thống; hoặc chọn khổ giấy không khớp mẫu tem | Không in, báo đúng lý do; khổ không khớp thì cảnh báo và chỉ in khi Tổ trưởng xác nhận (FR-39) |
 
 ---
 

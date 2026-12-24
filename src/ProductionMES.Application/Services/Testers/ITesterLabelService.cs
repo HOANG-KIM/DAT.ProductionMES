@@ -44,4 +44,16 @@ public interface ITesterLabelService
 
     /// <summary>AC12/AC18: quét đúng mã và đã lưu Scan -> tem Chờ dán của trạm chuyển Đã xác nhận. Không có tem khớp thì bỏ qua.</summary>
     Task ConfirmByTagCodeAsync(int workStationId, string tagCode, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45/AC3-AC5: tìm tem Đã xác nhận theo nguyên mã QR trên toàn hệ thống (không giới hạn trạm cấp). Tem Chờ dán/Đã hủy bị từ chối.</summary>
+    Task<ConfirmedLabelDto> FindConfirmedAsync(int printWorkStationId, string tagCode, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45/AC10: file .xlsx của tem Đã xác nhận (template loại Excel).</summary>
+    Task<(byte[] Content, string FileName)> RenderConfirmedAsync(int labelId, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45/AC13: ghi nhận đã in lại (tăng PrintCount + event). KHÔNG đổi trạng thái tem, không đụng Scan.</summary>
+    Task<TesterLabelDto> RecordConfirmedReprintAsync(int printWorkStationId, int labelId, string reason, string printedByUserName, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45/AC12: ghi nhận đã kiểm tra tem mới (mã quét khớp + chữ in rõ).</summary>
+    Task VerifyConfirmedReprintAsync(int printWorkStationId, int labelId, string scannedTagCode, bool textConfirmed, string verifiedByUserName, CancellationToken cancellationToken = default);
 }

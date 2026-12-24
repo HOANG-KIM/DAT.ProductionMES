@@ -103,6 +103,50 @@ public class TesterLabelPrintSpecDto
     public bool Rotate180 { get; set; }
 }
 
+/// <summary>US-45: tem Đã xác nhận tìm được để in lại — thông tin đối chiếu + dữ liệu in (chỉnh lệch của TRẠM ĐANG IN).</summary>
+public class ConfirmedLabelDto
+{
+    public int Id { get; set; }
+
+    public string TagCode { get; set; } = string.Empty;
+
+    public string SequenceDisplay { get; set; } = string.Empty;
+
+    public string Model { get; set; } = string.Empty;
+
+    public string? Revision { get; set; }
+
+    public string Lot { get; set; } = string.Empty;
+
+    public DateTime CreatedAt { get; set; }
+
+    /// <summary>Tên trạm đã cấp tem (có thể khác trạm đang in lại).</summary>
+    public string IssuedWorkStationName { get; set; } = string.Empty;
+
+    public int PrintCount { get; set; }
+
+    public TesterLabelPrintSpecDto PrintSpec { get; set; } = new();
+}
+
+/// <summary>US-45/AC13: ghi nhận 1 lần in lại tem Đã xác nhận sau khi trạm gửi lệnh in thành công.</summary>
+public class RecordConfirmedReprintRequest
+{
+    /// <summary>Trạm đang in (không nhất thiết là trạm đã cấp tem).</summary>
+    public int WorkStationId { get; set; }
+
+    public string Reason { get; set; } = string.Empty;
+}
+
+/// <summary>US-45/AC12: kết quả kiểm tra tem vừa in lại — mã quét từ tem mới + xác nhận chữ in bằng mắt.</summary>
+public class VerifyConfirmedReprintRequest
+{
+    public int WorkStationId { get; set; }
+
+    public string ScannedTagCode { get; set; } = string.Empty;
+
+    public bool TextConfirmed { get; set; }
+}
+
 /// <summary>Đổi chỉnh lệch in tem tại trạm (US-31/AC6) — Bearer Tổ trưởng + <c>TesterLabel.Calibrate</c>.</summary>
 public class StationCalibrationRequest
 {

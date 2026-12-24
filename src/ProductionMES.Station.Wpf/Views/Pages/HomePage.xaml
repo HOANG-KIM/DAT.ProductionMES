@@ -104,8 +104,15 @@
 
         <!-- US-31/AC6: "Canh tem QR" chỉ ở trạm có máy thông điện (HasTesterMachine đọc từ server khi trang nạp).
              US-38/AC7: "Canh tem thùng" chỉ ở trạm Đóng thùng (IsPackingStage). -->
-        <UniformGrid Grid.Row="2" Columns="5" Rows="1" Margin="0,14,0,0"
-                     Visibility="{Binding HasLabelTiles, Converter={StaticResource BoolToVisibility}}">
+        <UniformGrid Grid.Row="2" Columns="5" Rows="1" Margin="0,14,0,0">
+            <!-- US-45: in lại tem QR đã dán bị mất chữ — có ở MỌI trạm. -->
+            <Button x:Name="TesterLabelReprintTile" Height="Auto" Margin="0,0,7,0" Padding="18" HorizontalContentAlignment="Left" Click="TesterLabelReprintTile_Click">
+                <StackPanel>
+                    <TextBlock Text="🖨  In lại tem QR" FontWeight="Bold" FontSize="14"/>
+                    <TextBlock Text="Quét tem QR sản phẩm bị mất chữ/mờ/rách, chọn khổ giấy rồi in lại đúng mã cũ"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11"/>
+                </StackPanel>
+            </Button>
             <Button x:Name="TesterLabelCalibrationTile" Height="Auto" Margin="0,0,7,0" Padding="18" HorizontalContentAlignment="Left" Click="TesterLabelCalibrationTile_Click"
                     Visibility="{Binding HasTesterMachine, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>

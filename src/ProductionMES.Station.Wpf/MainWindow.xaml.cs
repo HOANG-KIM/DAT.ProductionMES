@@ -125,6 +125,9 @@ public partial class MainWindow : Window
     /// <summary>US-42: trang "In lại tem thùng" theo Model + Lot + Số thùng — chỉ có lối vào ở trạm Đóng thùng.</summary>
     public void NavigateToPackingLabelReprint() => MainFrame.Navigate(_serviceProvider.GetRequiredService<PackingLabelReprintPage>());
 
+    /// <summary>US-45: trang "In lại tem QR" (tem đã dán bị mất chữ) — có lối vào ở mọi trạm.</summary>
+    public void NavigateToTesterLabelReprint() => MainFrame.Navigate(_serviceProvider.GetRequiredService<TesterLabelReprintPage>());
+
     /// <summary>Gỡ khóa Closing đúng 1 lần cho luồng "Thoát ứng dụng" chủ động — gọi từ <c>WindowCoordinator.ExitApplication</c>.</summary>
     public void AllowExit() => _exitAllowed = true;
 

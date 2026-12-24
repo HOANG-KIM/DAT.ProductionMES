@@ -345,4 +345,100 @@ public class TesterLabelServiceTests
 
         await Assert.ThrowsAsync<EntityNotFoundException>(() => _sut.RegisterPrintedAsync(8, label.Id));
     }
+
+    // ------------------------------------------------------------------ US-45: in lại tem Đã xác nhận
+
+    /// <summary>Tem đã xác nhận do trạm 7 cấp; trạm 8 (không có máy thông điện) là trạm in lại.</summary>
+    private async Task<GeneratedTag> ArrangeConfirmedTagAsync(TesterLabelTemplateType templateType = TesterLabelTemplateType.Designed)
+    {
+        SetupRepository(new List<WorkStation> { _station, new() { Id = 8, Name = "SELIM1-PACKING", LineId = 1, StageId = 20 } });
+        SetupRepository(new List<TesterLabelTemplate> { new() { Id = 5, TemplateType = templateType, LabelWidthMm = 70, LabelHeightMm = 15, LayoutJson = "{\"elements\":[]}" } });
+        await _sut.IssueAsync(7, Request());
+        await _sut.RegisterPrintedAsync(7, _tags[0].Id);
+        await _sut.ConfirmByTagCodeAsync(7, _tags[0].TagCode);
+        return _tags[0];
+    }
+
+    [Fact]
+    public async Task FindConfirmedAsync_TramKhacCap_TraThongTinVaLechInCuaTramDangIn()
+    {
+        var tag = await ArrangeConfirmedTagAsync();
+        _configMock.Setup(c => c.GetStationCalibrationAsync(8, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductionMES.Application.DTOs.QrLabels.TesterLabelCalibrationDto { WorkStationId = 8, OffsetXMm = 1.5m });
+
+        var found = await _sut.FindConfirmedAsync(8, $" {tag.TagCode}\r");
+
+        Assert.Equal(tag.Id, found.Id);
+        Assert.Equal("SELIM1-TEST", found.IssuedWorkStationName);
+        Assert.Equal("B", found.Revision);
+        Assert.Equal("DA9601506CB", found.PrintSpec.ModelText);
+        Assert.Equal(tag.TagCode, found.PrintSpec.TagCode);
+        Assert.Equal(70m, found.PrintSpec.LabelWidthMm);
+        Assert.Equal(1.5m, found.PrintSpec.OffsetXMm);
+    }
+
+    [Theory]
+    [InlineData(GeneratedTagStatus.Pending)]
+    [InlineData(GeneratedTagStatus.Cancelled)]
+    public async Task InLaiTemDaXacNhan_TemChoDanHoacDaHuy_BiTuChoi(GeneratedTagStatus status)
+    {
+        var tag = await ArrangeConfirmedTagAsync();
+        tag.Status = status;
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.FindConfirmedAsync(8, tag.TagCode));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.RenderConfirmedAsync(tag.Id));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.RecordConfirmedReprintAsync(8, tag.Id, "Mất chữ", "to.truong"));
+        Assert.Equal(1, tag.PrintCount);
+    }
+
+    [Fact]
+    public async Task FindConfirmedAsync_MaKhongCoHoacKhacHoaThuong_NemEntityNotFound()
+    {
+        var tag = await ArrangeConfirmedTagAsync();
+
+        await Assert.ThrowsAsync<EntityNotFoundException>(() => _sut.FindConfirmedAsync(8, "MA-LA"));
+        await Assert.ThrowsAsync<EntityNotFoundException>(() => _sut.FindConfirmedAsync(8, tag.TagCode.ToLowerInvariant()));
+    }
+
+    [Fact]
+    public async Task RecordConfirmedReprintAsync_TangSoLanInGhiLogTheoTramIn_KhongDoiTrangThai()
+    {
+        var tag = await ArrangeConfirmedTagAsync();
+        var code = tag.TagCode;
+
+        var dto = await _sut.RecordConfirmedReprintAsync(8, tag.Id, " Mất chữ ", "to.truong");
+
+        Assert.Equal(2, dto.PrintCount);
+        Assert.Equal(GeneratedTagStatus.Confirmed, tag.Status);
+        Assert.Equal(code, tag.TagCode);
+        var log = Assert.Single(_events, e => e.EventType == TesterEventType.LabelReprinted);
+        Assert.Equal(8, log.WorkStationId);
+        Assert.Equal("to.truong", log.ApprovedByUserName);
+        Assert.EndsWith("Lý do: Mất chữ", log.Detail);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task RecordConfirmedReprintAsync_ThieuLyDo_BiTuChoi(string reason)
+    {
+        var tag = await ArrangeConfirmedTagAsync();
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.RecordConfirmedReprintAsync(8, tag.Id, reason, "to.truong"));
+        Assert.Equal(1, tag.PrintCount);
+    }
+
+    [Fact]
+    public async Task VerifyConfirmedReprintAsync_CanDuCaMaKhopVaChuRo()
+    {
+        var tag = await ArrangeConfirmedTagAsync();
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.VerifyConfirmedReprintAsync(8, tag.Id, "MA-KHAC", true, "to.truong"));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.VerifyConfirmedReprintAsync(8, tag.Id, tag.TagCode, false, "to.truong"));
+        Assert.DoesNotContain(_events, e => e.EventType == TesterEventType.LabelReprintVerified);
+
+        await _sut.VerifyConfirmedReprintAsync(8, tag.Id, tag.TagCode, true, "to.truong");
+
+        Assert.Single(_events, e => e.EventType == TesterEventType.LabelReprintVerified && e.WorkStationId == 8);
+    }
 }

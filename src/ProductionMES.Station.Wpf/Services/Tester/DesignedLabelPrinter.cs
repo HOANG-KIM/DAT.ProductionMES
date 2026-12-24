@@ -15,6 +15,12 @@ public interface IDesignedLabelPrinter
 {
     /// <summary>Ném <see cref="PackingLabelPrintException"/> (thông báo tiếng Việt) khi không in được: không có máy in mặc định, driver báo lỗi, quá thời gian.</summary>
     Task PrintAsync(TesterLabelPrintSpecDto spec, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45/AC7: in ra máy in mặc định với khổ giấy do Tổ trưởng chọn (không tự dò theo khổ tem).</summary>
+    Task PrintAsync(TesterLabelPrintSpecDto spec, LabelPaperOption paper, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45/AC7: máy in mặc định + danh sách khổ giấy của driver, đánh dấu khổ khớp khổ tem. Ném <see cref="PackingLabelPrintException"/> nếu không có máy in.</summary>
+    Task<LabelPrinterInfo> GetPrinterInfoAsync(decimal labelWidthMm, decimal labelHeightMm);
 }
 
 /// <inheritdoc cref="IDesignedLabelPrinter"/>
@@ -38,7 +44,36 @@ public class DesignedLabelPrinter : IDesignedLabelPrinter
         _options = stationOptions.LabelPrint;
     }
 
-    public async Task PrintAsync(TesterLabelPrintSpecDto spec, CancellationToken cancellationToken = default)
+    public Task PrintAsync(TesterLabelPrintSpecDto spec, CancellationToken cancellationToken = default)
+        => PrintLockedAsync(spec, null, cancellationToken);
+
+    public Task PrintAsync(TesterLabelPrintSpecDto spec, LabelPaperOption paper, CancellationToken cancellationToken = default)
+        => PrintLockedAsync(spec, paper, cancellationToken);
+
+    public async Task<LabelPrinterInfo> GetPrinterInfoAsync(decimal labelWidthMm, decimal labelHeightMm)
+    {
+        try
+        {
+            // Hỏi driver có thể chậm -> không chạy trên UI thread.
+            return await Task.Run(() =>
+            {
+                using var document = new PrintDocument();
+                var settings = RequireDefaultPrinter(document);
+                var sizes = settings.PaperSizes.Cast<PaperSize>().ToList();
+                var match = DesignedLabelGeometry.FindPaperSizeIndex(
+                    sizes.Select(p => (p.RawKind, p.Width, p.Height)).ToList(), (double)labelWidthMm, (double)labelHeightMm);
+                return new LabelPrinterInfo(
+                    settings.PrinterName,
+                    sizes.Select((p, i) => new LabelPaperOption(p.PaperName, p.RawKind, p.Width, p.Height, i == match)).ToList());
+            });
+        }
+        catch (Exception ex) when (ex is not PackingLabelPrintException)
+        {
+            throw new PackingLabelPrintException($"Không đọc được khổ giấy của máy in: {ex.Message}", ex);
+        }
+    }
+
+    private async Task PrintLockedAsync(TesterLabelPrintSpecDto spec, LabelPaperOption? paper, CancellationToken cancellationToken)
     {
         if (spec.Layout is null || spec.Layout.Elements.Count == 0)
         {
@@ -49,7 +84,7 @@ public class DesignedLabelPrinter : IDesignedLabelPrinter
         await _printLock.WaitAsync(cancellationToken);
         try
         {
-            var printTask = Task.Run(() => PrintCore(spec), CancellationToken.None);
+            var printTask = Task.Run(() => PrintCore(spec, paper), CancellationToken.None);
             var finished = await Task.WhenAny(printTask, Task.Delay(timeout, cancellationToken));
             if (finished != printTask)
             {
@@ -73,19 +108,26 @@ public class DesignedLabelPrinter : IDesignedLabelPrinter
         }
     }
 
-    private static void PrintCore(TesterLabelPrintSpecDto spec)
+    private static PrinterSettings RequireDefaultPrinter(PrintDocument document)
     {
-        using var document = new PrintDocument();
         if (!document.PrinterSettings.IsValid || string.IsNullOrWhiteSpace(document.PrinterSettings.PrinterName))
         {
             throw new PackingLabelPrintException("Không tìm thấy máy in mặc định của Windows — đặt máy in nhãn làm máy in mặc định rồi bấm \"In lại\".");
         }
 
+        return document.PrinterSettings;
+    }
+
+    private static void PrintCore(TesterLabelPrintSpecDto spec, LabelPaperOption? paper)
+    {
+        using var document = new PrintDocument();
+        var settings = RequireDefaultPrinter(document);
+
         document.DocumentName = spec.IsTest ? "Tem thong dien - in thu" : $"Tem thong dien {spec.TagCode}";
         document.PrintController = new StandardPrintController();
         document.OriginAtMargins = false;
         document.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
-        document.DefaultPageSettings.PaperSize = SelectPaperSize(document.PrinterSettings, spec);
+        document.DefaultPageSettings.PaperSize = paper is null ? SelectPaperSize(settings, spec) : FindChosenPaperSize(settings, paper);
         document.PrintPage += (_, e) =>
         {
             Draw(e.Graphics!, spec);
@@ -93,6 +135,13 @@ public class DesignedLabelPrinter : IDesignedLabelPrinter
         };
         document.Print();
     }
+
+    /// <summary>US-45: lấy lại đúng khổ đã chọn từ driver hiện tại — máy in mặc định có thể vừa bị đổi sau khi trang nạp danh sách.</summary>
+    private static PaperSize FindChosenPaperSize(PrinterSettings settings, LabelPaperOption paper)
+        => settings.PaperSizes.Cast<PaperSize>().FirstOrDefault(p =>
+               p.RawKind == paper.RawKind && p.PaperName == paper.Name && p.Width == paper.Width && p.Height == paper.Height)
+           ?? throw new PackingLabelPrintException(
+               $"Máy in \"{settings.PrinterName}\" không còn khổ giấy \"{paper.Name}\" — bấm \"Làm mới\" rồi chọn lại khổ giấy.");
 
     /// <summary>
     /// Chọn khổ giấy có sẵn trong driver đúng khổ tem — KHÔNG tự tạo <see cref="PaperSize"/> mới vì driver BIXOLON bỏ qua khổ đó và in theo khổ
