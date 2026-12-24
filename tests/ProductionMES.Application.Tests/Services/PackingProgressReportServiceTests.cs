@@ -489,6 +489,77 @@ public class PackingProgressReportServiceTests
         Assert.Equal("LOT-B", row.Lot);
     }
 
+    // Lỗi production 24/12/2026: 1 Line chạy NHIỀU Lot nối tiếp -> tra Lot cũ vẫn phải ra dòng, dù Line đang Running
+    // Lot khác (trước đây bản ghi đại diện được chọn trên mọi Lot rồi mới lọc -> Lot cũ mất dòng).
+    [Theory]
+    [InlineData("LOT-CU", 10, PlanStatus.Paused, 1, 200)]
+    [InlineData("LOT-HUY", 11, PlanStatus.Cancelled, 1, 90)]
+    [InlineData("LOT-DANG-CHAY", 12, PlanStatus.Running, 2, 80)]
+    public async Task GetReportAsync_AC4_MotLineChayNhieuLotNoiTiep_TraLotNaoRaDungLotDo(
+        string lot, int expectedPlanId, PlanStatus expectedStatus, int expectedBoxCount, int expectedQuantity)
+    {
+        SetupMotLineNhieuLot();
+
+        var result = await _sut.GetReportAsync(new PackingProgressReportQuery { Lot = lot });
+
+        var row = Assert.Single(result.Rows);
+        Assert.Equal(lot, row.Lot);
+        Assert.Equal(expectedPlanId, row.ProductionPlanId);
+        Assert.Equal(expectedStatus, row.PlanStatus);
+        Assert.Equal(expectedBoxCount, row.CompletedBoxCount);
+        Assert.Equal(expectedQuantity, row.PackedOkQuantity);
+    }
+
+    // Cùng lỗi trên nhưng với bộ lọc Model.
+    [Fact]
+    public async Task GetReportAsync_AC4_MotLineChayNhieuLotNoiTiep_LocTheoModelCuVanRaDong()
+    {
+        SetupMotLineNhieuLot();
+
+        var result = await _sut.GetReportAsync(new PackingProgressReportQuery { Model = "M-CU" });
+
+        var row = Assert.Single(result.Rows);
+        Assert.Equal("LOT-CU", row.Lot);
+        Assert.Equal(200, row.PackedOkQuantity);
+    }
+
+    // Không truyền bộ lọc: giữ nguyên hành vi 1 dòng/Line, đại diện là kế hoạch đang Running.
+    [Fact]
+    public async Task GetReportAsync_MotLineChayNhieuLotNoiTiep_KhongLoc_VanChiRaKeHoachDangRunning()
+    {
+        SetupMotLineNhieuLot();
+
+        var result = await _sut.GetReportAsync(new PackingProgressReportQuery());
+
+        var row = Assert.Single(result.Rows);
+        Assert.Equal("LOT-DANG-CHAY", row.Lot);
+    }
+
+    private void SetupMotLineNhieuLot()
+    {
+        SetupStages(new List<Stage> { new() { Id = 100, Name = "Đóng thùng", IsPackingStage = true } });
+        SetupLines(new List<Line> { new() { Id = 1, Name = "Line 1" } });
+        SetupPlanStages(new List<ProductionPlanStage>
+        {
+            new() { Id = 1, ProductionPlanId = 10, LineId = 1, StageId = 100, PlanStatus = PlanStatus.Paused },
+            new() { Id = 2, ProductionPlanId = 11, LineId = 1, StageId = 100, PlanStatus = PlanStatus.Cancelled },
+            new() { Id = 3, ProductionPlanId = 12, LineId = 1, StageId = 100, PlanStatus = PlanStatus.Running },
+        });
+        SetupPlans(new List<ProductionPlan>
+        {
+            new() { Id = 10, LineId = 1, Model = "M-CU", Lot = "LOT-CU" },
+            new() { Id = 11, LineId = 1, Model = "M-HUY", Lot = "LOT-HUY" },
+            new() { Id = 12, LineId = 1, Model = "M-MOI", Lot = "LOT-DANG-CHAY" },
+        });
+        SetupPackingBoxes(new List<PackingBox>
+        {
+            new() { Id = 1, ProductionPlanId = 10, StageId = 100, BoxNo = 1, ScannedQuantity = 200, Status = PackingBoxStatus.Completed },
+            new() { Id = 2, ProductionPlanId = 11, StageId = 100, BoxNo = 1, ScannedQuantity = 90, Status = PackingBoxStatus.Completed },
+            new() { Id = 3, ProductionPlanId = 12, StageId = 100, BoxNo = 1, ScannedQuantity = 40, Status = PackingBoxStatus.Completed },
+            new() { Id = 4, ProductionPlanId = 12, StageId = 100, BoxNo = 2, ScannedQuantity = 40, Status = PackingBoxStatus.Completed },
+        });
+    }
+
     // AC4: lọc theo Model — chỉ trả về dòng khớp đúng Model.
     [Fact]
     public async Task GetReportAsync_AC4_LocTheoModel_ChiTraVeDongKhopModel()
