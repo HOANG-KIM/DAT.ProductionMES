@@ -81,9 +81,19 @@
 ## Trạng thái triển khai
 
 - **Trạng thái:** ✅ Xong
-- **Cập nhật:** 2026-08-25
+- **Cập nhật:** 2026-12-24
 
 ## Lịch sử triển khai (ghi chú backlog)
+
+#### 2026-12-24 (dev, sửa lỗi tra Lot cũ không ra thông tin đóng thùng)
+- **Hiện tượng:** trên production tra POSK2651-01489A/01489B/01726A/01726B có gợi ý nhưng bảng rỗng, dù dữ liệu thùng vẫn còn (Line SELIM2 đang Running Lot POSK2651-01353A).
+- **Nguyên nhân:** `GetReportAsync` chọn 1 bản ghi đại diện cho mỗi (Line, Đóng thùng) trên MỌI Lot rồi mới lọc theo Lot, nên chỉ Lot đang là đại diện của Line mới tra được — sai AC4/AC14. Có từ bản 25/08/2026; ảnh hưởng cả xuất Excel (AC9) vì dùng chung hàm.
+- **Application:** `PackingProgressReportService.GetReportAsync` lọc Lot/Model TRƯỚC khi chọn đại diện. Không truyền bộ lọc thì hành vi giữ nguyên.
+- **web-admin:** `PackingProgressTab.tsx` sửa placeholder, hướng dẫn và thông báo bảng rỗng (bỏ "đang Running" vì AC1/AC2 đã mở rộng mọi trạng thái khác Draft).
+- **Test:** thêm 5 ca trong `PackingProgressReportServiceTests` (1 Line chạy 3 Lot nối tiếp); 3 ca fail với code cũ, pass sau khi sửa. `ProductionMES.Application.Tests` 775/775 pass.
+- **Build:** `dotnet build ProductionMES.sln` 0 Warning/0 Error; `npm run build` + `npm run lint` pass.
+- **Deploy:** API đã lên production 24/12/2026 (`587e087-dirty`, không có migration); tra lại cả 4 Lot đều ra đúng số thùng/số lượng.
+- **Còn thiếu:** web-admin (chỉ sửa câu chữ) chưa deploy.
 
 #### 2026-08-25 (người giao việc, xác nhận hoàn tất)
 - Đã test trực quan trên trình duyệt thật với dữ liệu thật — AC1-AC14 hoạt động đúng (tra cứu Lot, lọc Line, dòng Tổng cộng, cột Trạng thái kế hoạch, export Excel).

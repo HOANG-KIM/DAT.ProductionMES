@@ -19,7 +19,8 @@ namespace ProductionMES.Application.Services.Reports;
 /// &gt; <see cref="PlanStatus.Cancelled"/> (nhiều bản ghi cùng mức ưu tiên -> chọn Id lớn nhất) rồi sinh 1 dòng đại
 /// diện — KHÔNG còn giới hạn chỉ Running như bản LẦN 2 (giải quyết gap "Lot Paused/Completed/Cancelled không tra
 /// cứu được"). KHÔNG hiển thị dòng "chưa có kế hoạch" như <see cref="ProductionReportService"/> (US-21) — chỉ
-/// liệt kê cặp (Line, Đóng thùng) đã từng "Áp dụng" ít nhất 1 lần (loại Draft), không cần placeholder.
+/// liệt kê cặp (Line, Đóng thùng) đã từng "Áp dụng" ít nhất 1 lần (loại Draft), không cần placeholder. Khi có bộ
+/// lọc Lot/Model, đại diện CHỈ được chọn trong các kế hoạch khớp bộ lọc (sửa lỗi 24/12/2026).
 ///
 /// <b>Gộp số thùng/số lượng theo Lot (Quyết định 24/08/2026, cùng tinh thần Quyết định 18/08/2026 ở
 /// <see cref="ProductionReportService"/>/US-21)</b>: 1 Lot có thể có nhiều <see cref="ProductionPlan"/> tại CÙNG
@@ -159,8 +160,13 @@ public class PackingProgressReportService : IPackingProgressReportService
             // ưu tiên PlanStatus Running > Paused > Completed > Cancelled (loại Draft — kế hoạch chưa từng "Áp
             // dụng" chắc chắn chưa có dữ liệu đóng thùng). Nhiều bản ghi cùng mức ưu tiên -> chọn Id lớn nhất (gần
             // nhất, entity không có field thời gian tạo).
+            // AC4 (sửa lỗi 24/12/2026): PHẢI lọc Lot/Model TRƯỚC khi chọn đại diện. 1 Line chạy nhiều Lot nối tiếp —
+            // chọn đại diện trên mọi Lot rồi mới lọc sẽ làm mất dòng của Lot cũ khi Line đang Running Lot khác.
             var representativePlanStage = pairPlanStages
-                .Where(ps => ps.PlanStatus != PlanStatus.Draft)
+                .Where(ps => ps.PlanStatus != PlanStatus.Draft
+                    && plansById.TryGetValue(ps.ProductionPlanId, out var plan)
+                    && (query.Lot == null || plan.Lot == query.Lot)
+                    && (query.Model == null || plan.Model == query.Model))
                 .OrderBy(ps => GetPlanStatusPriority(ps.PlanStatus))
                 .ThenByDescending(ps => ps.Id)
                 .FirstOrDefault();
@@ -170,17 +176,6 @@ public class PackingProgressReportService : IPackingProgressReportService
             }
 
             var representativePlan = plansById[representativePlanStage.ProductionPlanId];
-
-            // AC4: lọc Lot/Model theo kế hoạch đại diện (loại hẳn dòng không khớp, không hiển thị dòng nhiễu).
-            if (query.Lot != null && representativePlan.Lot != query.Lot)
-            {
-                continue;
-            }
-
-            if (query.Model != null && representativePlan.Model != query.Model)
-            {
-                continue;
-            }
 
             // Gộp (SUM) theo Lot — xem remarks: mọi ProductionPlan khác (mọi PlanStatus) cùng (Line, Đóng thùng)
             // này mà cùng Lot với kế hoạch đại diện — KHÔNG đổi dù bản ghi đại diện không còn giới hạn Running.

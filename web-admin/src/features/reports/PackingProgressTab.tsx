@@ -240,14 +240,14 @@ export function PackingProgressTab() {
           allowClear
         >
           {/* AutoComplete (antd v6) không forward autoComplete xuống input bên trong — truyền input tuỳ biến qua children (cùng cách LotReportTab). */}
-          <Input autoComplete="off" placeholder="Nhập (một phần) mã Lot đang đóng thùng cần tra cứu..." />
+          <Input autoComplete="off" placeholder="Nhập (một phần) mã Lot cần tra cứu đóng thùng..." />
         </AutoComplete>
 
         {selectedLot === null && (
           <Alert
             type="info"
             showIcon
-            message="Nhập mã Lot ở ô tìm kiếm phía trên rồi chọn 1 kết quả gợi ý để xem tiến độ đóng thùng. Chỉ gợi ý các Lot đang chạy công đoạn Đóng thùng (trạng thái Running)."
+            message="Nhập mã Lot ở ô tìm kiếm phía trên rồi chọn 1 kết quả gợi ý để xem tiến độ đóng thùng. Gợi ý mọi Lot đã từng chạy công đoạn Đóng thùng (đang chạy, tạm dừng, hoàn thành, đã hủy)."
           />
         )}
 
@@ -289,7 +289,7 @@ export function PackingProgressTab() {
               pagination={false}
               locale={{
                 emptyText: (
-                  <Empty description={`Lot "${selectedLot}" hiện không có kế hoạch nào đang Running tại công đoạn Đóng thùng`} />
+                  <Empty description={`Lot "${selectedLot}" không có dữ liệu kế hoạch tại công đoạn Đóng thùng`} />
                 ),
               }}
               summary={() =>
