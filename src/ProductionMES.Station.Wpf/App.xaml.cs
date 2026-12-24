@@ -211,6 +211,7 @@ public partial class App : Application
         services.AddSingleton<ILabelFilePrinter, LabelFilePrinter>();
         // US-31: tem thiết kế trạm tự vẽ + in (GDI+), canh tem tại trạm.
         services.AddSingleton<IDesignedLabelPrinter, DesignedLabelPrinter>();
+        services.AddSingleton<IReprintCalibrationStore, ReprintCalibrationStore>();
         services.AddSingleton<ITesterLabelCalibrationService, TesterLabelCalibrationService>();
         // US-38/AC6: tem thùng mẫu Thiết kế in trực tiếp (GDI+), dùng chung semaphore in tuần tự trong 1 instance.
         services.AddSingleton<IPackingDesignedLabelPrinter, PackingDesignedLabelPrinter>();
@@ -273,6 +274,8 @@ public partial class App : Application
         services.AddTransient<PackingLabelCalibrationViewModel>();
         services.AddTransient<PackingLabelReprintPage>();
         services.AddTransient<PackingLabelReprintViewModel>();
+        services.AddTransient<TesterLabelReprintPage>();
+        services.AddTransient<TesterLabelReprintViewModel>();
         services.AddTransient<StationConfigPage>();
         services.AddTransient<StationConfigViewModel>();
         services.AddTransient<LoginDialog>();

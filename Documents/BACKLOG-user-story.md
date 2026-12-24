@@ -72,6 +72,7 @@ Quy ước cập nhật bảng này nằm ở `CLAUDE.md` (mục "Theo dõi ti�
 | [US-42](./backlog/US-42-man-hinh-in-lai-tem-thung-cho-to-truong/README.md) | Trang "In lại tem thùng" ở màn hình chính (trạm Đóng thùng): nhập Model + Lot + Số thùng có gợi ý, tìm thùng khớp, xem trước rồi in lại, có log | ✅ Xong | Bổ sung 15/12/2026; 21/12/2026 chuyển lối vào sang MainWindow + gợi ý nhập, có migration `AddPackingLabelReprintLog`. Người giao việc đã deploy + test OK 21/12/2026 | 2026-12-21 |
 | [US-43](./backlog/US-43-chon-cong-com-may-thong-dien-tai-tram/README.md) | Chọn cổng COM máy thông điện ngay trên Trang chủ (cắm sẵn nhiều máy, đổi máy không sửa file/không khởi động lại) | ✅ Xong | Station.Tester + Station.Wpf + test xong (361 + 703 pass). Người giao việc đã test OK 18/12/2026 | 2026-12-18 |
 | [US-44](./backlog/US-44-xoa-ma-tem-loi-in-khoi-log-thong-dien/README.md) | Xoá mã tem lỗi in khỏi log thông điện trên web-admin (OK + NG, cần quyền `TesterLog.Delete`, có lý do, lưu snapshot, không tính vào số lượng/Excel) | 🟡 Một phần | Bổ sung 21/12/2026: thay việc xoá tay `TesterTestLog` + `Scan` trong MySQL; có migration bảng lưu trữ + seed permission. Dev 21/12/2026: backend + web-admin + test xong, chưa chạy migration/E2E trên MySQL thật; điểm mở tem Cancelled bị quét lại | 2026-12-21 |
+| [US-45](./backlog/US-45-in-lai-tem-qr-da-xac-nhan/README.md) | Trang "In lại tem QR" ở Trang chủ mọi trạm: quét tem đã dán bị mất chữ, chọn khổ giấy, in lại đúng mã cũ, bắt buộc quét kiểm tra tem mới, có log | 🟡 Một phần | Server + Station.Wpf + test xong 23/12/2026, không migration; API đã deploy 24/12/2026; chưa cài app trạm, chưa in và quét tem thật | 2026-12-24 |
 
 *(Chi tiết đầy đủ từng story — mô tả, Acceptance Criteria, ghi chú lịch sử triển khai — đã tách sang file riêng trong `Documents/backlog/US-XX-ten-tinh-nang/README.md`, xem quy ước tại `CLAUDE.md` mục "Theo dõi tiến độ backlog". Bảng trên chỉ giữ trạng thái tổng quan.)*
 
@@ -122,6 +123,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 - **US-37** — Khoá máy khi NG — TĐ2 bắt quét tem dây NG, ghi mã tem vào log (🟡 Một phần) → [chi tiết](./backlog/US-37-khoa-may-khi-ng-quet-tem-ng-tai-thong-dien-2/README.md)
 - **US-43** — Chọn cổng COM máy thông điện ngay trên Trang chủ (✅ Xong) → [chi tiết](./backlog/US-43-chon-cong-com-may-thong-dien-tai-tram/README.md)
 - **US-44** — Xoá mã tem lỗi in khỏi log thông điện trên web-admin (🟡 Một phần) → [chi tiết](./backlog/US-44-xoa-ma-tem-loi-in-khoi-log-thong-dien/README.md)
+- **US-45** — Trang "In lại tem QR" cho Tổ trưởng, tem đã dán bị mất chữ (🟡 Một phần) → [chi tiết](./backlog/US-45-in-lai-tem-qr-da-xac-nhan/README.md)
 
 ## 3.5 Nhóm chức năng: Khôi phục trạng thái & chống mất dữ liệu
 
@@ -234,6 +236,7 @@ Luồng mới: **thông điện TRƯỚC, quét QR SAU** (spec: `Documents/spec-
 44. US-42 (Màn hình In lại tem thùng cho Tổ trưởng) — cần US-41 + US-25/US-28/US-38 + ADR-004/ADR-005/ADR-006; permission `PackingLabel.Reprint` + bảng log (có migration); bổ sung 15/12/2026
 45. US-43 (Chọn cổng COM máy thông điện ngay trên Trang chủ) — cần US-11/US-14/US-35; chỉ sửa Station.Tester + Station.Wpf, không đổi server/DB; bổ sung 15/12/2026
 46. US-44 (Xoá mã tem lỗi in khỏi log thông điện) — cần US-29/US-33/US-34/US-36/US-38..42 + ADR-004; permission `TesterLog.Delete` + bảng lưu trữ (có migration); sửa API + web-admin, Station.Wpf không đổi UI; bổ sung 21/12/2026
+47. US-45 (In lại tem QR đã xác nhận) — cần US-29/US-31/US-32/US-44; sửa API + Station.Wpf, không migration; bổ sung 23/12/2026
 
 *Lý do*: US-29 sửa trực tiếp state machine của US-12 và dùng lại cơ chế in tem đã có của đóng thùng (US-28), nên đặt sau cả 2 nhóm. US-30 nhỏ, không phụ thuộc gì ngoài US-05.
 

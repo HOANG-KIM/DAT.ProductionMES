@@ -207,9 +207,10 @@ public class TesterLabelService : ITesterLabelService
     }
 
     public async Task<(byte[] Content, string FileName)> RenderAsync(int workStationId, int labelId, CancellationToken cancellationToken = default)
-    {
-        var tag = await GetOwnTagAsync(workStationId, labelId, cancellationToken);
+        => await RenderTagAsync(await GetOwnTagAsync(workStationId, labelId, cancellationToken), cancellationToken);
 
+    private async Task<(byte[] Content, string FileName)> RenderTagAsync(GeneratedTag tag, CancellationToken cancellationToken)
+    {
         var template = await _unitOfWork.Repository<TesterLabelTemplate>().GetByIdAsync(tag.TemplateId, cancellationToken);
         if (template is { TemplateType: TesterLabelTemplateType.Designed })
         {
@@ -230,8 +231,10 @@ public class TesterLabelService : ITesterLabelService
     }
 
     public async Task<TesterLabelPrintSpecDto> GetPrintSpecAsync(int workStationId, int labelId, CancellationToken cancellationToken = default)
+        => await BuildTagPrintSpecAsync(workStationId, await GetOwnTagAsync(workStationId, labelId, cancellationToken), cancellationToken);
+
+    private async Task<TesterLabelPrintSpecDto> BuildTagPrintSpecAsync(int workStationId, GeneratedTag tag, CancellationToken cancellationToken)
     {
-        var tag = await GetOwnTagAsync(workStationId, labelId, cancellationToken);
         var template = await _unitOfWork.Repository<TesterLabelTemplate>().GetByIdAsync(tag.TemplateId, cancellationToken)
             ?? throw new BusinessRuleException("Template tem đã chọn không còn tồn tại — vào cấu hình tem QR để kiểm tra.");
         return await BuildPrintSpecAsync(workStationId, template, TesterTagCodeBuilder.ToLabelModelText(tag.Model, tag.Revision), tag.TagCode, isTest: false, cancellationToken);
@@ -302,6 +305,129 @@ public class TesterLabelService : ITesterLabelService
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // US-45: in lại tem Đã xác nhận (tem đã dán bị mất chữ) ở trạm bất kỳ
+    // ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>Lý do in lại nằm trong <see cref="TesterEventLog.Detail"/> (500) cùng phần mô tả.</summary>
+    private const int MaxReprintReasonLength = 200;
+
+    public async Task<ConfirmedLabelDto> FindConfirmedAsync(int printWorkStationId, string tagCode, CancellationToken cancellationToken = default)
+    {
+        await EnsureStationExistsAsync(printWorkStationId, cancellationToken);
+
+        var code = (tagCode ?? string.Empty).Trim();
+        if (code.Length == 0)
+        {
+            throw new BusinessRuleException("Chưa quét mã tem.");
+        }
+
+        // Collation MySQL không phân biệt hoa/thường -> so lại nguyên văn. Mã trùng (hiếm) thì ưu tiên tem còn hiệu lực.
+        var tag = (await _unitOfWork.Repository<GeneratedTag>().FindAsync(t => t.TagCode == code, cancellationToken))
+            .Where(t => string.Equals(t.TagCode, code, StringComparison.Ordinal))
+            .OrderByDescending(t => t.Status == GeneratedTagStatus.Confirmed)
+            .ThenByDescending(t => t.Id)
+            .FirstOrDefault()
+            ?? throw new EntityNotFoundException("Không tìm thấy tem này trong hệ thống.");
+        EnsureConfirmed(tag);
+
+        var issuedStation = await _unitOfWork.Repository<WorkStation>().GetByIdAsync(tag.WorkStationId, cancellationToken);
+        return new ConfirmedLabelDto
+        {
+            Id = tag.Id,
+            TagCode = tag.TagCode,
+            SequenceDisplay = TesterTagCodeBuilder.FormatSequence(tag.SequenceNumber),
+            Model = tag.Model,
+            Revision = tag.Revision,
+            Lot = tag.Lot,
+            CreatedAt = tag.CreatedAt,
+            IssuedWorkStationName = issuedStation?.Name ?? $"#{tag.WorkStationId}",
+            PrintCount = tag.PrintCount,
+            PrintSpec = await BuildTagPrintSpecAsync(printWorkStationId, tag, cancellationToken),
+        };
+    }
+
+    public async Task<(byte[] Content, string FileName)> RenderConfirmedAsync(int labelId, CancellationToken cancellationToken = default)
+        => await RenderTagAsync(await GetConfirmedTagAsync(labelId, cancellationToken), cancellationToken);
+
+    public async Task<TesterLabelDto> RecordConfirmedReprintAsync(
+        int printWorkStationId, int labelId, string reason, string printedByUserName, CancellationToken cancellationToken = default)
+    {
+        var trimmedReason = (reason ?? string.Empty).Trim();
+        if (trimmedReason.Length is 0 or > MaxReprintReasonLength)
+        {
+            throw new BusinessRuleException($"Phải nhập lý do in lại (tối đa {MaxReprintReasonLength} ký tự).");
+        }
+
+        EnsureUser(printedByUserName);
+        await EnsureStationExistsAsync(printWorkStationId, cancellationToken);
+        var tag = await GetConfirmedTagAsync(labelId, cancellationToken);
+
+        tag.PrintCount++;
+        _unitOfWork.Repository<GeneratedTag>().Update(tag);
+        await AddEventAsync(
+            TesterEventType.LabelReprinted, printWorkStationId, tag.TagCode, tag.TesterSeq,
+            $"In lại tem đã xác nhận số {TesterTagCodeBuilder.FormatSequence(tag.SequenceNumber)}, lần in thứ {tag.PrintCount}. Lý do: {trimmedReason}",
+            printedByUserName.Trim());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return ToDto(tag, isReused: false);
+    }
+
+    public async Task VerifyConfirmedReprintAsync(
+        int printWorkStationId, int labelId, string scannedTagCode, bool textConfirmed, string verifiedByUserName, CancellationToken cancellationToken = default)
+    {
+        EnsureUser(verifiedByUserName);
+        await EnsureStationExistsAsync(printWorkStationId, cancellationToken);
+        var tag = await GetConfirmedTagAsync(labelId, cancellationToken);
+
+        if (!string.Equals(tag.TagCode, (scannedTagCode ?? string.Empty).Trim(), StringComparison.Ordinal))
+        {
+            throw new BusinessRuleException("SAI TEM — mã quét từ tem mới không khớp tem cần in lại.");
+        }
+
+        if (!textConfirmed)
+        {
+            throw new BusinessRuleException("Chưa xác nhận chữ trên tem mới rõ và đúng.");
+        }
+
+        await AddEventAsync(
+            TesterEventType.LabelReprintVerified, printWorkStationId, tag.TagCode, tag.TesterSeq,
+            $"Đã kiểm tra tem in lại số {TesterTagCodeBuilder.FormatSequence(tag.SequenceNumber)}, lần in thứ {tag.PrintCount}: mã khớp, chữ rõ",
+            verifiedByUserName.Trim());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<GeneratedTag> GetConfirmedTagAsync(int labelId, CancellationToken cancellationToken)
+    {
+        var tag = await _unitOfWork.Repository<GeneratedTag>().GetByIdAsync(labelId, cancellationToken)
+            ?? throw new EntityNotFoundException($"Không tìm thấy tem với Id = {labelId}.");
+        EnsureConfirmed(tag);
+        return tag;
+    }
+
+    private static void EnsureConfirmed(GeneratedTag tag)
+    {
+        switch (tag.Status)
+        {
+            case GeneratedTagStatus.Pending:
+                throw new BusinessRuleException("Tem này đang Chờ dán — dùng nút \"IN LẠI\" trên Andon của trạm thông điện đã cấp tem.");
+            case GeneratedTagStatus.Cancelled:
+                throw new BusinessRuleException("Tem này đã bị hủy — không in lại được.");
+        }
+    }
+
+    private static void EnsureUser(string userName)
+    {
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            throw new BusinessRuleException("Thiếu thông tin người in (yêu cầu đăng nhập Tổ trưởng hợp lệ).");
+        }
+    }
+
+    private async Task EnsureStationExistsAsync(int workStationId, CancellationToken cancellationToken)
+        => _ = await _unitOfWork.Repository<WorkStation>().GetByIdAsync(workStationId, cancellationToken)
+            ?? throw new EntityNotFoundException($"Không tìm thấy trạm làm việc với Id = {workStationId}.");
 
     // ---------------------------------------------------------------------------------------------------------
 

@@ -135,6 +135,56 @@ public class TesterLabelApiClient : ApiClientBase, ITesterLabelApiClient
         return await SendWithSupervisorAsync(request, supervisorAccessToken, cancellationToken);
     }
 
+    public async Task<ConfirmedLabelDto> FindConfirmedAsync(string tagCode, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get, $"{BasePath}/confirmed?workStationId={_options.WorkStationId}&tagCode={Uri.EscapeDataString(tagCode)}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+        return await SendAsync<ConfirmedLabelDto>(request, cancellationToken);
+    }
+
+    public async Task DownloadConfirmedFileAsync(int labelId, string destinationFilePath, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{BasePath}/confirmed/{labelId}/file");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+        using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await ToApiExceptionAsync(response, cancellationToken);
+        }
+
+        await using var httpStream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using var fileStream = new FileStream(destinationFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
+        await httpStream.CopyToAsync(fileStream, cancellationToken);
+    }
+
+    public async Task<TesterLabelDto> RecordConfirmedReprintAsync(int labelId, string reason, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var body = new RecordConfirmedReprintRequest { WorkStationId = _options.WorkStationId, Reason = reason };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/confirmed/{labelId}/reprints")
+        {
+            Content = JsonContent.Create(body, options: JsonDefaults.Options),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+        return await SendAsync<TesterLabelDto>(request, cancellationToken);
+    }
+
+    public async Task VerifyConfirmedReprintAsync(
+        int labelId, string scannedTagCode, bool textConfirmed, string supervisorAccessToken, CancellationToken cancellationToken = default)
+    {
+        var body = new VerifyConfirmedReprintRequest { WorkStationId = _options.WorkStationId, ScannedTagCode = scannedTagCode, TextConfirmed = textConfirmed };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BasePath}/confirmed/{labelId}/verifications")
+        {
+            Content = JsonContent.Create(body, options: JsonDefaults.Options),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", supervisorAccessToken);
+        using var response = await HttpClient.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await ToApiExceptionAsync(response, cancellationToken);
+        }
+    }
+
     private async Task<TesterLabelDto> SendWithSupervisorAsync(HttpRequestMessage request, string supervisorAccessToken, CancellationToken cancellationToken)
     {
         // Ghi đè header Authorization của StationApiKeyHandler bằng Bearer Tổ trưởng cho riêng request này (cùng TesterApiClient.SetEnabledAsync).

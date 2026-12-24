@@ -39,4 +39,16 @@ public interface ITesterLabelApiClient
 
     /// <summary>AC17: cấp tem in tay ở Bypass (Bearer Tổ trưởng + <c>TesterLabel.ManualPrint</c>, duyệt từng tem).</summary>
     Task<TesterLabelDto> IssueManualAsync(string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45: tìm tem Đã xác nhận theo mã QR (mọi trạm cấp). Các lệnh US-45 đều cần Bearer Tổ trưởng + <c>TesterLabel.Reprint</c>.</summary>
+    Task<ConfirmedLabelDto> FindConfirmedAsync(string tagCode, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45/AC10: tải file .xlsx của tem Đã xác nhận (template Excel).</summary>
+    Task DownloadConfirmedFileAsync(int labelId, string destinationFilePath, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45/AC13: ghi nhận đã in lại — gọi SAU khi gửi lệnh in thành công.</summary>
+    Task<TesterLabelDto> RecordConfirmedReprintAsync(int labelId, string reason, string supervisorAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-45/AC12: ghi nhận đã kiểm tra tem mới.</summary>
+    Task VerifyConfirmedReprintAsync(int labelId, string scannedTagCode, bool textConfirmed, string supervisorAccessToken, CancellationToken cancellationToken = default);
 }

@@ -59,6 +59,15 @@ public partial class HomePage : Page
         }
     }
 
+    /// <summary>US-45: đăng nhập 1 lần theo phiên như các tile khác; trang tự hỏi lại nếu thiếu <c>TesterLabel.Reprint</c>.</summary>
+    private void TesterLabelReprintTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (RequireAuth())
+        {
+            ((MainWindow)Window.GetWindow(this)!).NavigateToTesterLabelReprint();
+        }
+    }
+
     private void PlanSettingsTile_Click(object sender, RoutedEventArgs e)
     {
         if (RequireAuth())

@@ -59,4 +59,7 @@ public enum TesterEventType
 
     /// <summary>NG_TAG_SKIPPED — Tổ trưởng "Bỏ qua quét tem" NG ở thông điện lần 2 (US-37 AC6), kèm người duyệt.</summary>
     NgTagSkipped = 17,
+
+    /// <summary>LABEL_REPRINT_VERIFIED — Tổ trưởng đã quét đúng mã + xác nhận chữ trên tem vừa in lại (US-45 AC12). Lần in lại không có dòng này đi kèm = chưa kiểm tra.</summary>
+    LabelReprintVerified = 18,
 }
