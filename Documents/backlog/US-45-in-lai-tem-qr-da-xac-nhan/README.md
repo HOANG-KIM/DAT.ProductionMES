@@ -94,3 +94,6 @@
 #### 2026-12-24 (claude, deploy API lên VM)
 - **Api:** deploy `62bfec8-dirty` (code US-45 chưa commit), không có migration; `/health` Healthy, endpoint `tester/labels/confirmed` trả 401 khi chưa đăng nhập.
 - **Còn thiếu / lý do giữ 🟡:** chưa cài app trạm bản US-45; chưa in và quét tem thật.
+
+#### 2026-12-24 (claude, hoàn tất)
+- **Kiểm thử thực tế:** người giao việc xác nhận đã test và chạy OK trên production; chuyển trạng thái sang ✅ Xong.
