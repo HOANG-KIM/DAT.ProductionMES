@@ -25,14 +25,16 @@ public class TesterController : ControllerBase
     private readonly ITesterGoldenService _testerGoldenService;
     private readonly ITesterLogExportService _testerLogExportService;
     private readonly ITesterLogDeletionService _testerLogDeletionService;
+    private readonly IFirstArticleService _firstArticleService;
 
-    public TesterController(ITesterStationService testerStationService, ITesterLogService testerLogService, ITesterGoldenService testerGoldenService, ITesterLogExportService testerLogExportService, ITesterLogDeletionService testerLogDeletionService)
+    public TesterController(ITesterStationService testerStationService, ITesterLogService testerLogService, ITesterGoldenService testerGoldenService, ITesterLogExportService testerLogExportService, ITesterLogDeletionService testerLogDeletionService, IFirstArticleService firstArticleService)
     {
         _testerStationService = testerStationService;
         _testerLogService = testerLogService;
         _testerGoldenService = testerGoldenService;
         _testerLogExportService = testerLogExportService;
         _testerLogDeletionService = testerLogDeletionService;
+        _firstArticleService = firstArticleService;
     }
 
     /// <summary>
@@ -300,6 +302,47 @@ public class TesterController : ControllerBase
         var state = await _testerGoldenService.ConfirmAsync(request.WorkStationId, request.GoldenCrc, userId, userName, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, state);
     }
+
+    /// <summary>US-46: trạm đọc trạng thái hàng mẫu (sợi đầu tiên) của kế hoạch đang chạy. WorkStationId lấy từ claim API key.</summary>
+    [HttpGet("first-article")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<FirstArticleStateDto>> GetFirstArticle(CancellationToken cancellationToken)
+        => TryGetStationId(out var workStationId)
+            ? Ok(await _firstArticleService.GetStateAsync(workStationId, cancellationToken))
+            : Unauthorized();
+
+    /// <summary>US-46: QC xác nhận sợi đầu tiên OK — Bearer của lần đăng nhập này + <c>FirstArticle.Confirm</c>, người xác nhận lấy từ claim.</summary>
+    [HttpPost("first-article/confirm")]
+    [Authorize(Policy = PermissionPolicies.FirstArticleConfirm)]
+    public async Task<ActionResult<FirstArticleStateDto>> ConfirmFirstArticle([FromBody] FirstArticleActionRequest request, CancellationToken cancellationToken)
+    {
+        var userName = User.FindFirst(ClaimTypes.Name)?.Value;
+        if (!int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) || string.IsNullOrWhiteSpace(userName))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await _firstArticleService.ConfirmOkAsync(request.WorkStationId, request.TagCode, userId, userName, cancellationToken));
+    }
+
+    /// <summary>US-46: sợi đầu tiên NG — không cần đăng nhập, phải thông điện lại. WorkStationId lấy từ claim API key.</summary>
+    [HttpPost("first-article/ng")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<FirstArticleStateDto>> MarkFirstArticleNg([FromBody] FirstArticleActionRequest request, CancellationToken cancellationToken)
+        => TryGetStationId(out var workStationId)
+            ? Ok(await _firstArticleService.MarkNgAsync(workStationId, request.TagCode, cancellationToken))
+            : Unauthorized();
+
+    /// <summary>US-46: đã quét đúng tem sau khi QC xác nhận — lưu hàng mẫu, không tạo Scan. WorkStationId lấy từ claim API key.</summary>
+    [HttpPost("first-article/save")]
+    [Authorize(AuthenticationSchemes = StationApiKeyDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<FirstArticleStateDto>> SaveFirstArticle([FromBody] FirstArticleActionRequest request, CancellationToken cancellationToken)
+        => TryGetStationId(out var workStationId)
+            ? Ok(await _firstArticleService.SaveSampleAsync(workStationId, request.TagCode, cancellationToken))
+            : Unauthorized();
+
+    private bool TryGetStationId(out int workStationId)
+        => int.TryParse(User.FindFirst(StationApiKeyDefaults.WorkStationIdClaimType)?.Value, out workStationId);
     /// <summary>
     /// US-11 AC4/AC5: đổi công tắc "Đang sử dụng máy thông điện" — người duyệt lấy từ claim Bearer (không tin body).
     /// Trạm không có máy / thiếu lý do -> 409 / 400, công tắc giữ nguyên, không ghi log.

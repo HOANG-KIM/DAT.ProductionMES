@@ -53,6 +53,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ITesterLogService, TesterLogService>();
         services.AddScoped<ITesterLogDeletionService, TesterLogDeletionService>();
         services.AddScoped<ITesterGoldenService, TesterGoldenService>();
+        services.AddScoped<IFirstArticleService, FirstArticleService>();
         services.AddScoped<ITesterLogExportService, TesterLogExportService>();
         services.AddScoped<IQrLabelConfigService, QrLabelConfigService>();
         services.AddScoped<IReworkUnlockService, ReworkUnlockService>();

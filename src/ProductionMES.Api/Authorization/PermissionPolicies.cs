@@ -122,4 +122,7 @@ public static class PermissionPolicies
 
     // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch — Supervisor/Admin/Manager.
     public const string TesterGoldenConfirm = "TesterGolden.Confirm";
+
+    // US-46: QC xác nhận sợi đầu tiên của kế hoạch — Supervisor/Admin/Manager.
+    public const string FirstArticleConfirm = "FirstArticle.Confirm";
 }

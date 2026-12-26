@@ -147,6 +147,8 @@ Khi nhận 1 lượt scan, hệ thống thực hiện tuần tự:
 2. **Kiểm tra đã qua công đoạn liền trước hay chưa** (theo trình tự cấu hình **của Line** ở FR-03 — "liền trước" suy ra từ trình tự của đúng Line nơi đang scan), việc tra cứu "đã qua chưa" thì trên toàn hệ thống (không giới hạn theo Line, vì công đoạn trước có thể đã thực hiện ở Line khác) → nếu chưa, từ chối và nêu rõ tên công đoạn còn thiếu.
 3. Nếu qua cả 2 bước kiểm tra → ghi nhận lượt scan là hợp lệ (OK).
 
+*(Bổ sung 26/12/2026, US-47)* **Trước bước 1**, kiểm tra đúng Model: tem SELIM (bắt đầu bằng `LQ`) có mã sản phẩm khác Model của kế hoạch đang chạy → từ chối, báo "SAI MODEL". Áp dụng ở mọi công đoạn; tem không bắt đầu bằng `LQ` thì bỏ qua; không kiểm tra Lot.
+
 > **Ví dụ minh họa rule đã thống nhất**: Tem A đã "Lắp ráp" ở Line 1 → không thể "Lắp ráp" lại ở Line 2/3 (kể cả Line 1 lần 2). Nhưng tem A có thể "Thông điện" ở Line 2 hoặc Line 3 bình thường, dù trước đó lắp ráp ở Line 1.
 
 **FR-09 — Hiển thị số lượng và chỉ số âm/dương**
@@ -438,6 +440,10 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 - Tại Trang chủ của mọi trạm, Tổ trưởng (permission `TesterLabel.Reprint`, đăng nhập một lần theo phiên) quét tem QR bị mất chữ/mờ/rách để in lại đúng mã cũ, kể cả tem do trạm khác cấp hoặc kế hoạch đã Completed.
 - In ra máy in mặc định, chọn được khổ giấy (tự chọn sẵn khổ khớp mẫu tem). In xong bắt buộc quét tem mới khớp mã ban đầu và xác nhận chữ in rõ mới hoàn tất. Không cấp số mới, không đổi `Scan`/sản lượng/thùng; mỗi lần in lại có lý do và ghi log. Chi tiết: US-45.
 
+**FR-40 — QC xác nhận sợi đầu tiên tại Thông điện 1** *(bổ sung 24/12/2026)*
+- Mỗi kế hoạch, sợi đầu tiên thông điện OK tại Thông điện 1 được in tem nhưng CHƯA dán/quét; trạm khóa chờ QC kiểm tra. OK: Tổ trưởng (QC) đăng nhập xác nhận, sau đó dán + quét đúng tem để lưu làm **hàng mẫu** rồi mới chạy tiếp. NG: không cần đăng nhập, thông điện lại thì tự in lại tem cùng số với mã QR mới, QC kiểm tra lại.
+- Hàng mẫu lấy số thứ tự bình thường của Lot, không tạo `Scan`, không tính sản lượng, không đi tiếp công đoạn sau, không có trong file log gửi khách. Chi tiết: US-46.
+
 ---
 
 ## 4. YÊU CẦU PHI CHỨC NĂNG
@@ -508,6 +514,8 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 29. **In lại tem thùng** (FR-37/FR-38, chốt 15/12/2026): tem thùng luôn in lại được từ snapshot của thùng, không phụ thuộc trạng thái kế hoạch — việc kế hoạch tự Completed khi đủ số lượng không làm mất khả năng in lại. Chỉ in lại thùng đã đóng xong có thật trong dữ liệu (tìm theo Model + Lot + Số thùng), không in tem tự do. Mọi lần in lại đều ghi log.
 30. **Xoá log thông điện có kiểm soát** (US-44, chốt 21/12/2026) — **ngoại lệ có kiểm soát** của quy tắc "mọi lượt scan đều lưu lịch sử, không có scan biến mất" (quy tắc 6/21): người có quyền `TesterLog.Delete` (mặc định **chỉ Admin**) được xoá dòng log thông điện (OK/NG, kèm `Scan` liên kết) của tem in lỗi khỏi sản lượng, **bắt buộc có lý do** (tự do, ≤200 ký tự). Không xoá mềm: snapshot dòng log + `Scan` được chép sang bảng lưu trữ `TesterLogDeletion` (kèm người xoá, thời điểm, lý do) rồi xoá khỏi bảng gốc trong cùng 1 giao dịch (all-or-nothing) — nên số OK/NG, Andon, báo cáo, Excel nội bộ + gửi khách đều không còn tính. Bảng lưu trữ chỉ để truy vết (xem ở mục menu riêng "Lịch sử xoá log thông điện", `TesterLogDeletion.View`, mặc định chỉ Admin), không dùng để đếm/xuất, không có API phục hồi. Chặn xoá khi tem đã quét ở công đoạn đứng sau (phải xoá từ công đoạn sau về trước; công đoạn thường đứng sau thông điện chưa hỗ trợ) hoặc đã vào thùng. `GeneratedTag` chuyển `Cancelled`, `LotTagCounter` không giảm (Lot chấp nhận nhảy số). Lot/kế hoạch đã Completed vẫn xoá được.
 31. **In lại tem QR đã xác nhận** (FR-39/US-45, chốt 23/12/2026): in ở trạm nào cũng được, luôn cùng mã, chỉ với tem Đã xác nhận có thật trong hệ thống; tem Đã hủy không in lại được. Tổ trưởng đăng nhập một lần theo phiên; quy định duyệt từng lần của FR-29 chỉ áp dụng cho tem Chờ dán trên Andon.
+32. **Hàng mẫu sợi đầu tiên** (FR-40/US-46, chốt 24/12/2026): 1 lần cho mỗi kế hoạch, không làm lại khi tạm dừng/chạy lại hay cài lại mẫu trên máy. Chưa được QC (= Tổ trưởng) xác nhận OK thì Thông điện 1 không cấp tem mới, không lưu `Scan`. Hàng mẫu không bao giờ tính vào số lượng đã chạy. NG làm lại vẫn dùng đúng số thứ tự đó (mã QR mới), không bỏ trống số.
+33. **Chặn quét tem sai Model** (FR-08/US-47, chốt 26/12/2026): so mã sản phẩm trong tem SELIM với Model của kế hoạch ở mọi công đoạn. Không so Lot, nên 2 Lot cùng Model quét lẫn nhau vẫn không bị phát hiện.
 
 **Bổ sung 19/08/2026**: `Scan` snapshot thêm `OperatorNames` (Tên nhân viên vận hành, free-text — xem mục 8.1 "Trường Tên nhân viên") theo đúng cơ chế snapshot trên, nhưng field này **KHÔNG** thuộc nhóm bị khóa tuyệt đối — Tổ trưởng vẫn sửa người vận hành của từng công đoạn (cặp Kế hoạch-Công đoạn, quy tắc 28), nếu đã có scan thì cần xác nhận, (không phải dữ liệu định danh lô hàng như Customer/Model/Lot/Revision), giống cách Số lượng/Takt time được sửa: việc sửa sau này không ảnh hưởng snapshot đã lưu ở các lượt scan trước đó. Từ 14/12/2026 giá trị này theo từng công đoạn, không còn dùng chung cả kế hoạch.
 
@@ -588,6 +596,9 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 | AC-63 | Xoá dòng của tem đã có Scan ở công đoạn đứng sau / tem đã vào thùng; hoặc người không có `TesterLog.Delete` | 409 (ghi rõ công đoạn/thùng, không đổi dữ liệu) / 403; xoá cả TĐ2 + TĐ1 trong cùng 1 lần thì được (US-44) |
 | AC-64 | Tổ trưởng ở trạm bất kỳ quét tem đã xác nhận (do trạm khác cấp), chọn khổ giấy đúng, bấm In lại | In 1 tem cùng mã, cùng Model/Revision; tăng số lần in, có log kèm lý do và trạm in; không đổi `Scan`/sản lượng/thùng (FR-39) |
 | AC-65 | Quét tem Đã hủy / Chờ dán / không có trong hệ thống; hoặc chọn khổ giấy không khớp mẫu tem | Không in, báo đúng lý do; khổ không khớp thì cảnh báo và chỉ in khi Tổ trưởng xác nhận (FR-39) |
+| AC-66 | Kế hoạch mới 100 sợi, sợi đầu thông điện OK, đã in tem | Trạm khóa "CHỜ QC", ACTUAL = 0, không cấp tem mới, không cho quét; Tổ trưởng xác nhận OK, dán + quét đúng tem thì chạy tiếp, đủ 100 sợi không kể mẫu mới Completed (FR-40) |
+| AC-67 | Bấm "NG — LÀM LẠI" ở sợi đầu tiên | Không hỏi đăng nhập/lý do; sợi OK kế tiếp tự in tem cùng số, mã mới và lại Chờ QC; tem cũ báo "SAI TEM" (FR-40) |
+| AC-68 | Quét tem hàng mẫu ở công đoạn sau; xuất log gửi khách | Từ chối "Tem hàng mẫu"; file khách không có dòng hàng mẫu, log nội bộ có và ghi "Hàng mẫu" (FR-40) |
 
 ---
 
@@ -629,6 +640,7 @@ nghiệp vụ; đã chốt với Ban quản lý)*
 - **Bổ sung 11/12/2026 — Double Inspection + Circuit Test LOG DATA (FR-33 → FR-36)**, chốt với người giao việc qua 6 vòng (có duyệt dữ liệu mẫu end-to-end): TĐ2 là công đoạn/trạm/máy riêng sau TĐ1, không in tem; từ chối tại TĐ2 không lưu lịch sử, App tự DISCARD; Bypass giữ cơ chế cũ cho cả TĐ1/TĐ2, không đưa vào file khách; người giao việc **tự sửa firmware** để gửi NG + `NETS` (chỉ đo thông/không thông, dây không linh kiện) + `#GOLDEN`; mỗi kết quả máy 1 dòng log OK/NG/REJECTED, NG không có mã tem (chấp nhận), có cột nhân viên; mất kết nối thì máy vẫn chạy, không có log; không dùng Scan NG/Rework ở trạm thông điện (tạm thời); mẫu chuẩn do Tổ trưởng xác nhận khi Áp dụng kế hoạch (không gắn cố định với Model); xuất Excel tiếng Anh theo Lot, không FPY, không REJECTED. Ngoại quan lần 2 chỉ đánh dấu vật lý. Xem US-33 → US-36.
 - **Bổ sung 14/12/2026 — Người vận hành theo công đoạn (US-39)**: sửa người vận hành ở trạm Thông điện 2/Đóng thùng làm đổi cả công đoạn Thông điện vì dùng chung ở cấp kế hoạch. Chốt: chuyển xuống cặp (Kế hoạch, Công đoạn); migration sao chép giá trị cũ cho mọi công đoạn của kế hoạch; snapshot Scan/log thông điện/Andon/tem đóng thùng theo công đoạn; lịch sử cũ giữ nguyên. Xem mục 6 quy tắc 28, US-39.
 - **Bổ sung 15/12/2026 — In lại tem thùng (FR-37/FR-38)**: sự cố Lot 900 đóng đủ, kế hoạch tự Completed, tem thùng cuối in lỗi, mở lại app thì mất nút In lại. Chốt: giữ nguyên việc tự Completed kế hoạch; nút In lại nhanh lấy thùng gần nhất của chính trạm khi không còn kế hoạch Running; thêm chức năng Tổ trưởng nhập Model + Lot + Số thùng để in lại thùng bất kỳ (permission `PackingLabel.Reprint`, số bản 1–5, lý do không bắt buộc, ghi log). Xem mục 6 quy tắc 29, US-41/US-42.
+- **Bổ sung 24/12/2026 — QC xác nhận sợi đầu tiên (FR-40)**: QC vẫn là vai trò Tổ trưởng; 1 lần cho mỗi kế hoạch, cài lại mẫu không cần QC xác nhận lại; QC xác nhận trước khi dán + quét tem; NG không cần đăng nhập, thông điện lại in lại tem cùng số; tem mẫu lấy số bình thường của Lot; file log gửi SELIM không có hàng mẫu.
 
 ### 8.2 Còn cần xác nhận trước khi phát triển
 

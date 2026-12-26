@@ -9,6 +9,10 @@ public sealed class FakeLabelGateway : ITesterLabelGateway
 
     public Func<TesterLabel, Task> OnPrint { get; set; } = _ => Task.CompletedTask;
 
+    public Func<int, TesterLabel> OnRegister { get; set; } = id => new TesterLabel(id, "QR-0131", "0131", 1, false);
+
+    public Func<int, TesterLabel>? OnCountReprint { get; set; }
+
     public List<TesterLabelIssue> Issues { get; } = new();
 
     public List<TesterLabel> Printed { get; } = new();
@@ -40,12 +44,12 @@ public sealed class FakeLabelGateway : ITesterLabelGateway
     public Task<TesterLabel> RegisterPrintedAsync(int labelId, CancellationToken cancellationToken)
     {
         Registered.Add(labelId);
-        return Task.FromResult(new TesterLabel(labelId, "QR-0131", "0131", 1, false));
+        return Task.FromResult(OnRegister(labelId));
     }
 
     public Task<TesterLabel> CountReprintAsync(int labelId, string approverAccessToken, CancellationToken cancellationToken)
     {
         Reprints.Add((labelId, approverAccessToken));
-        return Task.FromResult(new TesterLabel(labelId, "QR-0131", "0131", ReprintsAfterCount, false));
+        return Task.FromResult(OnCountReprint?.Invoke(labelId) ?? new TesterLabel(labelId, "QR-0131", "0131", ReprintsAfterCount, false));
     }
 }

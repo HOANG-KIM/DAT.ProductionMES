@@ -180,6 +180,8 @@ public static class DbSeeder
             (PermissionResource.TesterLogDeletion, PermissionAction.View),
             // US-35: xác nhận mẫu chuẩn khi áp dụng kế hoạch — Admin/Supervisor/Manager.
             (PermissionResource.TesterGolden, PermissionAction.Confirm),
+            // US-46: QC xác nhận sợi đầu tiên của kế hoạch — Admin/Supervisor/Manager.
+            (PermissionResource.FirstArticle, PermissionAction.Confirm),
 
             // US-38: thiết kế mẫu tem đóng thùng + chỉnh lệch in tem thùng theo trạm — Admin + Tổ trưởng (cấp 1 lần khi tạo).
             (PermissionResource.PackingLabelTemplate, PermissionAction.Design),
@@ -222,6 +224,7 @@ public static class DbSeeder
                 || (p.Resource == PermissionResource.TesterLabel && p.Action == PermissionAction.Calibrate)
                 || (p.Resource == PermissionResource.TesterLog && p.Action != PermissionAction.Delete)
                 || p.Resource == PermissionResource.TesterGolden
+                || p.Resource == PermissionResource.FirstArticle
                 || p.Resource == PermissionResource.PackingLabelTemplate || p.Resource == PermissionResource.PackingLabel);
             rolePermissions.AddRange(newSupervisorPermissions.Select(p => new RolePermission { Role = UserRole.Supervisor, PermissionId = p.Id }));
 
@@ -236,7 +239,8 @@ public static class DbSeeder
                 (p.Resource == PermissionResource.Scan && p.Action != PermissionAction.ReworkUnlock)
                 || p.Resource == PermissionResource.Report
                 || (p.Resource == PermissionResource.TesterLog && p.Action != PermissionAction.Delete)
-                || p.Resource == PermissionResource.TesterGolden);
+                || p.Resource == PermissionResource.TesterGolden
+                || p.Resource == PermissionResource.FirstArticle);
             rolePermissions.AddRange(newManagerPermissions.Select(p => new RolePermission { Role = UserRole.Manager, PermissionId = p.Id }));
 
             // Operator: không permission nào (khớp thực tế hiện tại — chưa endpoint nào cho phép role này).

@@ -65,7 +65,8 @@ public class TesterLogDeletionService : ITesterLogDeletionService
             ? new List<Scan>()
             : (await _unitOfWork.Repository<Scan>().FindAsync(s => scanIds.Contains(s.Id), cancellationToken)).ToList();
 
-        var violations = new List<string>();
+        var violations = logs.Where(l => l.IsSample)
+            .Select(l => $"Tem {l.TagCode} là hàng mẫu — không xoá được.").ToList(); // US-46 AC12
         await CheckPackedAsync(scans, violations, cancellationToken);
         await CheckLaterStagesAsync(logs, scans, scanIds, ids, violations, cancellationToken);
 

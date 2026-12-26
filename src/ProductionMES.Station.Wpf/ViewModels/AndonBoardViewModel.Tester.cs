@@ -128,6 +128,7 @@ public partial class AndonBoardViewModel
         {
             // US-35: quay lại Andon từ màn hình Tổ trưởng (có thể vừa Áp dụng lại kế hoạch) -> đọc lại xác nhận mẫu chuẩn.
             _tester.RefreshGoldenConfirmation();
+            _ = RefreshFirstArticleAsync();
         }
     }
 
@@ -275,6 +276,7 @@ public partial class AndonBoardViewModel
         _tester.Changed += OnTesterChanged;
         _tester.NoticeRaised += OnTesterNotice;
         _tester.ScanSaved += OnTesterScanSaved;
+        _firstArticle.Changed += SyncTesterState;
 
         // US-34 AC5: chưa có kế hoạch Running -> controller tự #DISCARD kết quả OK và không ghi log. Trước lần tải Andon đầu
         // tiên coi như có kế hoạch (HasActivePlan mặc định false chỉ là giá trị khởi tạo).
@@ -318,6 +320,7 @@ public partial class AndonBoardViewModel
 
             ApplyTesterModeState(state.UseArduino, state.TesterEnabled);
             TesterModeError = string.Empty;
+            await RefreshFirstArticleAsync();
             if (HasTesterMachine && !IsTesterActive)
             {
                 // US-29 AC15/AC18: Bypass — đọc lại tem Chờ dán định kỳ (Active thì đọc khi về Ready).
@@ -418,6 +421,7 @@ public partial class AndonBoardViewModel
         TesterMachineInfo = active ? BuildMachineInfo() : string.Empty;
         CanDiscardTesterResult = active && _tester.CanDiscard;
         CanRetryTesterSave = active && _tester.CanRetrySave;
+        SyncFirstArticleState();
         SyncTesterLabelState();
     }
 

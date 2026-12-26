@@ -144,6 +144,9 @@ public class TesterTestLogDto
     public DateTime EndedAtUtc { get; set; }
 
     public int? ScanId { get; set; }
+
+    /// <summary>US-46: hàng mẫu — không tính số lượng.</summary>
+    public bool IsSample { get; set; }
 }
 
 /// <summary>Chi tiết 1 dòng log: kèm mẫu chuẩn để đặt cạnh NETS đo được (US-34 AC6).</summary>
@@ -153,6 +156,11 @@ public class TesterTestLogDetailDto : TesterTestLogDto
     public string? GoldenNets { get; set; }
 
     public int? GoldenPins { get; set; }
+
+    /// <summary>US-46/AC11: QC đã xác nhận hàng mẫu này OK; null nếu dòng không phải hàng mẫu.</summary>
+    public string? QcConfirmedByUserName { get; set; }
+
+    public DateTime? QcConfirmedAtUtc { get; set; }
 }
 
 /// <summary>Bộ lọc danh sách log thông điện (US-34 AC6) — mọi field tùy chọn, kết hợp AND.</summary>

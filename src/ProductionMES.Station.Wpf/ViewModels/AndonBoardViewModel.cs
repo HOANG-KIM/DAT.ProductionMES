@@ -69,6 +69,7 @@ public partial class AndonBoardViewModel : ObservableObject
     // US-11/US-12/US-14: máy thông điện ESP32 (xem AndonBoardViewModel.Tester.cs).
     private readonly ITesterApiClient _testerApiClient;
     private readonly TesterStationController _tester;
+    private readonly FirstArticleGate _firstArticle;
 
     /// <summary>
     /// US-27 AC3/AC5: kết quả (chưa lưu) của lượt scan bị hệ thống tự động từ chối đang hiển thị banner Lưu/Thoát
@@ -420,10 +421,12 @@ public partial class AndonBoardViewModel : ObservableObject
         IPackingBoxApiClient packingBoxApiClient, IPackingLabelPrintService packingLabelPrintService,
         IServiceProvider serviceProvider, StationOptions options,
         ITesterApiClient testerApiClient, TesterStationController tester,
-        ITesterLabelApiClient testerLabelApiClient, ITesterLabelGateway testerLabelGateway)
+        ITesterLabelApiClient testerLabelApiClient, ITesterLabelGateway testerLabelGateway,
+        FirstArticleGate firstArticle)
     {
         _testerApiClient = testerApiClient;
         _tester = tester;
+        _firstArticle = firstArticle;
         _testerLabelApiClient = testerLabelApiClient;
         _testerLabelGateway = testerLabelGateway;
         _scanApiClient = scanApiClient;
@@ -869,6 +872,7 @@ public partial class AndonBoardViewModel : ObservableObject
             // US-35: kế hoạch đổi (Áp dụng/Tạm dừng) -> đọc lại xác nhận mẫu chuẩn từ server.
             _lastBoardPlanKey = planKey;
             _tester.RefreshGoldenConfirmation();
+            _ = RefreshFirstArticleAsync();
         }
 
         HasActivePlan = board.HasActivePlan;
@@ -968,6 +972,13 @@ public partial class AndonBoardViewModel : ObservableObject
         if (IsTesterModeUnknown)
         {
             ShowErrorBanner(tagCode, "Không xác định được chế độ máy thông điện — chưa nhận mã quét. Đang thử đọc lại trạng thái từ server.");
+            return;
+        }
+
+        // US-46: đang chờ QC / chờ quét tem hàng mẫu -> mã quét chỉ dành cho hàng mẫu, cả khi máy BẬT lẫn Bypass.
+        if (IsFirstArticleBlocking)
+        {
+            await HandleFirstArticleScanAsync(tagCode);
             return;
         }
 

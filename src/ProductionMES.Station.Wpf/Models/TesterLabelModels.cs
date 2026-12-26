@@ -6,6 +6,9 @@ public enum GeneratedTagStatus
     Pending,
     Confirmed,
     Cancelled,
+
+    /// <summary>US-46: tem hàng mẫu.</summary>
+    Sample,
 }
 
 /// <summary>Mirror JSON của <c>TesterLabelDto</c> phía backend (US-29).</summary>
@@ -40,6 +43,9 @@ public class TesterLabelDto
     public bool TestStartEstimated { get; set; }
 
     public bool IsReused { get; set; }
+
+    /// <summary>US-46: tem hàng mẫu (sợi đầu tiên của kế hoạch).</summary>
+    public bool IsSample { get; set; }
 }
 
 /// <summary>Mirror <c>IssueTesterLabelRequest</c> (US-29/AC10).</summary>
@@ -54,6 +60,12 @@ public class IssueTesterLabelRequest
     public DateTime? TestStartedAt { get; set; }
 
     public DateTime TestEndedAt { get; set; }
+
+    public string? GoldenCrc { get; set; }
+
+    public string? Nets { get; set; }
+
+    public string? FirmwareVersion { get; set; }
 }
 
 /// <summary>Mirror <c>TesterLabelApprovalRequest</c>.</summary>

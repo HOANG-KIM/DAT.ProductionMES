@@ -29,6 +29,7 @@ public sealed class TesterStationController : IDisposable
     private readonly ITesterLog _log;
     private readonly Func<DateTime> _now;
     private readonly ITesterLabelGateway? _labels;
+    private readonly FirstArticleGate? _firstArticle;
 
     private TesterState _state = TesterState.Stopped;
     private HeldResult? _held;
@@ -73,7 +74,8 @@ public sealed class TesterStationController : IDisposable
         TesterOptions options,
         ITesterLog log,
         Func<DateTime>? now = null,
-        ITesterLabelGateway? labels = null)
+        ITesterLabelGateway? labels = null,
+        FirstArticleGate? firstArticle = null)
     {
         _link = link;
         _api = api;
@@ -83,6 +85,11 @@ public sealed class TesterStationController : IDisposable
         _log = log;
         _now = now ?? (() => DateTime.Now);
         _labels = labels;
+        _firstArticle = firstArticle;
+        if (_firstArticle is not null)
+        {
+            _firstArticle.Changed += OnFirstArticleChanged;
+        }
 
         _link.PortOpened += OnLinkPortOpened;
         _link.PortClosed += OnLinkPortClosed;
@@ -144,6 +151,9 @@ public sealed class TesterStationController : IDisposable
     public bool SecondRound { get; set; }
 
     private bool UseLabels => _labels is not null && !SecondRound;
+
+    /// <summary>US-46: trạm đang khóa chờ QC / chờ quét tem hàng mẫu — kết quả máy bị bỏ, máy luôn được nhả.</summary>
+    private bool FirstArticleBlocks => !SecondRound && _firstArticle is { IsBlocking: true };
 
     /// <summary>
     /// US-35 AC2: chờ Tổ trưởng xác nhận mẫu chuẩn cho kế hoạch đang Running — chưa có xác nhận còn hiệu lực với GM hiện trên máy
@@ -410,6 +420,11 @@ public sealed class TesterStationController : IDisposable
         _link.PortOpened -= OnLinkPortOpened;
         _link.PortClosed -= OnLinkPortClosed;
         _link.MessageReceived -= OnLinkMessage;
+        if (_firstArticle is not null)
+        {
+            _firstArticle.Changed -= OnFirstArticleChanged;
+        }
+
         Stop();
         _link.Dispose();
     }
@@ -444,6 +459,12 @@ public sealed class TesterStationController : IDisposable
         {
             // US-35 AC2: chưa được Tổ trưởng xác nhận mẫu chuẩn thì không cho quét.
             return new TesterScanOutcome(TesterScanOutcomeKind.Blocked, TesterTexts.AwaitGoldenConfirm);
+        }
+
+        if (FirstArticleBlocks)
+        {
+            // US-46: tem hàng mẫu đi qua FirstArticleGate.ScanAsync, không qua máy.
+            return new TesterScanOutcome(TesterScanOutcomeKind.Blocked, TesterTexts.FirstArticleWaiting);
         }
 
         if (_scanBusy || _pending is not null || _ng is { Probing: true })
@@ -763,7 +784,7 @@ public sealed class TesterStationController : IDisposable
             AbandonNg(raiseNotice: true);
         }
 
-        if (AwaitingGoldenConfirmation && _held is null && pong.State == MachineState.WaitBind && pong.Seq > 0)
+        if ((AwaitingGoldenConfirmation || FirstArticleBlocks) && _held is null && pong.State == MachineState.WaitBind && pong.Seq > 0)
         {
             // US-35 AC2: máy còn giữ 1 kết quả OK chưa bị hủy (DISCARD trước đó có thể rơi mất) — hủy lại.
             _link.Send(TesterCommand.Discard(pong.Seq));
@@ -809,6 +830,13 @@ public sealed class TesterStationController : IDisposable
         ClearWireNg();
         var held = _held;
         var machineSeq = pong.Seq;
+
+        if (FirstArticleBlocks && pong.State == MachineState.WaitBind && machineSeq > 0)
+        {
+            // US-46: sợi mẫu đã được server ghi nhận, máy không cần giữ kết quả nữa.
+            ReleaseMachine(machineSeq);
+            return;
+        }
 
         if (pong.State == MachineState.WaitBind && machineSeq > 0)
         {
@@ -967,6 +995,19 @@ public sealed class TesterStationController : IDisposable
             return;
         }
 
+        if (FirstArticleBlocks && _held is null)
+        {
+            if (_pending?.Kind == PendingKind.ResultQuery)
+            {
+                ClearPending();
+            }
+
+            _log.Info($"RESULT OK SEQ={result.Seq} khi chờ QC xác nhận sợi đầu tiên — tự #DISCARD.");
+            ReleaseMachine(result.Seq);
+            Notice(TesterNoticeKind.FirstArticleWaiting, TesterTexts.FirstArticleWaiting);
+            return;
+        }
+
         switch (_state)
         {
             case TesterState.Ready:
@@ -1080,6 +1121,12 @@ public sealed class TesterStationController : IDisposable
         if (AwaitingGoldenConfirmation)
         {
             // US-35 AC2: chưa xác nhận mẫu chuẩn -> bỏ qua kết quả NG, không ghi log, không banner.
+            return;
+        }
+
+        if (FirstArticleBlocks)
+        {
+            // US-46: đang chờ QC -> bỏ qua kết quả NG (máy không khóa).
             return;
         }
 
@@ -2084,6 +2131,17 @@ public sealed class TesterStationController : IDisposable
             return;
         }
 
+        if (FirstArticleBlocks)
+        {
+            // US-46: đang chờ QC -> không ghi log NG, nhưng máy NGLOCK đang khóa nên vẫn phải mở khóa.
+            _log.Info($"RESULT NG SEQ={result.Seq} khi chờ QC xác nhận sợi đầu tiên — #DISCARD, không ghi log.");
+            _ngHandled[key] = NgAckKind.Discarded;
+            SendNgAck(result.Seq, NgAckKind.Discarded);
+            Notice(TesterNoticeKind.FirstArticleWaiting, TesterTexts.FirstArticleWaiting);
+            RaiseChanged();
+            return;
+        }
+
         EnsureGolden(result.GoldenCrc);
 
         var received = _now();
@@ -2459,7 +2517,10 @@ public sealed class TesterStationController : IDisposable
             string.IsNullOrEmpty(held.BootId) ? BootId ?? string.Empty : held.BootId,
             held.Seq,
             held.TestStartedAt,
-            held.ReceivedAt);
+            held.ReceivedAt,
+            held.GoldenCrc,
+            held.Nets,
+            Firmware);
 
         _ = RunLabelFlowAsync(held, generation, issue);
         RaiseChanged();
@@ -2499,6 +2560,12 @@ public sealed class TesterStationController : IDisposable
     private void OnLabelFlowCompleted(HeldResult held, int generation, TesterLabel? label, Exception? issueError, Exception? printError)
     {
         held.LabelInFlight = false;
+        if (label is { IsSample: true } && _firstArticle is not null)
+        {
+            CompleteSampleLabel(held, label, printError);
+            return;
+        }
+
         if (generation != _generation || !ReferenceEquals(_held, held))
         {
             // Công tắc tắt/bật lại, rút dây, máy reset trong lúc xin mã/in: tem (nếu đã cấp) vẫn Chờ dán trên server và sẽ được dùng lại (AC14).
@@ -2512,6 +2579,9 @@ public sealed class TesterStationController : IDisposable
             _log.Warn($"Xin mã tem SEQ={held.Seq} thất bại: {held.LabelError}");
             Notice(TesterNoticeKind.LabelIssueFailed, $"Xin mã tem thất bại: {held.LabelError}");
             RaiseChanged();
+
+            // US-46: server có thể từ chối vì đang chờ QC (vd mẫu ở trạm khác) — đọc lại để khóa trạm và nhả máy.
+            _ = _firstArticle?.RefreshAsync();
             return;
         }
 
@@ -2540,6 +2610,56 @@ public sealed class TesterStationController : IDisposable
         {
             RaiseChanged();
         }
+    }
+
+    /// <summary>
+    /// US-46: tem vừa cấp là tem hàng mẫu — khóa trạm chờ QC và nhả máy để lấy sợi ra. Áp dụng cả khi rút dây/mất kết nối giữa chừng:
+    /// server đã ghi nhận sợi mẫu, không phụ thuộc máy còn giữ kết quả hay không. In lỗi thì "In lại" nằm ở <see cref="FirstArticleGate"/>.
+    /// </summary>
+    private void CompleteSampleLabel(HeldResult held, TesterLabel label, Exception? printError)
+    {
+        var stillHeld = ReferenceEquals(_held, held);
+        held.SuppressLog = true; // log ghi ở server khi lưu mẫu
+        held.Label = label;
+        _firstArticle!.Adopt(label);
+        if (stillHeld)
+        {
+            ReleaseMachine(held.Seq);
+        }
+
+        if (printError is not null)
+        {
+            _log.Warn($"In tem hàng mẫu số {label.SequenceDisplay} thất bại: {printError.Message}");
+            Notice(TesterNoticeKind.LabelPrintFailed, $"In tem lỗi: {printError.Message}", label.TagCode);
+        }
+
+        // Tem có thể là tem đã cấp từ trước (App khởi động lại khi máy còn giữ sợi mẫu) — server mới biết QC đã xác nhận hay chưa.
+        _ = _firstArticle.RefreshAsync();
+    }
+
+    /// <summary>US-46: bỏ kết quả đang giữ và cho máy nhả sợi. DISCARD rơi mất thì PONG kế tiếp gửi lại (<see cref="HandlePong"/>).</summary>
+    private void ReleaseMachine(int seq)
+    {
+        if (_held is { } held)
+        {
+            held.SuppressLog = true;
+            _held = null;
+        }
+
+        _link.Send(TesterCommand.Discard(seq));
+        ReturnToReady();
+    }
+
+    private void OnFirstArticleChanged()
+    {
+        // Xin mã bị server từ chối vì trạm khác đang giữ mẫu: không để máy kẹt với kết quả không dùng được.
+        if (FirstArticleBlocks && _pending is null && _state == TesterState.Printing && _held is { Label: null, LabelInFlight: false } held)
+        {
+            ReleaseMachine(held.Seq);
+            return;
+        }
+
+        RaiseChanged();
     }
 
     /// <summary>

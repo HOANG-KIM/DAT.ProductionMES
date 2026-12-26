@@ -21,6 +21,13 @@ public partial class LoginDialogViewModel : ObservableObject
     [ObservableProperty]
     private bool isBusy;
 
+    /// <summary>Tiêu đề và chữ nút — đổi khi đăng nhập để xác nhận 1 việc cụ thể (vd US-46). Đặt trước <c>ShowDialog()</c>.</summary>
+    [ObservableProperty]
+    private string heading = "Đăng nhập";
+
+    [ObservableProperty]
+    private string submitText = "Đăng nhập";
+
     /// <summary>Báo cho code-behind biết đóng dialog và kết quả (true = đăng nhập thành công).</summary>
     public event EventHandler<bool>? RequestClose;
 

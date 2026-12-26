@@ -143,6 +143,13 @@ public sealed class FakeServerApi : ITesterServerApi
 
     public Func<string, int, Task<TesterLogLookup>> OnLookup { get; set; } = (_, _) => Task.FromResult(new TesterLogLookup(false));
 
+    /// <summary>US-46: trạng thái hàng mẫu "trên server".</summary>
+    public FirstArticleState FirstArticle { get; set; } = FirstArticleState.None;
+
+    public Exception? FirstArticleError { get; set; }
+
+    public List<string> FirstArticleCalls { get; } = new();
+
     public List<TesterScanSave> NgSaves { get; } = new();
 
     public List<(string Token, TesterTestLogEntry Entry)> NgSkips { get; } = new();
@@ -209,6 +216,30 @@ public sealed class FakeServerApi : ITesterServerApi
     {
         Lookups.Add((bootId, seq));
         return OnLookup(bootId, seq);
+    }
+
+    public Task<FirstArticleState> GetFirstArticleAsync(CancellationToken cancellationToken)
+        => FirstArticleError is null ? Task.FromResult(FirstArticle) : Task.FromException<FirstArticleState>(FirstArticleError);
+
+    public Task<FirstArticleState> ConfirmFirstArticleAsync(string qcAccessToken, string tagCode, CancellationToken cancellationToken)
+        => ChangeFirstArticle($"ok:{qcAccessToken}:{tagCode}", s => s with { Phase = FirstArticlePhase.QcOk, ConfirmedBy = "qc" });
+
+    public Task<FirstArticleState> MarkFirstArticleNgAsync(string tagCode, CancellationToken cancellationToken)
+        => ChangeFirstArticle($"ng:{tagCode}", s => s with { Phase = FirstArticlePhase.QcNg });
+
+    public Task<FirstArticleState> SaveFirstArticleAsync(string tagCode, CancellationToken cancellationToken)
+        => ChangeFirstArticle($"save:{tagCode}", _ => FirstArticleState.None);
+
+    private Task<FirstArticleState> ChangeFirstArticle(string call, Func<FirstArticleState, FirstArticleState> change)
+    {
+        FirstArticleCalls.Add(call);
+        if (FirstArticleError is not null)
+        {
+            return Task.FromException<FirstArticleState>(FirstArticleError);
+        }
+
+        FirstArticle = change(FirstArticle);
+        return Task.FromResult(FirstArticle);
     }
 
     public Task<TesterGoldenConfirmationState> GetGoldenConfirmationAsync(CancellationToken cancellationToken)

@@ -43,6 +43,8 @@ export interface TesterTestLog {
   startedAtUtc: string;
   endedAtUtc: string;
   scanId: number | null;
+  /** US-46: hàng mẫu (sợi đầu tiên của kế hoạch) — không tính số lượng, không xoá được. */
+  isSample: boolean;
 }
 
 /** Khớp `TesterTestLogDetailDto` — kèm mẫu chuẩn để đặt cạnh NETS đo được. */
@@ -50,6 +52,9 @@ export interface TesterTestLogDetail extends TesterTestLog {
   /** NETS của mẫu chuẩn theo GM; `null` nếu server chưa có mẫu của GM đó. */
   goldenNets: string | null;
   goldenPins: number | null;
+  /** US-46: QC đã xác nhận hàng mẫu; `null` nếu không phải hàng mẫu. */
+  qcConfirmedByUserName: string | null;
+  qcConfirmedAtUtc: string | null;
 }
 
 /** Khớp query string `GET /api/v1/tester/test-logs`. */

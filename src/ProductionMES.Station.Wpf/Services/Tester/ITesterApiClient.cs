@@ -40,4 +40,16 @@ public interface ITesterApiClient
 
     /// <summary>US-37 AC8: đã có dòng log cho (BootId, Seq) chưa (API Key trạm).</summary>
     Task<TesterTestLogLookupDto> LookupTestLogAsync(string bootId, int seq, CancellationToken cancellationToken = default);
+
+    /// <summary>US-46: trạng thái hàng mẫu của kế hoạch đang chạy (API Key trạm).</summary>
+    Task<FirstArticleStateDto> GetFirstArticleAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>US-46: QC xác nhận sợi đầu tiên OK — Bearer của lần đăng nhập này (permission <c>FirstArticle.Confirm</c>).</summary>
+    Task<FirstArticleStateDto> ConfirmFirstArticleAsync(string tagCode, string qcAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>US-46: sợi đầu tiên NG, thông điện lại (API Key trạm).</summary>
+    Task<FirstArticleStateDto> MarkFirstArticleNgAsync(string tagCode, CancellationToken cancellationToken = default);
+
+    /// <summary>US-46: lưu hàng mẫu sau khi quét đúng tem (API Key trạm).</summary>
+    Task<FirstArticleStateDto> SaveFirstArticleAsync(string tagCode, CancellationToken cancellationToken = default);
 }

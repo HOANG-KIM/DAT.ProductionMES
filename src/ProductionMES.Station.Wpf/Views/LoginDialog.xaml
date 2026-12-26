@@ -17,7 +17,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="Đăng nhập" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+        <TextBlock Grid.Row="0" Text="{Binding Heading}" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
 
 
         <StackPanel Grid.Row="2" Margin="0,0,0,10">
@@ -34,7 +34,7 @@
 
         <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button x:Name="CancelButtonElement" Content="Hủy" Width="80" Margin="0,0,8,0" Click="CancelButton_Click"/>
-            <Button x:Name="LoginButton" Content="Đăng nhập" Width="110" IsDefault="True" Click="LoginButton_Click"/>
+            <Button x:Name="LoginButton" Content="{Binding SubmitText}" MinWidth="110" IsDefault="True" Click="LoginButton_Click"/>
         </StackPanel>
     </Grid>
 </Window>

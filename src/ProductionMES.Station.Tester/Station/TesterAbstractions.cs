@@ -147,6 +147,18 @@ public interface ITesterServerApi
 
     /// <summary>US-37 AC8: đã có dòng log cho (BootId, Seq) chưa.</summary>
     Task<TesterLogLookup> LookupTestLogAsync(string bootId, int seq, CancellationToken cancellationToken);
+
+    /// <summary>US-46: trạng thái hàng mẫu (sợi đầu tiên) của kế hoạch đang chạy.</summary>
+    Task<FirstArticleState> GetFirstArticleAsync(CancellationToken cancellationToken);
+
+    /// <summary>US-46: QC xác nhận OK — token của lần đăng nhập này (permission <c>FirstArticle.Confirm</c>).</summary>
+    Task<FirstArticleState> ConfirmFirstArticleAsync(string qcAccessToken, string tagCode, CancellationToken cancellationToken);
+
+    /// <summary>US-46: QC kiểm tra NG, thông điện lại.</summary>
+    Task<FirstArticleState> MarkFirstArticleNgAsync(string tagCode, CancellationToken cancellationToken);
+
+    /// <summary>US-46: đã quét đúng tem — lưu hàng mẫu.</summary>
+    Task<FirstArticleState> SaveFirstArticleAsync(string tagCode, CancellationToken cancellationToken);
 }
 
 /// <summary>Trạng thái App đối với máy thông điện (spec-app 7.1).</summary>
@@ -300,6 +312,9 @@ public enum TesterNoticeKind
 
     /// <summary>US-37 AC7: mất kết nối/máy reset khi chờ quét tem NG — đã ghi NG không tem.</summary>
     NgTagAbandoned,
+
+    /// <summary>US-46: máy có kết quả trong lúc chờ QC xác nhận sợi đầu tiên — App tự nhả, không ghi gì.</summary>
+    FirstArticleWaiting,
 }
 
 public sealed record TesterNotice(TesterNoticeKind Kind, string Message, string? TagCode = null);
@@ -369,6 +384,8 @@ public static class TesterTexts
 
     /// <summary>US-34 AC7: firmware cũ chưa gửi NETS.</summary>
     public static string FirmwareLegacy(string? firmware) => $"Firmware chưa hỗ trợ log chi tiết (FW {(string.IsNullOrEmpty(firmware) ? "?" : firmware)})";
+    /// <summary>US-46: trạm khóa chờ QC.</summary>
+    public const string FirstArticleWaiting = "TẠM KHÓA — CHỜ QC XÁC NHẬN";
     public const string NotTested = "Chưa thông điện";
     public const string Testing = "Đang thông điện — chờ kết quả rồi quét lại";
     public const string WireRemoved = "Dây đã bị rút — thông điện lại";
@@ -411,11 +428,14 @@ public static class TesterTexts
 /// <param name="SequenceDisplay">Số thứ tự hiển thị (vd <c>0131</c>).</param>
 /// <param name="PrintCount">Số lần đã in (0 = chưa in thành công lần nào).</param>
 /// <param name="IsReused">true khi là tem chờ dán được gắn lại cho kết quả OK mới (AC14).</param>
-public sealed record TesterLabel(int Id, string TagCode, string SequenceDisplay, int PrintCount, bool IsReused);
+/// <param name="IsSample">US-46: tem hàng mẫu — in xong nhả máy và chờ QC, không chờ quét như tem sản xuất.</param>
+public sealed record TesterLabel(int Id, string TagCode, string SequenceDisplay, int PrintCount, bool IsReused, bool IsSample = false);
 
 /// <summary>Yêu cầu xin mã tem khi máy báo OK (AC10).</summary>
 /// <param name="StartedAt">Thời điểm thấy máy chuyển sang TESTING; null = không bắt được (server tính theo takt time).</param>
-public sealed record TesterLabelIssue(string BootId, int Seq, DateTime? StartedAt, DateTime EndedAt);
+/// <param name="GoldenCrc">US-46: dữ liệu đo (GM/NETS/firmware), server giữ lại nếu sợi này là hàng mẫu.</param>
+public sealed record TesterLabelIssue(
+    string BootId, int Seq, DateTime? StartedAt, DateTime EndedAt, string? GoldenCrc = null, string? Nets = null, string? FirmwareVersion = null);
 
 /// <summary>
 /// Xin mã + in tem QR (US-29). Mọi lỗi (mất mạng, 4xx/5xx, lỗi in) phải ném exception với <see cref="Exception.Message"/> là

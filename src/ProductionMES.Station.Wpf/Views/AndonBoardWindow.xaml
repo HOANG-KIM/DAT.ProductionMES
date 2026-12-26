@@ -147,6 +147,26 @@
                 </StackPanel>
             </Border>
 
+            <!-- US-46: sợi đầu tiên của kế hoạch — hàng mẫu, QC xác nhận OK rồi mới dán + quét tem. -->
+            <Border Background="#6B4E00" BorderBrush="#FFC107" BorderThickness="0,0,0,3" Padding="16,12"
+                    Visibility="{Binding IsFirstArticleBannerVisible, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding FirstArticleTitle}" FontSize="30" FontWeight="Bold" Foreground="#FFC107"
+                               TextWrapping="Wrap" TextAlignment="Center"/>
+                    <TextBlock Text="{Binding FirstArticleHint}" FontSize="20" Foreground="#FFE08A"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0"
+                                Visibility="{Binding CanDecideFirstArticle, Converter={StaticResource BoolToVisibility}}">
+                        <Button Content="OK — QC ĐĂNG NHẬP XÁC NHẬN" Command="{Binding ConfirmFirstArticleCommand}" Click="AcknowledgeButton_Click"
+                                Padding="28,10" FontSize="22" FontWeight="Bold"
+                                Background="#4CAF50" Foreground="White" BorderBrush="#4CAF50"/>
+                        <Button Content="NG — LÀM LẠI" Command="{Binding RejectFirstArticleCommand}" Click="AcknowledgeButton_Click"
+                                Margin="16,0,0,0" Padding="28,10" FontSize="22" FontWeight="Bold"
+                                Background="#2A3040" Foreground="White" BorderBrush="#E53935" BorderThickness="1.5"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- US-34 AC1: máy báo NG — banner đỏ "DÂY NG — <lỗi HỞ/CHẬP>", giữ tới kết quả kế tiếp. -->
             <Border Background="#B71C1C" BorderBrush="#FF6B63" BorderThickness="0,0,0,2" Padding="12,10"
                     Visibility="{Binding IsTesterWireNg, Converter={StaticResource BoolToVisibility}}">
@@ -669,6 +689,7 @@
                         </Ellipse.Style>
                     </Ellipse>
                     <TextBlock Text="{Binding TesterMachineInfo}" FontSize="20" FontWeight="SemiBold" Foreground="#B0B6C2" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding FirstArticleOldLabelHint}" FontSize="20" FontWeight="SemiBold" Foreground="#FFC107" VerticalAlignment="Center" Margin="24,0,0,0"/>
                     <TextBlock Text="{Binding PendingLabelReadyHint}" FontSize="20" FontWeight="SemiBold" Foreground="#FFC107" VerticalAlignment="Center" Margin="24,0,0,0"/>
                 </StackPanel>
 
@@ -681,6 +702,10 @@
                     <TextBlock Grid.Column="0" Text="{Binding TesterStatusText}" Foreground="{Binding TesterStatusBrush}"
                                FontSize="52" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="IN LẠI" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
+                                Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
+                                Command="{Binding ReprintFirstArticleCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanReprintFirstArticle, Converter={StaticResource BoolToVisibility}}"/>
                         <!-- US-29 AC11: xin mã tem lỗi -> "THỬ LẠI"; in lỗi / chờ dán -> "IN LẠI" (mọi lần in lại cần Tổ trưởng, trừ in lại sau lỗi in lần đầu). -->
                         <Button Content="THỬ LẠI XIN MÃ" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
                                 Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
@@ -744,9 +769,13 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{Binding PendingLabelText}" Foreground="#4CAF50"
+                    <TextBlock Grid.Column="0" Text="{Binding PendingLabelText}" Foreground="{Binding PendingLabelBrush}"
                                FontSize="44" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="IN LẠI" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
+                                Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
+                                Command="{Binding ReprintFirstArticleCommand}" Click="AcknowledgeButton_Click"
+                                Visibility="{Binding CanReprintFirstArticle, Converter={StaticResource BoolToVisibility}}"/>
                         <Button Content="IN TEM" Padding="22,12" Margin="0,0,12,0" FontSize="20" FontWeight="Bold"
                                 Background="#FFC107" Foreground="#1B1B1B" BorderBrush="#FFC107"
                                 Command="{Binding ManualPrintLabelCommand}" Click="AcknowledgeButton_Click"

@@ -102,4 +102,7 @@ public enum PermissionResource
 
     /// <summary>US-44 AC15: <c>View</c> — mục menu riêng "Lịch sử xoá log thông điện" (chỉ đọc). Mặc định chỉ Admin.</summary>
     TesterLogDeletion = 19,
+
+    /// <summary>US-46: <c>Confirm</c> — QC xác nhận sợi đầu tiên của kế hoạch ở Thông điện 1. Mặc định Admin/Supervisor/Manager.</summary>
+    FirstArticle = 20,
 }

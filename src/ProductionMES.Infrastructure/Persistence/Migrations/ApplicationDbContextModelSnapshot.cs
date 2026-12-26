@@ -50,6 +50,75 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                     b.ToTable("BreakWindow", (string)null);
                 });
 
+            modelBuilder.Entity("ProductionMES.Domain.Entities.FirstArticle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("FirmwareVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<int>("GeneratedTagId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GoldenCrc")
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)");
+
+                    b.Property<DateTime?>("LastNgAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Nets")
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)");
+
+                    b.Property<int>("NgCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductionPlanId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("QcConfirmedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("QcConfirmedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("QcConfirmedByUserName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime?>("SavedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("StageId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("WorkStationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GeneratedTagId");
+
+                    b.HasIndex("ProductionPlanId", "StageId")
+                        .IsUnique();
+
+                    b.ToTable("FirstArticle", (string)null);
+                });
+
             modelBuilder.Entity("ProductionMES.Domain.Entities.GeneratedTag", b =>
                 {
                     b.Property<int>("Id")
@@ -1672,6 +1741,9 @@ namespace ProductionMES.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(8)
                         .HasColumnType("varchar(8)");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<int>("LineId")
                         .HasColumnType("int");

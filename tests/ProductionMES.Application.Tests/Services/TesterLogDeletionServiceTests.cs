@@ -54,6 +54,18 @@ public class TesterLogDeletionServiceTests
         _counters.Add(new LotTagCounter { Id = 1, LotKey = "LOT01", LastSequence = 12 });
     }
 
+    // US-46: không xoá được dòng hàng mẫu.
+    [Fact]
+    public async Task Delete_HangMau_BiChan()
+    {
+        AddLog(1, "TAG-MAU", Tester1Stage).IsSample = true;
+
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.DeleteAsync(Req("in lỗi", 1), 1, "admin"));
+
+        Assert.Contains("hàng mẫu", ex.Message);
+        Assert.Single(_logs);
+    }
+
     private static DeleteTesterLogsRequest Req(string reason, params int[] ids) => new() { Ids = ids.ToList(), Reason = reason };
 
     private Scan AddScan(int id, string tag, int stage, ScanResult result = ScanResult.Ok, int? boxId = null)

@@ -81,18 +81,23 @@ public class ScanService : IScanService
     /// <summary>US-29: xác nhận tem QR đã cấp (Chờ dán -> Đã xác nhận) khi lưu Scan OK tại trạm thông điện. Tuỳ chọn để không phá các nơi tạo ScanService thủ công.</summary>
     private readonly ITesterLabelService? _testerLabelService;
 
+    /// <summary>US-46: chặn tem hàng mẫu và chặn chạy khi sợi đầu tiên chưa được QC xác nhận. Tuỳ chọn, cùng lý do trên.</summary>
+    private readonly IFirstArticleService? _firstArticleService;
+
     public ScanService(
         IUnitOfWork unitOfWork,
         IProductionPlanStageService productionPlanStageService,
         IScanNotifier scanNotifier,
         IPackingBoxService packingBoxService,
-        ITesterLabelService? testerLabelService = null)
+        ITesterLabelService? testerLabelService = null,
+        IFirstArticleService? firstArticleService = null)
     {
         _unitOfWork = unitOfWork;
         _productionPlanStageService = productionPlanStageService;
         _scanNotifier = scanNotifier;
         _packingBoxService = packingBoxService;
         _testerLabelService = testerLabelService;
+        _firstArticleService = firstArticleService;
     }
 
     public async Task<ScanResultDto> CreateAsync(int workStationId, string tagCode, CancellationToken cancellationToken = default)
@@ -322,6 +327,31 @@ public class ScanService : IScanService
         // Đổi ý 19/08/2026: KHÔNG dùng UtcNow — lưu đúng giờ local hệ thống lúc scan, không quy đổi (xem
         // API-Conventions.md mục 10).
         var now = DateTime.Now;
+
+        if (_firstArticleService is not null)
+        {
+            // US-46: tem hàng mẫu không đi vào sản xuất ở bất kỳ công đoạn nào. Dùng Result có sẵn (mẫu không có lượt OK nào ở công
+            // đoạn trước) để App trạm cũ vẫn đọc được, chỉ khác lý do.
+            if (await _firstArticleService.GetSampleRejectionAsync(tagCode, cancellationToken) is { } sampleRejection)
+            {
+                var sampleResult = ToDto(BuildScan(
+                    tagCode, workStation, activeProductionPlan, runningPlanStage, ScanResult.PreviousStageNotPassed, sampleRejection, now));
+                sampleResult.IsPackingStage = isPackingStage;
+                return sampleResult;
+            }
+
+            await _firstArticleService.EnsureProductionAllowedAsync(workStation, activeProductionPlan.Id, cancellationToken);
+        }
+
+        // US-47: tem SELIM của Model khác -> từ chối ở MỌI công đoạn. Dùng Result có sẵn (như US-46) để App trạm cũ vẫn đọc
+        // được, chỉ khác lý do; KHÔNG lưu ngay (US-27) nên không tính vào thùng/sản lượng.
+        if (TagModelChecker.GetMismatchReason(tagCode, activeProductionPlan.Model) is { } modelMismatch)
+        {
+            var mismatchResult = ToDto(BuildScan(
+                tagCode, workStation, activeProductionPlan, runningPlanStage, ScanResult.PreviousStageNotPassed, modelMismatch, now));
+            mismatchResult.IsPackingStage = isPackingStage;
+            return mismatchResult;
+        }
 
         // US-08 AC1 + US-19 AC1 — Bước 1: tra cứu TOÀN BỘ lượt scan tại (TagCode, StageId) TOÀN HỆ THỐNG (không
         // phân biệt Line) 1 LẦN DUY NHẤT, dùng chung cho cả 2 kiểm tra bên dưới (khóa rework + trùng tem) — tránh

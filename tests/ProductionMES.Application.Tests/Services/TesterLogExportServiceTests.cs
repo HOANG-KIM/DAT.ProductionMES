@@ -98,6 +98,27 @@ public class TesterLogExportServiceTests
         Assert.Equal(7, sheet.LastColumnUsed()!.ColumnNumber());
     }
 
+    // US-46: hàng mẫu — file nội bộ vẫn hiện dòng (có ghi chú) nhưng không đếm; file gửi khách không có.
+    [Theory]
+    [InlineData(TesterLogExportVariant.Internal, 2)]
+    [InlineData(TesterLogExportVariant.Customer, 1)]
+    public async Task Export_HangMau_KhongTinhVaoSummary_KhongGuiKhach(TesterLogExportVariant variant, int expectedRows)
+    {
+        var sample = Log(1, "2026-12-24 08:00:00", "2026-12-24 08:00:05", 1, 1, "A", TesterTestResult.Ok, Ref, lot: "L1");
+        sample.IsSample = true;
+        _logs.Add(sample);
+        _logs.Add(Log(2, "2026-12-24 08:10:00", "2026-12-24 08:10:05", 1, 1, "A", TesterTestResult.Ok, Ref, lot: "L1"));
+
+        using var workbook = Open(await _sut.ExportAsync(new[] { "L1" }, null, null, variant));
+
+        Assert.Equal("1", workbook.Worksheet("Summary").Cell(D, 4).GetString());
+        var sheet = workbook.Worksheet("Test Log");
+        Assert.Equal(H + expectedRows, sheet.LastRowUsed()!.RowNumber());
+        Assert.Equal(
+            variant == TesterLogExportVariant.Internal ? 1 : 0,
+            sheet.CellsUsed(c => c.GetString().Contains("First article sample")).Count());
+    }
+
     [Fact]
     public async Task Export_NhieuLot_MoiModelLotRevMotDong_VaLocTheoLot()
     {

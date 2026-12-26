@@ -110,7 +110,12 @@ export function TesterLogPage() {
       title: 'Kết quả',
       dataIndex: 'result',
       width: 110,
-      render: (value: TesterTestResult) => <Tag color={RESULT_COLOR[value]}>{RESULT_LABEL[value]}</Tag>,
+      render: (value: TesterTestResult, record) => (
+        <>
+          <Tag color={RESULT_COLOR[value]}>{RESULT_LABEL[value]}</Tag>
+          {record.isSample && <Tag color="gold">Hàng mẫu</Tag>}
+        </>
+      ),
     },
     {
       title: 'Lỗi / Lý do',
@@ -128,7 +133,7 @@ export function TesterLogPage() {
             key: 'actions',
             width: 130,
             render: (_: unknown, record: TesterTestLog) =>
-              record.tagCode ? (
+              record.tagCode && !record.isSample ? (
                 <Button
                   size="small"
                   danger
