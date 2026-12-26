@@ -343,6 +343,16 @@ public class ScanService : IScanService
             await _firstArticleService.EnsureProductionAllowedAsync(workStation, activeProductionPlan.Id, cancellationToken);
         }
 
+        // US-47: tem SELIM của Model khác -> từ chối ở MỌI công đoạn. Dùng Result có sẵn (như US-46) để App trạm cũ vẫn đọc
+        // được, chỉ khác lý do; KHÔNG lưu ngay (US-27) nên không tính vào thùng/sản lượng.
+        if (TagModelChecker.GetMismatchReason(tagCode, activeProductionPlan.Model) is { } modelMismatch)
+        {
+            var mismatchResult = ToDto(BuildScan(
+                tagCode, workStation, activeProductionPlan, runningPlanStage, ScanResult.PreviousStageNotPassed, modelMismatch, now));
+            mismatchResult.IsPackingStage = isPackingStage;
+            return mismatchResult;
+        }
+
         // US-08 AC1 + US-19 AC1 — Bước 1: tra cứu TOÀN BỘ lượt scan tại (TagCode, StageId) TOÀN HỆ THỐNG (không
         // phân biệt Line) 1 LẦN DUY NHẤT, dùng chung cho cả 2 kiểm tra bên dưới (khóa rework + trùng tem) — tránh
         // tăng thêm số lần gọi FindAsync so với trước khi có US-19.

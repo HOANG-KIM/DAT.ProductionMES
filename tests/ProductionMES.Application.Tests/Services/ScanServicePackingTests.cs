@@ -211,4 +211,32 @@ public class ScanServicePackingTests
         Assert.Equal(ScanResult.Ok, savedScan.Result);
         Assert.Null(savedScan.PackingBoxId);
     }
+
+    // US-47 AC1/AC4 — tem SELIM của Model khác bị từ chối ở mọi công đoạn, không lưu, không cộng thùng.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateAsync_TemSelimSaiModel_TuChoiKhongLuuKhongCongThung(bool isPackingStage)
+    {
+        SetupPackingStage(isPackingStage);
+
+        var result = await _sut.CreateAsync(WorkStationId, "LQDA9601489ASK86LCG1241QRINLPF113001/x/");
+
+        Assert.Equal(ScanResult.PreviousStageNotPassed, result.Result);
+        Assert.Equal("SAI MODEL: tem của DA9601489A, đang chạy ABC-123", result.RejectionReason);
+        Assert.Equal(isPackingStage, result.IsPackingStage);
+        Assert.Empty(_existingScans);
+        _packingBoxServiceMock.Verify(s => s.RegisterOkScanAsync(It.IsAny<PackingBox>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // US-47 AC2 — tem SELIM đúng Model vẫn quét bình thường.
+    [Fact]
+    public async Task CreateAsync_TemSelimDungModel_ChapNhanOk()
+    {
+        SetupPackingStage(false);
+
+        var result = await _sut.CreateAsync(WorkStationId, "LQABC123SK86LCG1241QRINLPF113001/x/");
+
+        Assert.Equal(ScanResult.Ok, result.Result);
+    }
 }
