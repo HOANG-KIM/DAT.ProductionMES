@@ -88,9 +88,13 @@ public class TesterLabelService : ITesterLabelService
             start = end - TimeSpan.FromSeconds((double)context.Plan.TaktTimeSeconds);
         }
 
-        var tag = await CreateTagAsync(
-            station, context, start!.Value, end, estimated, request.TesterBootId, request.TesterSeq,
-            isManual: false, approvedBy: null, cancellationToken);
+        var measured = new SampleMeasurement(request.GoldenCrc?.Trim().ToUpperInvariant(), request.Nets, request.FirmwareVersion);
+        var tag = await TryIssueSampleAsync(
+                station, context, start!.Value, end, estimated, request.TesterBootId, request.TesterSeq,
+                isManual: false, approvedBy: null, measured, cancellationToken)
+            ?? await CreateTagAsync(
+                station, context, start.Value, end, estimated, request.TesterBootId, request.TesterSeq,
+                isManual: false, approvedBy: null, sample: null, cancellationToken);
         return ToDto(tag, isReused: false);
     }
 
@@ -125,9 +129,12 @@ public class TesterLabelService : ITesterLabelService
         var end = _now();
         var start = end - TimeSpan.FromSeconds((double)context.Plan.TaktTimeSeconds);
 
-        var tag = await CreateTagAsync(
-            station, context, start, end, estimated: true, bootId: null, seq: null,
-            isManual: true, approvedBy: approvedByUserName.Trim(), cancellationToken);
+        var tag = await TryIssueSampleAsync(
+                station, context, start, end, estimated: true, bootId: null, seq: null,
+                isManual: true, approvedBy: approvedByUserName.Trim(), new SampleMeasurement(null, null, null), cancellationToken)
+            ?? await CreateTagAsync(
+                station, context, start, end, estimated: true, bootId: null, seq: null,
+                isManual: true, approvedBy: approvedByUserName.Trim(), sample: null, cancellationToken);
 
         await AddEventAsync(TesterEventType.LabelManualPrint, station.Id, tag.TagCode, null, $"In tay tem số {TesterTagCodeBuilder.FormatSequence(tag.SequenceNumber)}", approvedByUserName.Trim());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -151,7 +158,7 @@ public class TesterLabelService : ITesterLabelService
     public async Task<TesterLabelDto> ReprintAsync(int workStationId, int labelId, string? approvedByUserName, CancellationToken cancellationToken = default)
     {
         var tag = await GetOwnTagAsync(workStationId, labelId, cancellationToken);
-        if (tag.Status != GeneratedTagStatus.Pending)
+        if (tag.Status != GeneratedTagStatus.Pending && !IsUnsavedSample(tag))
         {
             throw new BusinessRuleException("Chỉ in lại được tem đang Chờ dán.");
         }
@@ -406,10 +413,14 @@ public class TesterLabelService : ITesterLabelService
         return tag;
     }
 
+    /// <summary>US-46: tem hàng mẫu chưa quét để lưu — vẫn in lại ở Andon như tem Chờ dán.</summary>
+    private static bool IsUnsavedSample(GeneratedTag tag) => tag is { Status: GeneratedTagStatus.Sample, ConfirmedAt: null };
+
     private static void EnsureConfirmed(GeneratedTag tag)
     {
         switch (tag.Status)
         {
+            case GeneratedTagStatus.Sample when IsUnsavedSample(tag):
             case GeneratedTagStatus.Pending:
                 throw new BusinessRuleException("Tem này đang Chờ dán — dùng nút \"IN LẠI\" trên Andon của trạm thông điện đã cấp tem.");
             case GeneratedTagStatus.Cancelled:
@@ -471,9 +482,78 @@ public class TesterLabelService : ITesterLabelService
         return new IssueContext(plan, planStage, templateId, settings, lineCode, equipmentCode);
     }
 
+    /// <summary>Dữ liệu đo của sợi mẫu, giữ lại để ghi log lúc lưu mẫu (US-46).</summary>
+    private sealed record SampleMeasurement(string? GoldenCrc, string? Nets, string? FirmwareVersion);
+
+    /// <summary>
+    /// US-46: nếu kế hoạch chưa lưu xong hàng mẫu thì tem này là tem hàng mẫu — sợi đầu tiên cấp số mới; sau khi QC báo NG thì giữ số thứ
+    /// tự, đổi mã QR theo giờ thông điện mới để tem cũ không quét được. Đang chờ QC/chờ quét -> từ chối. Trả null: cấp tem sản xuất.
+    /// </summary>
+    private async Task<GeneratedTag?> TryIssueSampleAsync(
+        WorkStation station, IssueContext context, DateTime start, DateTime end, bool estimated,
+        string? bootId, int? seq, bool isManual, string? approvedBy, SampleMeasurement measured, CancellationToken cancellationToken)
+    {
+        var article = await FirstArticleSupport.FindAsync(_unitOfWork, context.Plan.Id, station.StageId, cancellationToken);
+        if (article is null)
+        {
+            return await FirstArticleSupport.IsRequiredAsync(_unitOfWork, context.Plan.Id, station.StageId, cancellationToken)
+                ? await CreateTagAsync(station, context, start, end, estimated, bootId, seq, isManual, approvedBy, measured, cancellationToken)
+                : null;
+        }
+
+        switch (article.Status)
+        {
+            case FirstArticleStatus.Saved:
+                return null;
+            case FirstArticleStatus.WaitingQc:
+                throw new BusinessRuleException("Sợi đầu tiên của kế hoạch đang chờ QC kiểm tra — chưa được thông điện tiếp.");
+            case FirstArticleStatus.QcOk:
+                throw new BusinessRuleException("QC đã xác nhận sợi đầu tiên — dán và quét tem hàng mẫu trước khi thông điện tiếp.");
+        }
+
+        return await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var tag = await _unitOfWork.Repository<GeneratedTag>().GetByIdAsync(article.GeneratedTagId, cancellationToken)
+                ?? throw new EntityNotFoundException($"Không tìm thấy tem hàng mẫu với Id = {article.GeneratedTagId}.");
+
+            // Số thứ tự đếm theo Lot: kế hoạch bị sửa Lot giữa chừng thì lấy số của Lot mới.
+            if (!string.Equals(tag.Lot, context.Plan.Lot, StringComparison.Ordinal))
+            {
+                tag.SequenceNumber = await _sequenceGenerator.NextAsync(context.Plan.Lot, cancellationToken);
+            }
+
+            tag.TagCode = TesterTagCodeBuilder.Build(
+                context.Settings, context.LineCode, context.EquipmentCode, context.Plan.Model, start, end, tag.SequenceNumber);
+            tag.Lot = context.Plan.Lot;
+            tag.Model = context.Plan.Model;
+            tag.Revision = context.Plan.Revision?.Trim();
+            tag.WorkStationId = station.Id;
+            tag.TemplateId = context.TemplateId;
+            tag.IsManualPrint = isManual;
+            tag.ManualPrintApprovedBy = approvedBy;
+            tag.TesterBootId = bootId;
+            tag.TesterSeq = seq;
+            tag.TestStartedAt = start;
+            tag.TestEndedAt = end;
+            tag.TestStartEstimated = estimated;
+            tag.PrintCount = 0; // tem mới: trạm tự in, không cần duyệt
+            _unitOfWork.Repository<GeneratedTag>().Update(tag);
+
+            article.Status = FirstArticleStatus.WaitingQc;
+            article.WorkStationId = station.Id;
+            article.GoldenCrc = measured.GoldenCrc;
+            article.Nets = measured.Nets;
+            article.FirmwareVersion = measured.FirmwareVersion;
+            _unitOfWork.Repository<FirstArticle>().Update(article);
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return tag;
+        }, cancellationToken);
+    }
+
     private async Task<GeneratedTag> CreateTagAsync(
         WorkStation station, IssueContext context, DateTime start, DateTime end, bool estimated,
-        string? bootId, int? seq, bool isManual, string? approvedBy, CancellationToken cancellationToken)
+        string? bootId, int? seq, bool isManual, string? approvedBy, SampleMeasurement? sample, CancellationToken cancellationToken)
     {
         return await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
@@ -493,7 +573,7 @@ public class TesterLabelService : ITesterLabelService
                 LineId = station.LineId,
                 WorkStationId = station.Id,
                 TemplateId = context.TemplateId,
-                Status = GeneratedTagStatus.Pending,
+                Status = sample is null ? GeneratedTagStatus.Pending : GeneratedTagStatus.Sample,
                 IsManualPrint = isManual,
                 ManualPrintApprovedBy = approvedBy,
                 TesterBootId = bootId,
@@ -507,6 +587,24 @@ public class TesterLabelService : ITesterLabelService
 
             await _unitOfWork.Repository<GeneratedTag>().AddAsync(tag, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            if (sample is not null)
+            {
+                await _unitOfWork.Repository<FirstArticle>().AddAsync(new FirstArticle
+                {
+                    ProductionPlanId = context.Plan.Id,
+                    StageId = station.StageId,
+                    WorkStationId = station.Id,
+                    GeneratedTagId = tag.Id,
+                    Status = FirstArticleStatus.WaitingQc,
+                    GoldenCrc = sample.GoldenCrc,
+                    Nets = sample.Nets,
+                    FirmwareVersion = sample.FirmwareVersion,
+                    CreatedAtUtc = _now(),
+                }, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+
             return tag;
         }, cancellationToken);
     }
@@ -561,7 +659,7 @@ public class TesterLabelService : ITesterLabelService
         });
     }
 
-    private static TesterLabelDto ToDto(GeneratedTag tag, bool isReused) => new()
+    internal static TesterLabelDto ToDto(GeneratedTag tag, bool isReused) => new()
     {
         Id = tag.Id,
         TagCode = tag.TagCode,
@@ -578,5 +676,6 @@ public class TesterLabelService : ITesterLabelService
         TestEndedAt = tag.TestEndedAt,
         TestStartEstimated = tag.TestStartEstimated,
         IsReused = isReused,
+        IsSample = tag.Status == GeneratedTagStatus.Sample,
     };
 }

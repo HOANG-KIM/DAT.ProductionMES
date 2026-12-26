@@ -26,7 +26,7 @@ public class TesterLabelGateway : ITesterLabelGateway
     public async Task<TesterLabel> IssueAsync(TesterLabelIssue issue, CancellationToken cancellationToken)
     {
         var dto = await TesterServerApiAdapter.WrapAsync(
-            () => _apiClient.IssueAsync(issue.BootId, issue.Seq, issue.StartedAt, issue.EndedAt, cancellationToken));
+            () => _apiClient.IssueAsync(issue, cancellationToken));
         return ToLabel(dto);
     }
 
@@ -65,5 +65,5 @@ public class TesterLabelGateway : ITesterLabelGateway
         => ToLabel(await TesterServerApiAdapter.WrapAsync(() => _apiClient.CountReprintAsync(labelId, approverAccessToken, cancellationToken)));
 
     internal static TesterLabel ToLabel(TesterLabelDto dto)
-        => new(dto.Id, dto.TagCode, dto.SequenceDisplay, dto.PrintCount, dto.IsReused);
+        => new(dto.Id, dto.TagCode, dto.SequenceDisplay, dto.PrintCount, dto.IsReused, dto.IsSample);
 }

@@ -22,6 +22,13 @@ public class IssueTesterLabelRequest
 
     /// <summary>Thời điểm App nhận <c>RESULT OK</c> (giờ local).</summary>
     public DateTime TestEndedAt { get; set; }
+
+    /// <summary>US-46: dữ liệu đo, chỉ dùng khi sợi này là hàng mẫu (ghi log lúc lưu mẫu, khi máy đã nhả sợi).</summary>
+    public string? GoldenCrc { get; set; }
+
+    public string? Nets { get; set; }
+
+    public string? FirmwareVersion { get; set; }
 }
 
 /// <summary>Tem QR đã cấp tại trạm thông điện (US-29/AC19) trả về cho Station.Wpf.</summary>
@@ -58,6 +65,9 @@ public class TesterLabelDto
 
     /// <summary>true khi đây là tem chờ dán được dùng lại cho kết quả OK mới (AC14) — App KHÔNG in tem mới.</summary>
     public bool IsReused { get; set; }
+
+    /// <summary>US-46: tem hàng mẫu — App nhả máy và chờ QC, KHÔNG chờ quét như tem sản xuất.</summary>
+    public bool IsSample { get; set; }
 }
 
 /// <summary>Yêu cầu có người duyệt (Bearer Tổ trưởng): in tay (AC17) / in lại (AC13) — Station khai trạm trong body.</summary>

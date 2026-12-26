@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using ProductionMES.Station.Tester.Station;
 using ProductionMES.Station.Wpf.Configuration;
 using ProductionMES.Station.Wpf.Models;
 using ProductionMES.Station.Wpf.Services.Http;
@@ -25,15 +26,18 @@ public class TesterLabelApiClient : ApiClientBase, ITesterLabelApiClient
     protected override string UnauthorizedMessage =>
         "Trạm chưa được cấp API Key hợp lệ (kiểm tra StationApiKeyValue trong appsettings.json của trạm) hoặc API Key đã bị thu hồi — không liên quan tới đăng nhập Tổ trưởng.";
 
-    public async Task<TesterLabelDto> IssueAsync(string bootId, int seq, DateTime? startedAt, DateTime endedAt, CancellationToken cancellationToken = default)
+    public async Task<TesterLabelDto> IssueAsync(TesterLabelIssue issue, CancellationToken cancellationToken = default)
     {
         var body = new IssueTesterLabelRequest
         {
             WorkStationId = _options.WorkStationId,
-            TesterBootId = bootId,
-            TesterSeq = seq,
-            TestStartedAt = startedAt,
-            TestEndedAt = endedAt,
+            TesterBootId = issue.BootId,
+            TesterSeq = issue.Seq,
+            TestStartedAt = issue.StartedAt,
+            TestEndedAt = issue.EndedAt,
+            GoldenCrc = issue.GoldenCrc,
+            Nets = issue.Nets,
+            FirmwareVersion = issue.FirmwareVersion,
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, BasePath) { Content = JsonContent.Create(body, options: JsonDefaults.Options) };
         return await SendAsync<TesterLabelDto>(request, cancellationToken);

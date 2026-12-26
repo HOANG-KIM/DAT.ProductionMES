@@ -99,6 +99,45 @@ public class TesterApiClient : ApiClientBase, ITesterApiClient
         return await SendAsync<TesterTestLogLookupDto>(httpRequest, cancellationToken);
     }
 
+    public async Task<FirstArticleStateDto> GetFirstArticleAsync(CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, "api/v1/tester/first-article");
+        return await SendAsync<FirstArticleStateDto>(httpRequest, cancellationToken);
+    }
+
+    public async Task<FirstArticleStateDto> ConfirmFirstArticleAsync(string tagCode, string qcAccessToken, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await PostFirstArticleAsync("confirm", tagCode, qcAccessToken, cancellationToken);
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new ApiException(ex.StatusCode, "Phiên đăng nhập dùng để xác nhận sợi đầu tiên đã hết hạn — vui lòng bấm lại để đăng nhập lại.");
+        }
+    }
+
+    public Task<FirstArticleStateDto> MarkFirstArticleNgAsync(string tagCode, CancellationToken cancellationToken = default)
+        => PostFirstArticleAsync("ng", tagCode, accessToken: null, cancellationToken);
+
+    public Task<FirstArticleStateDto> SaveFirstArticleAsync(string tagCode, CancellationToken cancellationToken = default)
+        => PostFirstArticleAsync("save", tagCode, accessToken: null, cancellationToken);
+
+    private async Task<FirstArticleStateDto> PostFirstArticleAsync(string action, string tagCode, string? accessToken, CancellationToken cancellationToken)
+    {
+        var request = new FirstArticleActionRequest { WorkStationId = _options.WorkStationId, TagCode = tagCode };
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"api/v1/tester/first-article/{action}")
+        {
+            Content = JsonContent.Create(request, options: JsonDefaults.Options),
+        };
+        if (accessToken is not null)
+        {
+            httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        return await SendAsync<FirstArticleStateDto>(httpRequest, cancellationToken);
+    }
+
     public async Task<TesterGoldenConfirmationStateDto> GetGoldenConfirmationAsync(CancellationToken cancellationToken = default)
     {
         using var httpRequest = new HttpRequestMessage(HttpMethod.Get, "api/v1/tester/golden-confirmation");

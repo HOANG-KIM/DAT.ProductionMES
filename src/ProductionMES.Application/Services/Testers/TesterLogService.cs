@@ -248,6 +248,13 @@ public class TesterLogService : ITesterLogService
 
         var dto = new TesterTestLogDetailDto { GoldenNets = golden?.Nets, GoldenPins = golden?.Pins };
         Fill(dto, log, stationNames.GetValueOrDefault(log.WorkStationId, string.Empty));
+        if (log.IsSample)
+        {
+            var article = await FirstArticleSupport.FindAsync(_unitOfWork, log.ProductionPlanId, log.StageId, cancellationToken);
+            dto.QcConfirmedByUserName = article?.QcConfirmedByUserName;
+            dto.QcConfirmedAtUtc = article?.QcConfirmedAtUtc;
+        }
+
         return dto;
     }
 
@@ -301,5 +308,6 @@ public class TesterLogService : ITesterLogService
         dto.StartedAtUtc = log.StartedAtUtc;
         dto.EndedAtUtc = log.EndedAtUtc;
         dto.ScanId = log.ScanId;
+        dto.IsSample = log.IsSample;
     }
 }

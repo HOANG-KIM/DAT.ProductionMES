@@ -89,6 +89,7 @@ public class TesterLogExportService : ITesterLogExportService
         var hasLots = lotList.Count > 0;
         var logs = (await _unitOfWork.Repository<TesterTestLog>().FindAsync(
                 l => l.Result != TesterTestResult.Rejected &&
+                     (!isCustomer || !l.IsSample) && // US-46: file gửi khách không có hàng mẫu
                      (!hasLots || lotList.Contains(l.Lot)) &&
                      (from == null || l.EndedAtUtc >= from) &&
                      (to == null || l.EndedAtUtc <= to),
@@ -114,7 +115,8 @@ public class TesterLogExportService : ITesterLogExportService
         using var workbook = new XLWorkbook();
         workbook.Properties.Title = "Circuit Test Log Data";
         workbook.Properties.Subject = "Lot: " + (info.Lots.Length == 0 ? "-" : info.Lots);
-        BuildSummarySheet(workbook, logs, info);
+        // US-46: hàng mẫu chỉ hiện ở sheet Test Log của file nội bộ, không tính vào Summary.
+        BuildSummarySheet(workbook, logs.Where(l => !l.IsSample).ToList(), info);
         BuildTestLogSheet(workbook, logs, goldens, stationNames, info, variant);
         BuildLegendSheet(workbook, variant);
 
@@ -584,6 +586,11 @@ public class TesterLogExportService : ITesterLogExportService
     /// <summary>US-37 AC10: dòng NG không có mã tem -> cột Label để trống, lý do (tiếng Anh) ở cột Note; dòng khác để trống.</summary>
     private static string NoTagNote(TesterTestLog log)
     {
+        if (log.IsSample)
+        {
+            return "First article sample - not counted in quantity";
+        }
+
         if (log.Result != TesterTestResult.Ng || !string.IsNullOrEmpty(log.TagCode))
         {
             return string.Empty;

@@ -47,6 +47,7 @@ export function TesterLogDetailDrawer({ logId, onClose }: TesterLogDetailDrawerP
           <Descriptions bordered size="small" column={2}>
             <Descriptions.Item label="Kết quả">
               <Tag color={RESULT_COLOR[log.result]}>{RESULT_LABEL[log.result]}</Tag>
+              {log.isSample && <Tag color="gold">Hàng mẫu</Tag>}
             </Descriptions.Item>
             <Descriptions.Item label="Lần thông điện">{log.testRound}</Descriptions.Item>
             <Descriptions.Item label="Trạm">{log.workStationName}</Descriptions.Item>
@@ -60,6 +61,13 @@ export function TesterLogDetailDrawer({ logId, onClose }: TesterLogDetailDrawerP
             </Descriptions.Item>
             <Descriptions.Item label="Lot">{log.lot}</Descriptions.Item>
             <Descriptions.Item label="Nhân viên">{log.operatorNames || '—'}</Descriptions.Item>
+            {log.isSample && (
+              <Descriptions.Item label="QC xác nhận" span={2}>
+                {log.qcConfirmedByUserName
+                  ? `OK — ${log.qcConfirmedByUserName}${log.qcConfirmedAtUtc ? ` · ${dayjs(log.qcConfirmedAtUtc).format(DATE_FORMAT)}` : ''}`
+                  : '—'}
+              </Descriptions.Item>
+            )}
             {noTagReasonText(log) && (
               <Descriptions.Item label="Không có mã tem" span={2}>
                 {noTagReasonText(log)}

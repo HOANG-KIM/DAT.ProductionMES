@@ -11,4 +11,10 @@ public enum GeneratedTagStatus
 
     /// <summary>Đã hủy bởi Tổ trưởng (AC16) — số thứ tự bị bỏ trống.</summary>
     Cancelled = 2,
+
+    /// <summary>
+    /// Tem hàng mẫu — sợi đầu tiên của kế hoạch (US-46). Tách khỏi <see cref="Pending"/> để không bị dùng lại cho sợi sản xuất và không chặn
+    /// đổi kế hoạch; đã lưu mẫu khi <c>ConfirmedAt</c> khác null.
+    /// </summary>
+    Sample = 3,
 }

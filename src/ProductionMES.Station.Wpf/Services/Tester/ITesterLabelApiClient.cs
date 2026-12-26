@@ -1,3 +1,4 @@
+using ProductionMES.Station.Tester.Station;
 using ProductionMES.Station.Wpf.Models;
 
 namespace ProductionMES.Station.Wpf.Services.Tester;
@@ -9,7 +10,7 @@ namespace ProductionMES.Station.Wpf.Services.Tester;
 /// </summary>
 public interface ITesterLabelApiClient
 {
-    Task<TesterLabelDto> IssueAsync(string bootId, int seq, DateTime? startedAt, DateTime endedAt, CancellationToken cancellationToken = default);
+    Task<TesterLabelDto> IssueAsync(TesterLabelIssue issue, CancellationToken cancellationToken = default);
 
     /// <summary>AC15: tem Chờ dán hiện tại của trạm; null nếu không có.</summary>
     Task<TesterLabelDto?> GetPendingAsync(CancellationToken cancellationToken = default);

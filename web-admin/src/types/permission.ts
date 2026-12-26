@@ -5,7 +5,7 @@
 import type { UserRole } from './auth';
 
 /** Khớp enum `PermissionResource` backend, serialize dạng chuỗi (mục 10 API-Conventions.md). */
-export type PermissionResource = 'Line' | 'Stage' | 'WorkStation' | 'ProductionPlan' | 'ProductionPlanStage' | 'TesterLabel' | 'QrLabelConfig' | 'TesterLog' | 'TesterGolden' | 'PackingLabelTemplate' | 'PackingLabel' | 'TesterLogDeletion';
+export type PermissionResource = 'Line' | 'Stage' | 'WorkStation' | 'ProductionPlan' | 'ProductionPlanStage' | 'TesterLabel' | 'QrLabelConfig' | 'TesterLog' | 'TesterGolden' | 'FirstArticle' | 'PackingLabelTemplate' | 'PackingLabel' | 'TesterLogDeletion';
 
 /** Khớp enum `PermissionAction` backend, serialize dạng chuỗi (mục 10 API-Conventions.md). */
 export type PermissionAction = 'View' | 'Create' | 'Update' | 'Activate' | 'Deactivate' | 'Delete' | 'Reprint' | 'Cancel' | 'ManualPrint' | 'Design' | 'Calibrate' | 'Confirm' | 'Export';

@@ -176,6 +176,23 @@ public class TesterServerApiAdapter : ITesterServerApi
             return true;
         });
 
+    public Task<FirstArticleState> GetFirstArticleAsync(CancellationToken cancellationToken)
+        => WrapAsync(async () => ToState(await _testerApiClient.GetFirstArticleAsync(cancellationToken)));
+
+    public Task<FirstArticleState> ConfirmFirstArticleAsync(string qcAccessToken, string tagCode, CancellationToken cancellationToken)
+        => WrapAsync(async () => ToState(await _testerApiClient.ConfirmFirstArticleAsync(tagCode, qcAccessToken, cancellationToken)));
+
+    public Task<FirstArticleState> MarkFirstArticleNgAsync(string tagCode, CancellationToken cancellationToken)
+        => WrapAsync(async () => ToState(await _testerApiClient.MarkFirstArticleNgAsync(tagCode, cancellationToken)));
+
+    public Task<FirstArticleState> SaveFirstArticleAsync(string tagCode, CancellationToken cancellationToken)
+        => WrapAsync(async () => ToState(await _testerApiClient.SaveFirstArticleAsync(tagCode, cancellationToken)));
+
+    private static FirstArticleState ToState(FirstArticleStateDto dto)
+        => new(
+            dto.Phase, dto.IsOwnStation, dto.StationName, dto.Label is null ? null : TesterLabelGateway.ToLabel(dto.Label),
+            dto.QcConfirmedByUserName, dto.QcConfirmedAtUtc);
+
     internal static async Task<T> WrapAsync<T>(Func<Task<T>> call)
     {
         try

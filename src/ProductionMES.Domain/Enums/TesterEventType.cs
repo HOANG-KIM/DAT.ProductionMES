@@ -62,4 +62,13 @@ public enum TesterEventType
 
     /// <summary>LABEL_REPRINT_VERIFIED — Tổ trưởng đã quét đúng mã + xác nhận chữ trên tem vừa in lại (US-45 AC12). Lần in lại không có dòng này đi kèm = chưa kiểm tra.</summary>
     LabelReprintVerified = 18,
+
+    /// <summary>US-46: QC kiểm tra sợi đầu tiên NG, phải thông điện lại.</summary>
+    FirstArticleNg = 19,
+
+    /// <summary>US-46: QC xác nhận sợi đầu tiên OK, kèm người xác nhận.</summary>
+    FirstArticleOk = 20,
+
+    /// <summary>US-46: đã quét tem, lưu hàng mẫu.</summary>
+    FirstArticleSaved = 21,
 }

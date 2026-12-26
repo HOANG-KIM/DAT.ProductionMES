@@ -73,6 +73,9 @@ public class TesterTestLog
     /// <summary>Id <see cref="Scan"/> khi <see cref="Result"/> = Ok, hoặc NG đã lưu kèm tem (Scan <c>Result = Ng</c>, US-37 AC4).</summary>
     public int? ScanId { get; set; }
 
+    /// <summary>US-46: hàng mẫu (sợi đầu tiên của kế hoạch) — OK, không có <see cref="ScanId"/>, không tính số lượng, không gửi khách.</summary>
+    public bool IsSample { get; set; }
+
     /// <summary>US-37 AC10: lý do NG không có mã tem; null với OK/REJECTED/NG có tem/NG từ firmware cũ ở TĐ2.</summary>
     public TesterNoTagReason? NoTagReason { get; set; }
 

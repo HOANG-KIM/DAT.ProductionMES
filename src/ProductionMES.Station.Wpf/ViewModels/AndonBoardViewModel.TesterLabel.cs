@@ -56,8 +56,12 @@ public partial class AndonBoardViewModel
 
     public bool HasPendingLabel => PendingLabel is not null;
 
-    public string PendingLabelText => PendingLabel is null
-        ? string.Empty
+    /// <summary>US-46: đang khóa chờ QC / chưa in được tem thì chữ vàng, không dùng màu xanh "làm tiếp".</summary>
+    public System.Windows.Media.Brush PendingLabelBrush
+        => FreezeBrush(IsFirstArticleBlocking && _firstArticle.Phase != FirstArticlePhase.QcOk ? "#FFC107" : "#4CAF50");
+
+    public string PendingLabelText => IsFirstArticleBlocking ? _firstArticle.StatusText
+        : PendingLabel is null ? string.Empty
         : TesterTexts.StickAndScan(PendingLabel.SequenceDisplay);
 
     /// <summary>AC14/AC16: máy BẬT, đang Ready mà còn tem Chờ dán -> nhắc sẽ dùng lại tem này cho dây OK kế tiếp.</summary>
@@ -85,7 +89,7 @@ public partial class AndonBoardViewModel
     private bool isLabelBusy;
 
     /// <summary>AC17: Bypass + chưa có tem chờ dán -> nút "IN TEM" (Tổ trưởng duyệt từng tem).</summary>
-    public bool CanManualPrintLabel => IsTesterBypass && !IsTesterSecondRound && PendingLabel is null && !IsLabelBusy;
+    public bool CanManualPrintLabel => IsTesterBypass && !IsTesterSecondRound && PendingLabel is null && !IsLabelBusy && !_firstArticle.IsBlocking;
 
     /// <summary>AC16: hủy tem Chờ dán khi KHÔNG đang giữ kết quả OK của máy (Ready) hoặc ở Bypass.</summary>
     public bool CanCancelPendingLabel => PendingLabel is not null && !IsLabelBusy
@@ -125,6 +129,8 @@ public partial class AndonBoardViewModel
         CanRetryTesterLabel = active && _tester.CanRetryLabel;
         CanReprintTesterLabel = active && _tester.CanReprint;
         OnPropertyChanged(nameof(IsTesterBypass));
+        OnPropertyChanged(nameof(PendingLabelText));
+        OnPropertyChanged(nameof(PendingLabelBrush));
         OnPropertyChanged(nameof(PendingLabelReadyHint));
         OnPropertyChanged(nameof(CanManualPrintLabel));
         OnPropertyChanged(nameof(CanCancelPendingLabel));
@@ -323,6 +329,14 @@ public partial class AndonBoardViewModel
         try
         {
             var label = await _testerLabelApiClient.IssueManualAsync(token);
+            if (label.IsSample)
+            {
+                // US-46: tem hàng mẫu — khóa trạm chờ QC, in rồi chờ (in lỗi thì bấm IN LẠI, không cần duyệt).
+                _firstArticle.Adopt(TesterLabelGateway.ToLabel(label));
+                ShowReprintOutcome(await _firstArticle.ReprintAsync(), doneMessage: null);
+                return;
+            }
+
             PendingLabel = label;
             _bypassReprintCounted = false;
             await PrintBypassLabelAsync(label);

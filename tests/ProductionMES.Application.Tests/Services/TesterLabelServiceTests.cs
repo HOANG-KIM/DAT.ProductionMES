@@ -41,6 +41,9 @@ public class TesterLabelServiceTests
         SetupRepository(new List<QrLabelLineCode> { new() { LineId = 1, Code = "LPF" } });
         SetupRepository(new List<QrLabelEquipmentCode> { new() { WorkStationId = 7, Code = "1130" } });
         SetupRepository(_events);
+        // US-46: kế hoạch đã có lượt OK nên không còn phải làm hàng mẫu (luồng hàng mẫu test ở FirstArticleServiceTests).
+        SetupRepository(new List<FirstArticle>());
+        SetupRepository(new List<Scan> { new() { Id = 1, ProductionPlanId = 3, StageId = 10, Result = ScanResult.Ok } });
         SetupRepository(_tags, assignId: t => t.Id = _nextTagId++);
 
         _unitOfWorkMock

@@ -26,6 +26,7 @@ const RESOURCE_LABELS: Record<PermissionResource, string> = {
   QrLabelConfig: 'Cấu hình tem QR',
   TesterLog: 'Log thông điện',
   TesterGolden: 'Mẫu chuẩn máy thông điện',
+  FirstArticle: 'QC xác nhận sợi đầu tiên (hàng mẫu)',
   PackingLabelTemplate: 'Mẫu tem đóng thùng',
   PackingLabel: 'Tem thùng tại trạm',
   TesterLogDeletion: 'Lịch sử xoá log thông điện',

@@ -230,6 +230,8 @@ public partial class App : Application
         services.AddSingleton<ITesterServerApi, TesterServerApiAdapter>();
         // US-29: xin mã + in tem QR sau khi thông điện OK (dùng chung cơ chế in Excel/LibreOffice của US-28).
         services.AddSingleton<ITesterLabelGateway, TesterLabelGateway>();
+        // US-46: QC xác nhận sợi đầu tiên — dùng chung cho máy BẬT và Bypass.
+        services.AddSingleton<FirstArticleGate>();
         services.AddSingleton<TesterStationController>();
 
         // Đọc trạng thái + ghi event log bằng StationApiKey; đổi công tắc tự gắn Bearer tường minh (xem TesterApiClient).

@@ -49,6 +49,10 @@
 
 ## Lịch sử triển khai (ghi chú backlog)
 
+#### 2026-12-22 (deploy, Week theo mã Lot lên VM production)
+- **Deploy:** API + web-admin commit `62bfec8` (PR #10 + #11) bằng `deploy/deploy.ps1`, không có migration; `/health` Healthy.
+- **Còn thiếu / lý do giữ 🟡:** chưa có kết quả in thử tem thật (Lot tuần 51 đóng ở tuần 52 phải ra Week 51).
+
 #### 2026-12-22 (dev, {{Week}} lấy theo mã Lot thay vì ngày đóng thùng)
 - **Bối cảnh:** Lot `POSK2651-xxxx` là kế hoạch tuần 51 nhưng thùng đóng lấn sang tuần 52/53 bị in sai Week. Người giao việc chốt: 4 số sau phần chữ của Lot = năm + tuần; Week lấy theo Lot; ngày sản xuất trên tem vẫn là ngày đóng thực tế.
 - **Application:** thêm `PackingWeekResolver` dùng chung cho tem (`PackingLabelGenerator`) và xem trước in lại (`PackingLabelReprintService`, US-42). Lot không đúng định dạng (hoặc tuần ngoài 01–53) -> giữ cách cũ: tuần ISO 8601 của ngày đóng. Đổi mô tả token và Lot trong dữ liệu mẫu. Không đổi schema DB, không phải sửa mẫu tem.
